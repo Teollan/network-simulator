@@ -8,5 +8,6 @@ export interface RoutingOptions {
 }
 
 export interface RoutingPolicy {
+  init?(simulation: Simulation): void;
   route(options: RoutingOptions, simulation: Simulation): StatefulNode[];
 }

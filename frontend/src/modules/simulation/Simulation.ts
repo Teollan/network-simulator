@@ -85,8 +85,12 @@ export class Simulation {
     this.random = new Random(config.seed);
 
     this.network = new StatefulNetwork(config.network);
+
     this.routing = config.routing;
+    this.routing.init?.(this);
+
     this.generators = config.traffic.generators.map(makeTrafficGenerator(this));
+
     this.gremlin = new Gremlin(config.seed);
 
     this.messages = new MessageFactory();

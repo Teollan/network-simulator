@@ -109,7 +109,7 @@ export type RelativeSimulationEvent<K extends SimulationEventKind = SimulationEv
 }[K];
 
 export const byTimeAndSerial = (a: SimulationEvent, b: SimulationEvent) => (
-  a.time < b.time || (a.time === b.time && a.serial < b.serial)
+  a.time - b.time || a.serial - b.serial
 );
 
 export const isEventOfKind = <K extends SimulationEventKind>(...kinds: K[]) => {

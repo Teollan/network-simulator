@@ -20,7 +20,7 @@ import {
 import {
   ROUTING_POLICY,
   ROUTING_POLICY_LABEL,
-  type RoutingPolicyId,
+  type RoutingPolicyKind,
 } from '@/modules/routing/routing.constants';
 import {
   simulationConfigSchema,
@@ -29,7 +29,7 @@ import {
 import { useNetworkStore } from '@/stores/useNetworkStore';
 import { useSimulationStore } from '@/stores/useSimulationStore';
 
-const ROUTING_POLICY_IDS = Object.values(ROUTING_POLICY) as RoutingPolicyId[];
+const ROUTING_POLICY_IDS = Object.values(ROUTING_POLICY) as RoutingPolicyKind[];
 
 export const SimulationTab = () => {
   const {

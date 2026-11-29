@@ -47,6 +47,10 @@ export class StatefulNetwork {
     return node;
   }
 
+  getNodes(): StatefulNode[] {
+    return [...this.nodes];
+  }
+
   getWorkstation(id: number): StatefulNode {
     const node = this.getNode(id);
 

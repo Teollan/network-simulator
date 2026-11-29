@@ -4,7 +4,7 @@ import { LINK_MEDIUM } from '@/modules/network/Link';
 
 export const DEFAULT_RUN_UNTIL = 10_000; // ms
 export const DEFAULT_MAX_PACKET_SIZE = 128; // MTU, bytes
-export const DEFAULT_MAX_HOPS = 10; // TTL
+export const DEFAULT_MAX_HOPS = 64; // TTL
 
 export const ROUTING_DELAY = 1;
 

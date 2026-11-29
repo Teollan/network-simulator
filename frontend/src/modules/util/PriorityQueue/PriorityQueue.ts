@@ -1,11 +1,28 @@
-type ComparatorFn<T> = (a: T, b: T) => boolean;
+// Same contract as Array.prototype.sort: negative if a goes first, positive if b does, 0 if tied
+type ComparatorFn<T> = (a: T, b: T) => number;
+
+const ascending = <T>(a: T, b: T): number => {
+  if (a < b) {
+    return -1;
+  }
+
+  if (a > b) {
+    return 1;
+  }
+
+  return 0;
+};
 
 export class PriorityQueue<T> {
   private heap: T[] = [];
   private readonly comparatorFn: ComparatorFn<T>;
 
-  constructor(comparatorFn: ComparatorFn<T> = (a: T, b: T) => a < b) {
+  constructor(comparatorFn: ComparatorFn<T> = ascending) {
     this.comparatorFn = comparatorFn;
+  }
+
+  public isEmpty(): boolean {
+    return this.length === 0;
   }
 
   public push(item: T): void {
@@ -14,7 +31,7 @@ export class PriorityQueue<T> {
     let index = this.heap.length - 1;
     let parent = this.parent(index);
 
-    while (index > 0 && this.comparatorFn(this.heap[index], this.heap[parent])) {
+    while (index > 0 && this.comparatorFn(this.heap[index], this.heap[parent]) < 0) {
       this.swap(index, parent);
 
       index = parent;
@@ -39,11 +56,11 @@ export class PriorityQueue<T> {
       const right = this.right(index);
       let best = index;
 
-      if (left < this.length && this.comparatorFn(this.heap[left], this.heap[best])) {
+      if (left < this.length && this.comparatorFn(this.heap[left], this.heap[best]) < 0) {
         best = left;
       }
 
-      if (right < this.length && this.comparatorFn(this.heap[right], this.heap[best])) {
+      if (right < this.length && this.comparatorFn(this.heap[right], this.heap[best]) < 0) {
         best = right;
       }
 

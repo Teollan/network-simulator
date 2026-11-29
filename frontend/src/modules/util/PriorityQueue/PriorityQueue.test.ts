@@ -31,6 +31,16 @@ describe('PriorityQueue<number>', () => {
       expect(new PriorityQueue<number>().length).toBe(0);
     });
 
+    it('should report being empty until an item is pushed', () => {
+      const queue = new PriorityQueue<number>();
+
+      expect(queue.isEmpty()).toBe(true);
+
+      queue.push(1);
+
+      expect(queue.isEmpty()).toBe(false);
+    });
+
     it('should return null on pop', () => {
       expect(new PriorityQueue<number>().pop()).toBeNull();
     });
@@ -193,7 +203,7 @@ describe('PriorityQueue<number>', () => {
   });
 
   it('should act as a max-heap with a reversed comparator', () => {
-    const queue = new PriorityQueue<number>((a, b) => a > b);
+    const queue = new PriorityQueue<number>((a, b) => b - a);
 
     pushAll(queue, [5, 3, 8, 1, 9]);
 
@@ -208,7 +218,7 @@ interface TestEvent {
 }
 
 const byTimeThenSeq = (a: TestEvent, b: TestEvent) => (
-  a.time < b.time || (a.time === b.time && a.seq < b.seq)
+  a.time - b.time || a.seq - b.seq
 );
 
 describe('PriorityQueue<TestEvent>', () => {

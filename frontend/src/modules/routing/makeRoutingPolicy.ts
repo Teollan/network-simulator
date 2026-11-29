@@ -1,0 +1,20 @@
+import { HotPotatoRP } from '@/modules/routing/HotPotatoRP';
+import {
+  LocalAdaptiveRP,
+  type LocalAdaptiveRPConfig,
+} from '@/modules/routing/LocalAdaptiveRP/LocalAdaptiveRP';
+import { ROUTING_POLICY } from '@/modules/routing/routing.constants';
+
+// policy-specific options are optional, each policy falls back to its own defaults
+export type RoutingPolicyConfig =
+  | { kind: typeof ROUTING_POLICY.HOT_POTATO }
+  | { kind: typeof ROUTING_POLICY.LOCAL_ADAPTIVE } & Partial<LocalAdaptiveRPConfig>;
+
+export const makeRoutingPolicy = (config: RoutingPolicyConfig) => {
+  switch (config.kind) {
+    case ROUTING_POLICY.HOT_POTATO:
+      return new HotPotatoRP();
+    case ROUTING_POLICY.LOCAL_ADAPTIVE:
+      return new LocalAdaptiveRP(config);
+  }
+};
