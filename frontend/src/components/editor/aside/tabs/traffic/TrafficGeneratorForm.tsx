@@ -200,14 +200,14 @@ export const TrafficGeneratorForm = ({
         <div className="grid grid-cols-2 gap-3">
           <NumberField
             id="traffic-period"
-            label="Period"
+            label="Period, ms"
             error={errors.period}
             registration={register('period', { valueAsNumber: true })}
           />
 
           <NumberField
             id="traffic-phase"
-            label="Phase"
+            label="Phase, ms"
             error={errors.phase}
             registration={register('phase', { valueAsNumber: true })}
           />
@@ -217,7 +217,7 @@ export const TrafficGeneratorForm = ({
       {kind === 'poisson' && (
         <NumberField
           id="traffic-rate"
-          label="Rate, messages per time unit"
+          label="Rate, messages per ms"
           error={errors.rate}
           registration={register('rate', { valueAsNumber: true })}
         />
@@ -357,7 +357,7 @@ export const TrafficGeneratorForm = ({
           {transmissionFields.length > 0 && (
             <div className="grid grid-cols-[1fr_1.4fr_1fr_auto] gap-x-2 gap-y-1 text-xs text-muted-foreground">
               <span>
-                Time
+                Time, ms
               </span>
 
               <span>

@@ -52,11 +52,11 @@ export const describeTrafficGenerator = (
       return [
         {
           term: 'Period',
-          description: `${config.period}`,
+          description: `${config.period} ms`,
         },
         {
           term: 'Phase',
-          description: `${config.phase}`,
+          description: `${config.phase} ms`,
         },
         {
           term: 'Destination',
@@ -71,7 +71,7 @@ export const describeTrafficGenerator = (
       return [
         {
           term: 'Rate',
-          description: `${config.rate} per time unit (mean gap ${(1 / config.rate).toFixed(2)})`,
+          description: `${config.rate} per ms (mean gap ${(1 / config.rate).toFixed(2)} ms)`,
         },
         {
           term: 'Destination',
@@ -88,7 +88,7 @@ export const describeTrafficGenerator = (
         destinationId,
         size,
       }) => ({
-        term: `t = ${time}`,
+        term: `t = ${time} ms`,
         description: `${size} B to ${labelOf(destinationId)}`,
       }));
   }

@@ -7,20 +7,11 @@ import type { Simulation } from '@/modules/simulation/Simulation';
 
 const FRAME_TO_PACKET_DELAY = 0;
 
-export function handleFrameReceived(
-  event: SimulationEvent<typeof SIMULATION_EVENT_KIND.FRAME_RECEIVED>,
+export function handleDataLinkReceive(
+  event: SimulationEvent<typeof SIMULATION_EVENT_KIND.DATA_LINK_RECEIVE>,
   simulation: Simulation,
 ) {
   const { frame } = event.data;
-
-  simulation.schedule({
-    kind: SIMULATION_EVENT_KIND.LINK_RELEASED,
-    data: {
-      source: frame.source,
-      destination: frame.destination,
-    },
-    eta: 0,
-  });
 
   if (frame.isCorrupted) {
     simulation.schedule({

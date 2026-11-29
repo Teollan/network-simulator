@@ -5,7 +5,9 @@ import {
 } from 'vitest';
 import { Network } from '@/modules/network/Network';
 import {
+  LINK_MEDIUM,
   LINK_TYPE,
+  type LinkMedium,
   type LinkType,
 } from '@/modules/network/Link';
 import { NODE_TYPE } from '@/modules/network/node/Node.constants';
@@ -16,6 +18,13 @@ import {
   SIMULATION_EVENT_KIND,
   type SimulationEvent,
 } from '@/modules/simulation/events/SimulationEvent';
+import {
+  BANDWIDTH_FACTOR,
+  PROPAGATION_DELAY_BY_MEDIUM,
+  ROUTING_DELAY,
+  TURNAROUND_DELAY,
+} from '@/modules/simulation/simulation.constants';
+import type { Frame } from '@/modules/traffic/Frame';
 import type { PacketFactoryConfig } from '@/modules/traffic/PacketFactory';
 import type { TrafficGeneratorConfig } from '@/modules/traffic/generator/generator.typedefs';
 
@@ -103,11 +112,28 @@ interface Transmission {
   end: number;
 }
 
-// pairs each FRAME_SENT with the FRAME_RECEIVED of the same packet over the same hop
-const getTransmissions = (trace: SimulationEvent[]): Transmission[] => {
-  const received = ofKind(trace, SIMULATION_EVENT_KIND.FRAME_RECEIVED);
+type FrameEventKind =
+  | typeof SIMULATION_EVENT_KIND.PHYSICAL_TX_START
+  | typeof SIMULATION_EVENT_KIND.PHYSICAL_TX_END
+  | typeof SIMULATION_EVENT_KIND.PHYSICAL_RX_END;
 
-  return ofKind(trace, SIMULATION_EVENT_KIND.FRAME_SENT).map(({ data, time }) => {
+const IN_FLIGHT: [FrameEventKind, FrameEventKind] = [
+  SIMULATION_EVENT_KIND.PHYSICAL_TX_START,
+  SIMULATION_EVENT_KIND.PHYSICAL_RX_END,
+];
+
+const ON_THE_WIRE: [FrameEventKind, FrameEventKind] = [
+  SIMULATION_EVENT_KIND.PHYSICAL_TX_START,
+  SIMULATION_EVENT_KIND.PHYSICAL_TX_END,
+];
+
+const getTransmissions = (
+  trace: SimulationEvent[],
+  [startKind, endKind] = IN_FLIGHT,
+): Transmission[] => {
+  const received = ofKind(trace, endKind);
+
+  return ofKind(trace, startKind).map(({ data, time }) => {
     const { frame } = data;
     const arrival = received.find((event) => (
       event.data.frame.packet.id === frame.packet.id
@@ -116,7 +142,7 @@ const getTransmissions = (trace: SimulationEvent[]): Transmission[] => {
     ));
 
     if (!arrival) {
-      throw Error(`Frame with packet #${frame.packet.id} never arrived!`);
+      throw Error(`Frame with packet #${frame.packet.id} has no ${endKind} event!`);
     }
 
     return {
@@ -170,8 +196,8 @@ describe('Simulation: A <-> B exchange', () => {
       }
     });
 
-    it('should never put two frames in flight in the same direction', () => {
-      const transmissions = getTransmissions(runExchange(linkType).trace);
+    it('should never transmit two frames at once in the same direction', () => {
+      const transmissions = getTransmissions(runExchange(linkType).trace, ON_THE_WIRE);
 
       for (const x of transmissions) {
         for (const y of transmissions) {
@@ -589,5 +615,194 @@ describe('Simulation: poisson traffic', () => {
     expect(sent.some(({ data }) => data.destination === data.source)).toBe(false);
     expect(toB + toC).toBe(sent.length);
     expect(Math.abs(toB - toC)).toBeLessThan(sent.length * TOLERANCE);
+  });
+});
+
+describe('Simulation: link timing', () => {
+  const WEIGHT = 5;
+
+  // every packet of a test message is full-sized
+  const TRANSMISSION_TIME = (PACKETS.maxSize * 8 * WEIGHT) / BANDWIDTH_FACTOR;
+
+  interface LinkOptions {
+    type?: LinkType;
+    medium?: LinkMedium;
+    isExchange?: boolean; // A -> B only, or both ways at once
+  }
+
+  const runLink = ({
+    type = LINK_TYPE.FULL_DUPLEX,
+    medium = LINK_MEDIUM.GROUND,
+    isExchange = false,
+  }: LinkOptions = {}) => {
+    const network = new Network();
+    const region = network.createRegion({ label: 'R' });
+
+    const [a, b] = network.createManyNodes([
+      {
+        label: 'A',
+        regionId: region.id,
+        type: NODE_TYPE.WORKSTATION,
+      },
+      {
+        label: 'B',
+        regionId: region.id,
+        type: NODE_TYPE.WORKSTATION,
+      },
+    ]);
+
+    network.createManyLinks([
+      {
+        sourceId: a.id,
+        targetId: b.id,
+        type,
+        medium,
+        weight: WEIGHT,
+        bitErrorRate: 0,
+      },
+    ]);
+
+    const simulation = new Simulation({
+      seed: SEED,
+      network,
+      routing: directRouting,
+      packets: PACKETS,
+      traffic: {
+        generators: isExchange
+          ? [oneMessage(a.id, b.id), oneMessage(b.id, a.id)]
+          : [oneMessage(a.id, b.id)],
+      },
+    });
+
+    simulation.run();
+
+    return simulation;
+  };
+
+  interface FrameTiming {
+    direction: string;
+    txStart: number;
+    txEnd: number;
+    rxEnd: number;
+  }
+
+  // physical-layer milestones of every frame, in transmission order
+  const getFrameTimings = (trace: SimulationEvent[]): FrameTiming[] => {
+    const timeByFrame = (kind: typeof SIMULATION_EVENT_KIND.PHYSICAL_TX_END | typeof SIMULATION_EVENT_KIND.PHYSICAL_RX_END) => (
+      new Map<Frame, number>(ofKind(trace, kind).map((event) => [event.data.frame, event.time]))
+    );
+
+    const txEndByFrame = timeByFrame(SIMULATION_EVENT_KIND.PHYSICAL_TX_END);
+    const rxEndByFrame = timeByFrame(SIMULATION_EVENT_KIND.PHYSICAL_RX_END);
+
+    return ofKind(trace, SIMULATION_EVENT_KIND.PHYSICAL_TX_START)
+      .map(({ data, time }) => ({
+        direction: `${data.frame.source.label}->${data.frame.destination.label}`,
+        txStart: time,
+        txEnd: txEndByFrame.get(data.frame)!,
+        rxEnd: rxEndByFrame.get(data.frame)!,
+      }))
+      .sort((x, y) => x.txStart - y.txStart);
+  };
+
+  describe.each([LINK_MEDIUM.GROUND, LINK_MEDIUM.SATELLITE])('over a %s link', (medium) => {
+    it('should take bits * weight / K to transmit a frame', () => {
+      const timings = getFrameTimings(runLink({ medium }).trace);
+
+      expect(timings).toHaveLength(PACKETS_PER_MESSAGE);
+
+      for (const { txStart, txEnd } of timings) {
+        expect(txEnd - txStart).toBeCloseTo(TRANSMISSION_TIME);
+      }
+    });
+
+    it('should deliver a frame one propagation delay after it is transmitted', () => {
+      const timings = getFrameTimings(runLink({ medium }).trace);
+
+      expect(timings).toHaveLength(PACKETS_PER_MESSAGE);
+
+      for (const { txEnd, rxEnd } of timings) {
+        expect(rxEnd - txEnd).toBeCloseTo(PROPAGATION_DELAY_BY_MEDIUM[medium]);
+      }
+    });
+
+    it('should hand the frame to the data link layer on reception end', () => {
+      const { trace } = runLink({ medium });
+
+      const rxEndTimes = ofKind(trace, SIMULATION_EVENT_KIND.PHYSICAL_RX_END).map(({ time }) => time);
+      const receivedTimes = ofKind(trace, SIMULATION_EVENT_KIND.DATA_LINK_RECEIVE).map(({ time }) => time);
+
+      expect(receivedTimes).toEqual(rxEndTimes);
+    });
+
+    // t_hop = processing + transmission + propagation; queueing is 0 for the first packet,
+    // and the other per-layer handoffs (split, frame -> packet, delivery) take no time
+    it('should deliver the first packet one t_hop after the message is sent', () => {
+      const { trace } = runLink({ medium });
+
+      const [sent] = ofKind(trace, SIMULATION_EVENT_KIND.MESSAGE_SENT);
+      const [firstDelivery] = ofKind(trace, SIMULATION_EVENT_KIND.PACKET_RECEIVED)
+        .filter(({ data }) => data.packet.destination === data.thisNode);
+
+      const hopTime = ROUTING_DELAY + TRANSMISSION_TIME + PROPAGATION_DELAY_BY_MEDIUM[medium];
+
+      expect(firstDelivery.time - sent.time).toBeCloseTo(hopTime);
+    });
+
+    // every packet is routed at once, then they leave back to back over the full-duplex
+    // line, so the last one waits for the others to transmit and the rest is a single t_hop
+    it('should deliver the message when its last packet arrives', () => {
+      const { trace } = runLink({ medium });
+
+      const [sent] = ofKind(trace, SIMULATION_EVENT_KIND.MESSAGE_SENT);
+      const [received] = ofKind(trace, SIMULATION_EVENT_KIND.MESSAGE_RECEIVED);
+
+      const deliveryTime = ROUTING_DELAY
+        + PACKETS_PER_MESSAGE * TRANSMISSION_TIME
+        + PROPAGATION_DELAY_BY_MEDIUM[medium];
+
+      expect(received.time - sent.time).toBeCloseTo(deliveryTime);
+    });
+  });
+
+  describe('over a full-duplex link', () => {
+    it('should start the next frame as soon as the previous one is transmitted', () => {
+      const timings = getFrameTimings(runLink({ medium: LINK_MEDIUM.SATELLITE }).trace);
+
+      expect(timings).toHaveLength(PACKETS_PER_MESSAGE);
+
+      for (let idx = 1; idx < timings.length; idx++) {
+        expect(timings[idx].txStart).toBeCloseTo(timings[idx - 1].txEnd);
+      }
+    });
+  });
+
+  describe('over a half-duplex link', () => {
+    it('should wait for the previous frame to clear the line before the next one', () => {
+      const timings = getFrameTimings(runLink({ type: LINK_TYPE.HALF_DUPLEX }).trace);
+
+      expect(timings).toHaveLength(PACKETS_PER_MESSAGE);
+
+      for (let idx = 1; idx < timings.length; idx++) {
+        expect(timings[idx].txStart).toBeCloseTo(timings[idx - 1].rxEnd);
+      }
+    });
+
+    it('should pay the turnaround delay every time the direction flips', () => {
+      const timings = getFrameTimings(runLink({
+        type: LINK_TYPE.HALF_DUPLEX,
+        isExchange: true,
+      }).trace);
+
+      expect(timings).toHaveLength(2 * PACKETS_PER_MESSAGE);
+
+      for (let idx = 1; idx < timings.length; idx++) {
+        const previous = timings[idx - 1];
+        const current = timings[idx];
+        const gap = current.direction === previous.direction ? 0 : TURNAROUND_DELAY;
+
+        expect(current.txStart).toBeCloseTo(previous.rxEnd + gap);
+      }
+    });
   });
 });

@@ -12,13 +12,15 @@ export const SIMULATION_EVENT_KIND = {
   PACKET_RECEIVED: 'packet::received',
   PACKET_DROPPED: 'packet::dropped',
 
-  FRAME_FORWARDED: 'frame::forwarded',
-  FRAME_SENT: 'frame::sent',
-  FRAME_RECEIVED: 'frame::received',
+  DATA_LINK_FORWARD: 'data_link::forward',
+  DATA_LINK_PUMP: 'data_link::pump',
+  DATA_LINK_RECEIVE: 'data_link::receive',
 
-  LINK_ACQUIRED: 'link::acquired',
-  LINK_RELEASED: 'link::released',
-  BITS_CORRUPTED: 'bits::corrupted',
+  PHYSICAL_TX_START: 'physical::tx_start',
+  PHYSICAL_TX_END: 'physical::tx_end',
+  PHYSICAL_RX_START: 'physical::rx_start',
+  PHYSICAL_RX_END: 'physical::rx_end',
+  PHYSICAL_CORRUPTION: 'physical::corruption',
 } as const;
 
 export type SimulationEventKind = typeof SIMULATION_EVENT_KIND[keyof typeof SIMULATION_EVENT_KIND];
@@ -60,27 +62,33 @@ export type SimulationEventData<K extends SimulationEventKind> = {
     packet: Packet;
   };
 
-  [SIMULATION_EVENT_KIND.FRAME_FORWARDED]: {
+  [SIMULATION_EVENT_KIND.DATA_LINK_FORWARD]: {
     frame: Frame;
   };
-  [SIMULATION_EVENT_KIND.FRAME_SENT]: {
-    frame: Frame;
+  [SIMULATION_EVENT_KIND.DATA_LINK_PUMP]: {
+    source: StatefulNode;
+    destination: StatefulNode;
+    listenBeforeTalk: boolean;
   };
-  [SIMULATION_EVENT_KIND.FRAME_RECEIVED]: {
+  [SIMULATION_EVENT_KIND.DATA_LINK_RECEIVE]: {
     frame: Frame;
   };
 
-  [SIMULATION_EVENT_KIND.LINK_ACQUIRED]: {
-    source: StatefulNode;
-    destination: StatefulNode;
+  [SIMULATION_EVENT_KIND.PHYSICAL_TX_START]: {
+    frame: Frame;
   };
-  [SIMULATION_EVENT_KIND.LINK_RELEASED]: {
-    source: StatefulNode;
-    destination: StatefulNode;
+  [SIMULATION_EVENT_KIND.PHYSICAL_TX_END]: {
+    frame: Frame;
   };
-  [SIMULATION_EVENT_KIND.BITS_CORRUPTED]: {
-    frame: Frame
-  }
+  [SIMULATION_EVENT_KIND.PHYSICAL_RX_START]: {
+    frame: Frame;
+  };
+  [SIMULATION_EVENT_KIND.PHYSICAL_RX_END]: {
+    frame: Frame;
+  };
+  [SIMULATION_EVENT_KIND.PHYSICAL_CORRUPTION]: {
+    frame: Frame;
+  };
 }[K];
 
 export type SimulationEvent<K extends SimulationEventKind = SimulationEventKind> = {

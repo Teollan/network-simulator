@@ -5,8 +5,8 @@ import {
 } from '@/modules/simulation/events/SimulationEvent';
 import type { Simulation } from '@/modules/simulation/Simulation';
 
-export function handleFrameForwarded(
-  event: SimulationEvent<typeof SIMULATION_EVENT_KIND.FRAME_FORWARDED>,
+export function handleDataLinkForward(
+  event: SimulationEvent<typeof SIMULATION_EVENT_KIND.DATA_LINK_FORWARD>,
   simulation: Simulation,
 ) {
   const { frame } = event.data;
@@ -30,20 +30,13 @@ export function handleFrameForwarded(
 
   buffer.push(frame);
 
-  if (buffer.length > 1) {
-    return;
-  }
-
-  const link = source.getLinkTo(destination);
-
-  if (!link.isBusy) {
-    simulation.schedule({
-      kind: SIMULATION_EVENT_KIND.LINK_ACQUIRED,
-      data: {
-        source,
-        destination,
-      },
-      eta: 0,
-    });
-  }
+  simulation.schedule({
+    kind: SIMULATION_EVENT_KIND.DATA_LINK_PUMP,
+    data: {
+      source,
+      destination,
+      listenBeforeTalk: true,
+    },
+    eta: 0,
+  });
 }

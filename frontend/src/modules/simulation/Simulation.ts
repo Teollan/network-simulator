@@ -15,11 +15,8 @@ import { handleMessageReceived } from '@/modules/simulation/events/handlers/hand
 import { handlePacketSent } from '@/modules/simulation/events/handlers/handlePacketSent';
 import { handlePacketReceived } from '@/modules/simulation/events/handlers/handlePacketReceived';
 import { handlePacketDropped } from '@/modules/simulation/events/handlers/handlePacketDropped';
-import { handleFrameForwarded } from '@/modules/simulation/events/handlers/handleFrameForwarded';
-import { handleFrameSent } from '@/modules/simulation/events/handlers/handleFrameSent';
-import { handleFrameReceived } from '@/modules/simulation/events/handlers/handleFrameReceived';
-import { handleLinkAcquired } from '@/modules/simulation/events/handlers/handleLinkAcquired';
-import { handleLinkReleased } from '@/modules/simulation/events/handlers/handleLinkReleased';
+import { handleDataLinkForward } from '@/modules/simulation/events/handlers/handleDataLinkForward';
+import { handleDataLinkReceive } from '@/modules/simulation/events/handlers/handleDataLinkReceive';
 import { Serial } from '@/modules/util/Serial';
 import type { SimulationEventHandler } from '@/modules/simulation/events/handlers/handlers.typedef';
 import {
@@ -32,7 +29,11 @@ import type { TrafficConfig } from '@/modules/traffic/generator/generator.typede
 import type { TrafficGenerator } from '@/modules/traffic/generator/TrafficGenerator';
 import { makeTrafficGenerator } from '@/modules/traffic/generator/makeTrafficGenerator';
 import { Gremlin } from '@/modules/gremlin/Gremlin';
-import { handleBitsCorrupted } from '@/modules/simulation/events/handlers/handleBitsCorrupted';
+import { handlePhysicalCorruption } from '@/modules/simulation/events/handlers/handlePhysicalCorruption';
+import { handlePhysicalTxStart } from '@/modules/simulation/events/handlers/handlePhysicalTxStart';
+import { handlePhysicalTxEnd } from '@/modules/simulation/events/handlers/handlePhysicalTxEnd';
+import { handlePhysicalRxEnd } from '@/modules/simulation/events/handlers/handlePhysicalRxEnd';
+import { handleDataLinkPump } from '@/modules/simulation/events/handlers/handleDataLinkPump';
 
 export interface SimulationConfig {
   seed: number;
@@ -68,13 +69,15 @@ export class Simulation {
     [SIMULATION_EVENT_KIND.PACKET_RECEIVED]: [handlePacketReceived],
     [SIMULATION_EVENT_KIND.PACKET_DROPPED]: [handlePacketDropped],
 
-    [SIMULATION_EVENT_KIND.FRAME_FORWARDED]: [handleFrameForwarded],
-    [SIMULATION_EVENT_KIND.FRAME_SENT]: [handleFrameSent],
-    [SIMULATION_EVENT_KIND.FRAME_RECEIVED]: [handleFrameReceived],
+    [SIMULATION_EVENT_KIND.DATA_LINK_FORWARD]: [handleDataLinkForward],
+    [SIMULATION_EVENT_KIND.DATA_LINK_PUMP]: [handleDataLinkPump],
+    [SIMULATION_EVENT_KIND.DATA_LINK_RECEIVE]: [handleDataLinkReceive],
 
-    [SIMULATION_EVENT_KIND.LINK_ACQUIRED]: [handleLinkAcquired],
-    [SIMULATION_EVENT_KIND.LINK_RELEASED]: [handleLinkReleased],
-    [SIMULATION_EVENT_KIND.BITS_CORRUPTED]: [handleBitsCorrupted],
+    [SIMULATION_EVENT_KIND.PHYSICAL_TX_START]: [handlePhysicalTxStart],
+    [SIMULATION_EVENT_KIND.PHYSICAL_TX_END]: [handlePhysicalTxEnd],
+    [SIMULATION_EVENT_KIND.PHYSICAL_RX_START]: [],
+    [SIMULATION_EVENT_KIND.PHYSICAL_RX_END]: [handlePhysicalRxEnd],
+    [SIMULATION_EVENT_KIND.PHYSICAL_CORRUPTION]: [handlePhysicalCorruption],
   };
 
   constructor(config: SimulationConfig) {

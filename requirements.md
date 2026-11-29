@@ -7,7 +7,7 @@ Model:
 [x]: Types of nodes: router, workstation
 [x]: workstations attached to every k-th router, k in {2, 3, 4}; workstations are the message endpoints
 []: workstation-router links have their own params (ground type, weight, bandwidth, p_bit)
-[]: Types of connections: ground, satellite (satellite = higher latency + error probability, used between regional networks)
+[x]: Types of connections: ground, satellite (satellite = higher latency + error probability, used between regional networks)
 []: routers are located at 2D plane coordinates (used for layout and "most distant workstations")
 [x]: nodes can be connected into regional networks
 [x]: routing algo is the same for all networks
@@ -31,7 +31,7 @@ Topology generator:
 Time & traffic model (all params configurable in UI + scenario config, with defaults; values saved in the simulation record):
 []: per-hop delay: t_hop = (header + payload)/bandwidth + propagation + queueing + processing
 [x]: half-duplex links: one direction at a time, other side waits in queue
-[]: bandwidth derived from weight (e.g. bandwidth = K/weight) to keep weight monotonic with latency; propagation per link type (ground ~ms, satellite ~250 ms)
+[x]: bandwidth derived from weight (e.g. bandwidth = K/weight) to keep weight monotonic with latency; propagation per link type (ground ~ms, satellite ~250 ms)
 []: packet formats (bytes): data header, ACK, NACK, VC setup/confirm/teardown; payload size sweep range (e.g. 64 B .. 4 KB)
 []: control packets (ACK, NACK, VC setup/confirm/teardown...) occupy links and queues like data packets
 [x]: error model: per-bit error prob -> P_packet = 1 - (1 - p_bit)^bits
@@ -82,7 +82,7 @@ Metrics:
 []: link utilisation and queue lengths over time (also feeds heatmap)
 
 Validation:
-[]: single link: measured delay == t_hop formula
+[x]: single link: measured delay == t_hop formula
 []: single link under Poisson load: waiting time matches M/M/1 theory
 []: conservation: sent == delivered + lost + in flight
 []: with a = 0 on an idle network, every packet follows the Dijkstra shortest path from its table

@@ -5,8 +5,7 @@ import {
 } from '@/modules/simulation/events/SimulationEvent';
 import type { Simulation } from '@/modules/simulation/Simulation';
 import type { StatefulNode } from '@/modules/simulation/state/StatefulNode';
-
-const ROUTING_DELAY = 1;
+import { ROUTING_DELAY } from '@/modules/simulation/simulation.constants';
 
 export function handlePacketSent(
   event: SimulationEvent<typeof SIMULATION_EVENT_KIND.PACKET_SENT>,
@@ -46,7 +45,7 @@ export function handlePacketSent(
 
   for (const frame of frames) {
     simulation.schedule({
-      kind: SIMULATION_EVENT_KIND.FRAME_FORWARDED,
+      kind: SIMULATION_EVENT_KIND.DATA_LINK_FORWARD,
       data: { frame },
       eta: ROUTING_DELAY,
     });

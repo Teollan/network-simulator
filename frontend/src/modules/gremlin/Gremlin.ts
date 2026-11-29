@@ -1,4 +1,5 @@
 import type { Frame } from '@/modules/traffic/Frame';
+import { countBits } from '@/modules/traffic/traffic.helpers';
 import { Random } from 'random';
 
 export class Gremlin {
@@ -11,7 +12,7 @@ export class Gremlin {
   public rollForCorruption(frame: Frame) {
     const link = frame.source.getLinkTo(frame.destination);
     const ber = link.bitErrorRate;
-    const bits = frame.packet.length * 8; // TODO: + FRAME_HEADER_LENGTH
+    const bits = countBits(frame);
 
     // math magic to avoid floating-point values collapsing to 0
     // readable formula: P(cor) = 1 - (1 - ber)^bits

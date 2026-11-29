@@ -131,7 +131,7 @@ export const SimulationTab = () => {
 
         <div className="flex flex-col gap-2">
           <Label htmlFor="run-until">
-            Run until
+            Run until, ms
           </Label>
 
           <Input

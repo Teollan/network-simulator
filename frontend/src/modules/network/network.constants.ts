@@ -11,9 +11,9 @@ export const DEFAULT_WORKSTATION_INTERVAL = 3;
 export const DEFAULT_HALF_DUPLEX_SHARE = 0.25;
 
 // Default BER is higher than real links (fiber ~1e-12, satellite ~1e-7) so that corruption shows up
-// with the small default frames: a 10-byte frame is lost with P ~ 0.008% on ground, ~0.8% via satellite
+// in short runs: a default 128-byte frame is lost with P ~ 0.1% per ground hop, ~1% per satellite hop
 export const DEFAULT_GROUND_BIT_ERROR_RATE = 1e-6;
-export const DEFAULT_SATELLITE_BIT_ERROR_RATE = 1e-4;
+export const DEFAULT_SATELLITE_BIT_ERROR_RATE = 1e-5;
 
 export const DEFAULT_TOPOLOGY_SPEC: TopologySpec = {
   actions: [

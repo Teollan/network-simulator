@@ -32,15 +32,15 @@ export const TRAFFIC_GENERATOR_KIND_LABEL: Record<TrafficGeneratorKind, string> 
   scripted: 'Scripted',
 };
 
-export const DEFAULT_MESSAGE_SIZE = 30;
+export const DEFAULT_MESSAGE_SIZE = 1024;
 
 export const makeDefaultFormValues = (sourceId: number): TrafficGeneratorFormValues => ({
   kind: 'poisson',
   sourceId,
 
-  period: 10,
+  period: 500,
   phase: 0,
-  rate: 0.1,
+  rate: 0.002,
 
   destination: {
     kind: 'uniform',

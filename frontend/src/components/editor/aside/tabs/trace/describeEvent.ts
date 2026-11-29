@@ -1,14 +1,16 @@
 import {
+  ArrowDownToDot,
   ArrowDownToLine,
   ArrowRight,
+  ArrowUpFromDot,
+  ChevronsRight,
   CircleCheck,
   CircleX,
   ListPlus,
-  Lock,
-  LockOpen,
   MailCheck,
   PackagePlus,
-  Radio,
+  RadioTower,
+  SignalHigh,
   Route,
   Send,
   Zap,
@@ -90,7 +92,7 @@ export const describeEvent = (
       };
     }
 
-    case SIMULATION_EVENT_KIND.FRAME_FORWARDED: {
+    case SIMULATION_EVENT_KIND.DATA_LINK_FORWARD: {
       const { packet, source, destination } = event.data.frame;
 
       return {
@@ -99,16 +101,16 @@ export const describeEvent = (
       };
     }
 
-    case SIMULATION_EVENT_KIND.FRAME_SENT: {
-      const { packet, source, destination } = event.data.frame;
+    case SIMULATION_EVENT_KIND.DATA_LINK_PUMP: {
+      const { source, destination, listenBeforeTalk } = event.data;
 
       return {
-        icon: Radio,
-        title: `packet #${packet.id} transmitted ${getLabel(source.id)} → ${getLabel(destination.id)}`,
+        icon: ChevronsRight,
+        title: `link ${getLabel(source.id)} → ${getLabel(destination.id)} ${listenBeforeTalk ? 'requested' : 'handed over'}`,
       };
     }
 
-    case SIMULATION_EVENT_KIND.FRAME_RECEIVED: {
+    case SIMULATION_EVENT_KIND.DATA_LINK_RECEIVE: {
       const { packet, source, destination } = event.data.frame;
 
       return {
@@ -117,31 +119,49 @@ export const describeEvent = (
       };
     }
 
-    case SIMULATION_EVENT_KIND.BITS_CORRUPTED: {
+    case SIMULATION_EVENT_KIND.PHYSICAL_TX_START: {
+      const { packet, source, destination } = event.data.frame;
+
+      return {
+        icon: RadioTower,
+        title: `packet #${packet.id} transmission started ${getLabel(source.id)} → ${getLabel(destination.id)}`,
+      };
+    }
+
+    case SIMULATION_EVENT_KIND.PHYSICAL_TX_END: {
+      const { packet, source, destination } = event.data.frame;
+
+      return {
+        icon: ArrowUpFromDot,
+        title: `packet #${packet.id} transmission ended ${getLabel(source.id)} → ${getLabel(destination.id)}`,
+      };
+    }
+
+    case SIMULATION_EVENT_KIND.PHYSICAL_RX_START: {
+      const { packet, source, destination } = event.data.frame;
+
+      return {
+        icon: SignalHigh,
+        title: `packet #${packet.id} reception started ${getLabel(source.id)} → ${getLabel(destination.id)}`,
+      };
+    }
+
+    case SIMULATION_EVENT_KIND.PHYSICAL_RX_END: {
+      const { packet, source, destination } = event.data.frame;
+
+      return {
+        icon: ArrowDownToDot,
+        title: `packet #${packet.id} reception ended ${getLabel(source.id)} → ${getLabel(destination.id)}`,
+      };
+    }
+
+    case SIMULATION_EVENT_KIND.PHYSICAL_CORRUPTION: {
       const { packet, source, destination } = event.data.frame;
 
       return {
         icon: Zap,
         title: `packet #${packet.id} corrupted ${getLabel(source.id)} → ${getLabel(destination.id)}`,
         isError: true,
-      };
-    }
-
-    case SIMULATION_EVENT_KIND.LINK_ACQUIRED: {
-      const { source, destination } = event.data;
-
-      return {
-        icon: Lock,
-        title: `link ${getLabel(source.id)} → ${getLabel(destination.id)} acquired`,
-      };
-    }
-
-    case SIMULATION_EVENT_KIND.LINK_RELEASED: {
-      const { source, destination } = event.data;
-
-      return {
-        icon: LockOpen,
-        title: `link ${getLabel(source.id)} → ${getLabel(destination.id)} released`,
       };
     }
   }

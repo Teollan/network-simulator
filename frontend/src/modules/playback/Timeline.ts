@@ -17,8 +17,8 @@ export interface Snapshot {
 }
 
 type FrameEventPair = readonly [
-  SimulationEvent<typeof SIMULATION_EVENT_KIND.FRAME_SENT>,
-  SimulationEvent<typeof SIMULATION_EVENT_KIND.FRAME_RECEIVED>,
+  SimulationEvent<typeof SIMULATION_EVENT_KIND.PHYSICAL_TX_START>,
+  SimulationEvent<typeof SIMULATION_EVENT_KIND.PHYSICAL_RX_END>,
 ];
 
 export class Timeline {
@@ -29,26 +29,26 @@ export class Timeline {
   constructor(trace: SimulationEvent[]) {
     this.trace = trace;
 
-    const sentEvents = this.trace.filter(isEventOfKind(SIMULATION_EVENT_KIND.FRAME_SENT));
-    const receivedEventByFrame = new Map(
+    const txStartEvents = this.trace.filter(isEventOfKind(SIMULATION_EVENT_KIND.PHYSICAL_TX_START));
+    const rxEndEventByFrame = new Map(
       this.trace
-        .filter(isEventOfKind(SIMULATION_EVENT_KIND.FRAME_RECEIVED))
+        .filter(isEventOfKind(SIMULATION_EVENT_KIND.PHYSICAL_RX_END))
         .map((event) => [event.data.frame, event]),
     );
 
-    this.frameEventPairs = sentEvents.map((sentEvent) => {
-      const receivedEvent = receivedEventByFrame.get(sentEvent.data.frame);
+    this.frameEventPairs = txStartEvents.map((txStartEvent) => {
+      const rxEndEvent = rxEndEventByFrame.get(txStartEvent.data.frame);
 
-      if (!receivedEvent) {
+      if (!rxEndEvent) {
         return null;
       }
 
-      return [sentEvent, receivedEvent] as const;
+      return [txStartEvent, rxEndEvent] as const;
     }).filter(notNull);
 
     this.corruptionTimeByFrame = new Map(
       this.trace
-        .filter(isEventOfKind(SIMULATION_EVENT_KIND.BITS_CORRUPTED))
+        .filter(isEventOfKind(SIMULATION_EVENT_KIND.PHYSICAL_CORRUPTION))
         .map((event) => [event.data.frame, event.time]),
     );
   }
@@ -60,14 +60,14 @@ export class Timeline {
   }
 
   private findFramesInFlight(time: number): Map<number, FrameInFlight[]> {
-    const inFlightEventPairs = this.frameEventPairs.filter(([sentEvent, receivedEvent]) => (
-      sentEvent.time <= time && time < receivedEvent.time
+    const inFlightEventPairs = this.frameEventPairs.filter(([txStartEvent, rxEndEvent]) => (
+      txStartEvent.time <= time && time < rxEndEvent.time
     ));
 
     const framesInFlight = inFlightEventPairs.reduce((acc, eventPair) => {
-      const [sentEvent, receivedEvent] = eventPair;
-      const { frame } = sentEvent.data;
-      const { source, destination } = sentEvent.data.frame;
+      const [txStartEvent, rxEndEvent] = eventPair;
+      const { frame } = txStartEvent.data;
+      const { source, destination } = txStartEvent.data.frame;
 
       const link = source.getLinkTo(destination);
 
@@ -75,7 +75,7 @@ export class Timeline {
         acc.set(link.id, []);
       }
 
-      const progress = (time - sentEvent.time) / (receivedEvent.time - sentEvent.time);
+      const progress = (time - txStartEvent.time) / (rxEndEvent.time - txStartEvent.time);
       const corruptionTime = this.corruptionTimeByFrame.get(frame);
 
       acc.get(link.id)!.push({
