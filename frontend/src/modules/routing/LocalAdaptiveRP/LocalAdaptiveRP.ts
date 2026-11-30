@@ -1,4 +1,4 @@
-import { LINK_TYPE } from '@/modules/network/Link';
+import { type Link } from '@/modules/network/Link';
 import type {
   RoutingOptions,
   RoutingPolicy,
@@ -6,14 +6,21 @@ import type {
 import type { Simulation } from '@/modules/simulation/Simulation';
 import type { StatefulNode } from '@/modules/simulation/state/StatefulNode';
 import { PriorityQueue } from '@/modules/util/PriorityQueue/PriorityQueue';
-import { DEFAULT_CONGESTION_AVOIDANCE_FACTOR } from '@/modules/routing/routing.constants';
+import {
+  DEFAULT_CONGESTION_AVOIDANCE_FACTOR,
+  DEFAULT_METRIC,
+  LINK_TYPE_FACTOR,
+} from '@/modules/routing/LocalAdaptiveRP/LocalAdaptiveRP.constants';
 
 export interface LocalAdaptiveRPConfig {
   congestionAvoidanceFactor: number;
+  metric: LinkMetric;
 }
 
+export type LinkMetric = (link: Link) => number;
+
 export interface LocalAdaptiveNodeState {
-  table: Map<StatefulNode, DijkstraRecord>;
+  routes: Map<StatefulNode, Map<StatefulNode, number>>;
 }
 
 type State = LocalAdaptiveNodeState;
@@ -25,38 +32,74 @@ interface DijkstraRecord {
 
 export class LocalAdaptiveRP implements RoutingPolicy {
   private readonly congestionAvoidanceFactor: number;
+  private readonly metric: LinkMetric;
+
   private statesByNode = new Map<StatefulNode, State>();
 
   constructor({
     congestionAvoidanceFactor = DEFAULT_CONGESTION_AVOIDANCE_FACTOR,
+    metric = DEFAULT_METRIC,
   }: Partial<LocalAdaptiveRPConfig> = {}) {
     this.congestionAvoidanceFactor = congestionAvoidanceFactor;
+    this.metric = metric;
   }
 
   init(simulation: Simulation) {
-    for (const node of simulation.network.getNodes()) {
-      this.statesByNode.set(node, this.computeState(node, simulation));
+    const nodes = simulation.network.getNodes();
+
+    const distancesByNode = new Map(nodes.map((node) =>
+      [node, this.computeDistances(node, simulation)],
+    ));
+
+    for (const node of nodes) {
+      this.statesByNode.set(
+        node,
+        this.computeState(node, nodes, distancesByNode),
+      );
     }
   }
 
-  private computeState(thisNode: StatefulNode, simulation: Simulation): State {
+  private computeState(
+    source: StatefulNode,
+    nodes: StatefulNode[],
+    distancesByNode: Map<StatefulNode, Map<StatefulNode, number>>,
+  ): State {
+    const routes = new Map<StatefulNode, Map<StatefulNode, number>>();
+
+    for (const destination of nodes) {
+      if (destination === source) {
+        continue;
+      }
+
+      const distancesByTransit = new Map<StatefulNode, number>(source
+        .getAdjacentNodes()
+        .map((transit) => {
+          const sourceToTransit = this.metric(source.getLinkTo(transit));
+
+          const transitDistanceTable = distancesByNode.get(transit)!;
+          const transitToDestination = transitDistanceTable.get(destination)!;
+
+          return [transit, sourceToTransit + transitToDestination];
+        }));
+
+      routes.set(destination, distancesByTransit);
+    }
+
+    return { routes };
+  }
+
+  private computeDistances(source: StatefulNode, simulation: Simulation): Map<StatefulNode, number> {
     const nodes = simulation.network.getNodes();
 
-    const table = new Map<StatefulNode, DijkstraRecord>(nodes.map((node) => [node, {
-      distance: Infinity,
-      node: null,
-    }]));
+    const distancesByNode = new Map<StatefulNode, number>(nodes.map((node) => [node, Infinity]));
 
-    table.set(thisNode, {
-      distance: 0,
-      node: null,
-    });
+    distancesByNode.set(source, 0);
 
     const queue = new PriorityQueue<DijkstraRecord>((a, b) => a.distance - b.distance);
 
     queue.push({
       distance: 0,
-      node: thisNode,
+      node: source,
     });
 
     while (!queue.isEmpty()) {
@@ -67,18 +110,15 @@ export class LocalAdaptiveRP implements RoutingPolicy {
       }
 
       // If already have a shorter path - continue
-      if (distance > table.get(node)!.distance) {
+      if (distance > distancesByNode.get(node)!) {
         continue;
       }
 
       for (const neighbor of node.getAdjacentNodes()) {
-        const weight = node.getLinkTo(neighbor)!.weight;
+        const weight = this.metric(node.getLinkTo(neighbor));
 
-        if (distance + weight < table.get(neighbor)!.distance) {
-          table.set(neighbor, {
-            distance: distance + weight,
-            node,
-          });
+        if ((distance + weight) < distancesByNode.get(neighbor)!) {
+          distancesByNode.set(neighbor, distance + weight);
 
           queue.push({
             distance: distance + weight,
@@ -88,9 +128,7 @@ export class LocalAdaptiveRP implements RoutingPolicy {
       }
     }
 
-    return {
-      table,
-    };
+    return distancesByNode;
   }
 
   route(options: RoutingOptions, _: Simulation) {
@@ -120,34 +158,38 @@ export class LocalAdaptiveRP implements RoutingPolicy {
     transit: StatefulNode,
     destination: StatefulNode,
   ) {
-    const weight = this.lookupWeight(source, transit);
+    const distance = this.lookupDistance(source, transit, destination);
     const delay = this.estimateDelay(source, transit);
-    const distance = this.lookupDistance(transit, destination);
 
-    return weight + distance + delay;
+    return distance + delay;
   }
 
-  lookupDistance(source: StatefulNode, destination: StatefulNode) {
-    const { table } = this.statesByNode.get(source)!;
+  lookupDistance(
+    source: StatefulNode,
+    transit: StatefulNode,
+    destination: StatefulNode,
+  ): number {
+    const state = this.statesByNode.get(source)!;
+    const distancesByTransit = state.routes.get(destination)!;
+    const distance = distancesByTransit.get(transit)!;
 
-    return table.get(destination)!.distance;
+    return distance;
   }
 
-  private lookupWeight(source: StatefulNode, destination: StatefulNode) {
-    const link = source.getLinkTo(destination);
+  lookupShortestDistance(source: StatefulNode, destination: StatefulNode): number {
+    if (source === destination) {
+      return 0;
+    }
 
-    return link.weight;
+    const state = this.statesByNode.get(source)!;
+    const distancesByTransit = state.routes.get(destination)!;
+
+    return Math.min(...distancesByTransit.values());
   }
 
   private estimateDelay(source: StatefulNode, destination: StatefulNode) {
     const link = source.getLinkTo(destination);
     const buffer = source.getBufferTo(destination);
-
-    const LINK_TYPE_FACTOR = {
-      [LINK_TYPE.FULL_DUPLEX]: 1,
-      // Assume half-duplex links have the same number of frames queued on the other side
-      [LINK_TYPE.HALF_DUPLEX]: 2,
-    };
 
     const linkTypeFactor = LINK_TYPE_FACTOR[link.type];
     const bufferSizeFactor = buffer.length + (link.isBusy ? 1 : 0);

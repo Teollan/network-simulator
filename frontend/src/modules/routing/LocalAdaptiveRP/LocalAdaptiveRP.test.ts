@@ -23,6 +23,7 @@ import {
 import type { StatefulNode } from '@/modules/simulation/state/StatefulNode';
 import type { Frame } from '@/modules/traffic/Frame';
 import type { TrafficGeneratorConfig } from '@/modules/traffic/generator/generator.typedefs';
+import { constantly } from '@/modules/util/functional';
 
 const SEED = 1;
 
@@ -121,11 +122,123 @@ describe('LocalAdaptiveRP: routing tables', () => {
   it('should hold the shortest-path distance between every pair of nodes', () => {
     const { policy, A, B, C, D } = makeDiamond();
 
-    expect(policy.lookupDistance(A, A)).toBe(0);
-    expect(policy.lookupDistance(A, B)).toBe(3);
-    expect(policy.lookupDistance(A, C)).toBe(5);
-    expect(policy.lookupDistance(A, D)).toBe(6);
-    expect(policy.lookupDistance(C, B)).toBe(8);
+    expect(policy.lookupShortestDistance(A, A)).toBe(0);
+    expect(policy.lookupShortestDistance(A, B)).toBe(3);
+    expect(policy.lookupShortestDistance(A, C)).toBe(5);
+    expect(policy.lookupShortestDistance(A, D)).toBe(6);
+    expect(policy.lookupShortestDistance(C, B)).toBe(8);
+  });
+
+  it('should give every node a cost for each of its own lines', () => {
+    const { policy, A, B, C, D } = makeDiamond();
+
+    expect(policy.lookupDistance(A, B, D)).toBe(6);
+    expect(policy.lookupDistance(A, C, D)).toBe(10);
+  });
+
+  // Triangle: the cheapest path A -> B -> C (1 + 1) is longer than the direct line (10)
+  it('should prefer a cheaper path over a direct line', () => {
+    const network = new Network();
+    const region = network.createRegion({ label: 'R' });
+
+    const [a, b, c] = network.createManyNodes(['A', 'B', 'C'].map((label) => ({
+      label,
+      regionId: region.id,
+      type: NODE_TYPE.ROUTER,
+    })));
+
+    network.createManyLinks([
+      {
+        sourceId: a.id,
+        targetId: b.id,
+        weight: 1,
+      },
+      {
+        sourceId: b.id,
+        targetId: c.id,
+        weight: 1,
+      },
+      {
+        sourceId: a.id,
+        targetId: c.id,
+        weight: 10,
+      },
+    ]);
+
+    const policy = new LocalAdaptiveRP();
+
+    const simulation = new Simulation({
+      seed: SEED,
+      network,
+      routing: policy,
+      packets: PACKETS,
+      traffic: { generators: [] },
+    });
+
+    const [A, B, C] = simulation.network.getNodes();
+
+    expect(policy.lookupDistance(A, B, C)).toBe(2);
+    expect(policy.lookupDistance(A, C, C)).toBe(10);
+
+    expect(policy.lookupShortestDistance(A, C)).toBe(2);
+
+    expect(policy.route({
+      thisNode: A,
+      source: null,
+      destination: C,
+    }, simulation)).toEqual([B]);
+  });
+
+  it('should count every hop the same under the hop metric', () => {
+    const network = new Network();
+    const region = network.createRegion({ label: 'R' });
+
+    const [a, b, c] = network.createManyNodes(['A', 'B', 'C'].map((label) => ({
+      label,
+      regionId: region.id,
+      type: NODE_TYPE.ROUTER,
+    })));
+
+    network.createManyLinks([
+      {
+        sourceId: a.id,
+        targetId: b.id,
+        weight: 1,
+      },
+      {
+        sourceId: b.id,
+        targetId: c.id,
+        weight: 1,
+      },
+      {
+        sourceId: a.id,
+        targetId: c.id,
+        weight: 10,
+      },
+    ]);
+
+    const policy = new LocalAdaptiveRP({ metric: constantly(1) }); // Count hops
+
+    const simulation = new Simulation({
+      seed: SEED,
+      network,
+      routing: policy,
+      packets: PACKETS,
+      traffic: { generators: [] },
+    });
+
+    const [A, B, C] = simulation.network.getNodes();
+
+    expect(policy.lookupDistance(A, B, C)).toBe(2);
+    expect(policy.lookupDistance(A, C, C)).toBe(1);
+    expect(policy.lookupShortestDistance(A, C)).toBe(1);
+
+    // the weight-10 direct line now wins: it is a single hop
+    expect(policy.route({
+      thisNode: A,
+      source: null,
+      destination: C,
+    }, simulation)).toEqual([C]);
   });
 
   it('should be symmetric', () => {
@@ -134,7 +247,7 @@ describe('LocalAdaptiveRP: routing tables', () => {
 
     for (const x of nodes) {
       for (const y of nodes) {
-        expect(policy.lookupDistance(x, y)).toBe(policy.lookupDistance(y, x));
+        expect(policy.lookupShortestDistance(x, y)).toBe(policy.lookupShortestDistance(y, x));
       }
     }
   });
@@ -311,7 +424,7 @@ describe('LocalAdaptiveRP: on the default topology', () => {
         .reduce((sum, frame) => sum + frame.source.getLinkTo(frame.destination).weight, 0);
 
       // compare costs, not paths: equal-cost paths are both valid
-      expect(cost).toBe(policy.lookupDistance(packet.source, packet.destination));
+      expect(cost).toBe(policy.lookupShortestDistance(packet.source, packet.destination));
     }
   });
 
