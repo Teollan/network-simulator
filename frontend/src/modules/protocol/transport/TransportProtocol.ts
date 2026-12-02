@@ -7,8 +7,3 @@ export interface TransportProtocol {
   onReceive(data: TransportData): TransportAction[];
   onTimeout(timerId: number): TransportAction[];
 }
-
-export const TRANSPORT_PROTOCOL = {
-  TCP: 'transport::tcp',
-  UDP: 'transport::udp',
-} as const;
