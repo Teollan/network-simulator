@@ -19,6 +19,9 @@ export interface TcpConfig {
   timeout: number; // ms
 }
 
+// TODO: add a send window (a fixed number of unacknowledged segments in flight).
+// Without one a whole message enters the output queue at once, and the burst makes
+// local adaptive routing detour into loops; real TCP caps it with flow and congestion control
 export class TCP implements TransportProtocol {
   private readonly config: TcpConfig;
   private readonly timers = new Serial();

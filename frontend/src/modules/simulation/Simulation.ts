@@ -34,12 +34,14 @@ import { handleTransportSend } from '@/modules/simulation/events/handlers/transp
 import { handleTransportReceive } from '@/modules/simulation/events/handlers/transport/handleTransportReceive';
 import { handleTransportTimeout } from '@/modules/simulation/events/handlers/transport/handleTransportTimeout';
 import type { Stack } from '@/modules/simulation/state/StatefulNode';
+import type { SimulationObserver } from '@/modules/simulation/SimulationObserver';
 
 export interface SimulationConfig {
   seed: number;
   network: Network;
   stack: Stack;
   traffic: TrafficConfig;
+  observers?: SimulationObserver[];
 }
 
 export class Simulation {
@@ -59,6 +61,8 @@ export class Simulation {
 
   readonly seed: number;
   readonly random: Random;
+
+  private readonly observers: SimulationObserver[];
 
   private handlersByEventKind: { [K in SimulationEventKind]: SimulationEventHandler<K>[] } = {
     [SIMULATION_EVENT.APPLICATION_SEND]: [handleApplicationSend, pollTrafficGenerator],
@@ -87,6 +91,7 @@ export class Simulation {
   constructor(config: SimulationConfig) {
     this.seed = config.seed;
     this.random = new Random(config.seed);
+    this.observers = config.observers ?? [];
 
     this.network = new StatefulNetwork(config.network, config.stack);
     config.stack.init?.(this.network);
@@ -131,6 +136,10 @@ export class Simulation {
       this.clock = event.time;
 
       this.trace.push(event);
+
+      for (const observer of this.observers) {
+        observer.onEvent(event);
+      }
 
       const handlers = this.handlersByEventKind[event.kind] as SimulationEventHandler<typeof event.kind>[];
 

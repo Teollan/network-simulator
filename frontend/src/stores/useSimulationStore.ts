@@ -12,7 +12,8 @@ import {
   DEFAULT_RUN_UNTIL,
 } from '@/modules/simulation/simulation.constants';
 import { getRandomSeed } from '@/modules/random/getRandomSeed';
-import { summarizeTrace } from '@/modules/simulation/summarizeTrace';
+import { DropReporter } from '@/modules/reporting/impls/DropReporter/DropReporter';
+import { TrafficReporter } from '@/modules/reporting/impls/TrafficReporter/TrafficReporter';
 import { useNetworkStore } from '@/stores/useNetworkStore';
 import { useTraceStore } from '@/stores/useTraceStore';
 import { useTrafficStore } from '@/stores/useTrafficStore';
@@ -62,6 +63,11 @@ export const useSimulationStore = create<SimulationStore>()((set, get) => ({
 
     const routing = makeRoutingPolicy({ kind: routingPolicyId }, seed);
 
+    const reporters = {
+      traffic: new TrafficReporter(),
+      drops: new DropReporter(),
+    };
+
     const simulation = new Simulation({
       seed,
       network,
@@ -74,6 +80,7 @@ export const useSimulationStore = create<SimulationStore>()((set, get) => ({
       traffic: {
         generators: generators.map(pick('config')),
       },
+      observers: Object.values(reporters),
     });
 
     try {
@@ -93,12 +100,10 @@ export const useSimulationStore = create<SimulationStore>()((set, get) => ({
 
     useTraceStore.getState().setEvents(simulation.trace, seed);
 
-    const {
-      eventCount,
-      deliveredCount,
-      droppedCount,
-    } = summarizeTrace(simulation.trace);
-    const description = `${eventCount} events · ${deliveredCount} delivered · ${droppedCount} dropped`;
+    const { delivered } = reporters.traffic.report();
+    const { total: dropped } = reporters.drops.report();
+
+    const description = `${simulation.trace.length} events · ${delivered} delivered · ${dropped} dropped`;
     const time = simulation.time.toFixed(2);
 
     if (simulation.pendingEventCount > 0) {

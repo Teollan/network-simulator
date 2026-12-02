@@ -72,10 +72,10 @@ Simulation:
     - waiting time = message request -> transmission start at source (T configurable)
 
 Metrics:
-[]: control vs data packets: counts and bytes (per message, per run)
-[]: delivery time per message
+[x]: control vs data packets: counts and bytes (per run)
+[x]: delivery time per message
 []: delay between the most geographically distant workstations
-[]: lost / retransmitted packets, failed messages
+[x]: lost / retransmitted packets, failed messages
 []: link utilisation and queue lengths over time (also feeds heatmap)
 
 Validation:
