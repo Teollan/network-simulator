@@ -3,10 +3,8 @@ import type {
   BufferSize,
   NodeType,
 } from '@/modules/network/node/Node.typedefs';
-import { IPV4_HEADER_LENGTH } from '@/modules/protocol/network/impl/IPv4/IPv4';
-import { UDP } from '@/modules/protocol/transport/impl/UDP/UDP';
+import type { NetworkProtocol } from '@/modules/protocol/network/NetworkProtocol';
 import type { TransportProtocol } from '@/modules/protocol/transport/TransportProtocol';
-import { DEFAULT_MAX_PACKET_SIZE } from '@/modules/simulation/simulation.constants';
 import type { StatefulLink } from '@/modules/simulation/state/StatefulLink';
 import type { Frame } from '@/modules/traffic/Frame';
 import type { Message } from '@/modules/traffic/Message';
@@ -15,6 +13,11 @@ import {
   type Packet,
 } from '@/modules/traffic/Packet';
 import { Queue } from '@/modules/util/Queue';
+
+export interface Stack {
+  transport: () => TransportProtocol;
+  network: (host: StatefulNode) => NetworkProtocol;
+}
 
 interface DataByDestination {
   link: StatefulLink;
@@ -27,23 +30,22 @@ export class StatefulNode implements Node {
   readonly regionId: number;
   readonly type: NodeType;
   readonly bufferSize: BufferSize;
+
   readonly transportProtocol: TransportProtocol;
+  readonly networkProtocol: NetworkProtocol;
 
   private dataByDestination = new Map<StatefulNode, DataByDestination>();
   private accumulatorsByMessage = new Map<Message, Packet[]>();
 
-  constructor(node: Node) {
+  constructor(node: Node, stack: Stack) {
     this.id = node.id;
     this.label = node.label;
     this.regionId = node.regionId;
     this.type = node.type;
     this.bufferSize = node.bufferSize;
 
-    // TODO: replace with a protocol factory once TCP is ready
-    // UDP's datagram has to fit into an IPv4 packet that fits into the link MTU
-    this.transportProtocol = new UDP({
-      mtu: DEFAULT_MAX_PACKET_SIZE - IPV4_HEADER_LENGTH,
-    });
+    this.transportProtocol = stack.transport();
+    this.networkProtocol = stack.network(this);
   }
 
   addLinkTo(destination: StatefulNode, link: StatefulLink) {

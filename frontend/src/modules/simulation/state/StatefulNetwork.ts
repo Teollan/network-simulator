@@ -9,14 +9,17 @@ import {
   type IsBusy,
   type StatefulLink,
 } from '@/modules/simulation/state/StatefulLink';
-import { StatefulNode } from '@/modules/simulation/state/StatefulNode';
+import {
+  StatefulNode,
+  type Stack,
+} from '@/modules/simulation/state/StatefulNode';
 
 export class StatefulNetwork {
   private readonly nodes: StatefulNode[] = [];
   private readonly links: StatefulLink<IsBusy>[] = [];
 
-  constructor(network: Network) {
-    this.nodes = network.getNodes().map((node) => new StatefulNode(node));
+  constructor(network: Network, stack: Stack) {
+    this.nodes = network.getNodes().map((node) => new StatefulNode(node, stack));
     this.links = network.getLinks().map(makeStatefulLink);
 
     for (const source of this.nodes) {

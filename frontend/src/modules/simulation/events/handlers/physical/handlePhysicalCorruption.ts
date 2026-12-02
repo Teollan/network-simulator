@@ -1,11 +1,11 @@
 import type {
-  SIMULATION_EVENT_KIND,
+  SIMULATION_EVENT,
   SimulationEvent,
 } from '@/modules/simulation/events/SimulationEvent';
 import type { Simulation } from '@/modules/simulation/Simulation';
 
 export function handlePhysicalCorruption(
-  event: SimulationEvent<typeof SIMULATION_EVENT_KIND.PHYSICAL_CORRUPTION>,
+  event: SimulationEvent<typeof SIMULATION_EVENT.PHYSICAL_CORRUPTION>,
   _: Simulation,
 ) {
   const { frame } = event.data;

@@ -1,12 +1,12 @@
 import {
   PACKET_DROP_REASON,
-  SIMULATION_EVENT_KIND,
+  SIMULATION_EVENT,
   type SimulationEvent,
 } from '@/modules/simulation/events/SimulationEvent';
 import type { Simulation } from '@/modules/simulation/Simulation';
 
 export function handleDataLinkForward(
-  event: SimulationEvent<typeof SIMULATION_EVENT_KIND.DATA_LINK_FORWARD>,
+  event: SimulationEvent<typeof SIMULATION_EVENT.DATA_LINK_FORWARD>,
   simulation: Simulation,
 ) {
   const { frame } = event.data;
@@ -16,10 +16,10 @@ export function handleDataLinkForward(
 
   if (buffer.isFull()) {
     simulation.schedule({
-      kind: SIMULATION_EVENT_KIND.PACKET_DROPPED,
+      kind: SIMULATION_EVENT.NETWORK_DROP,
       data: {
-        packet: frame.packet,
-        thisNode: source,
+        data: frame.data,
+        host: source,
         reason: PACKET_DROP_REASON.BUFFER_OVERFLOW,
       },
       eta: 0,
@@ -31,7 +31,7 @@ export function handleDataLinkForward(
   buffer.push(frame);
 
   simulation.schedule({
-    kind: SIMULATION_EVENT_KIND.DATA_LINK_PUMP,
+    kind: SIMULATION_EVENT.DATA_LINK_PUMP,
     data: {
       source,
       destination,

@@ -1,6 +1,6 @@
 import { LINK_TYPE } from '@/modules/network/Link';
 import {
-  SIMULATION_EVENT_KIND,
+  SIMULATION_EVENT,
   type SimulationEvent,
 } from '@/modules/simulation/events/SimulationEvent';
 import type { Simulation } from '@/modules/simulation/Simulation';
@@ -14,7 +14,7 @@ interface NextTransmission {
 }
 
 export function handleDataLinkPump(
-  event: SimulationEvent<typeof SIMULATION_EVENT_KIND.DATA_LINK_PUMP>,
+  event: SimulationEvent<typeof SIMULATION_EVENT.DATA_LINK_PUMP>,
   simulation: Simulation,
 ) {
   const { source, destination, listenBeforeTalk } = event.data;
@@ -42,7 +42,7 @@ export function handleDataLinkPump(
   link.isBusy = true;
 
   simulation.schedule({
-    kind: SIMULATION_EVENT_KIND.PHYSICAL_TX_START,
+    kind: SIMULATION_EVENT.PHYSICAL_TX_START,
     data: { frame: next.frame },
     eta: next.delay,
   });

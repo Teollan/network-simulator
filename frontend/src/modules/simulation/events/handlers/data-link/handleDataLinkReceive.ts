@@ -1,24 +1,22 @@
 import {
   PACKET_DROP_REASON,
-  SIMULATION_EVENT_KIND,
+  SIMULATION_EVENT,
   type SimulationEvent,
 } from '@/modules/simulation/events/SimulationEvent';
 import type { Simulation } from '@/modules/simulation/Simulation';
 
-const FRAME_TO_PACKET_DELAY = 0;
-
 export function handleDataLinkReceive(
-  event: SimulationEvent<typeof SIMULATION_EVENT_KIND.DATA_LINK_RECEIVE>,
+  event: SimulationEvent<typeof SIMULATION_EVENT.DATA_LINK_RECEIVE>,
   simulation: Simulation,
 ) {
   const { frame } = event.data;
 
   if (frame.isCorrupted) {
     simulation.schedule({
-      kind: SIMULATION_EVENT_KIND.PACKET_DROPPED,
+      kind: SIMULATION_EVENT.NETWORK_DROP,
       data: {
-        packet: frame.packet,
-        thisNode: frame.destination,
+        host: frame.destination,
+        data: frame.data,
         reason: PACKET_DROP_REASON.CORRUPTED,
       },
       eta: 0,
@@ -28,12 +26,12 @@ export function handleDataLinkReceive(
   }
 
   simulation.schedule({
-    kind: SIMULATION_EVENT_KIND.PACKET_RECEIVED,
+    kind: SIMULATION_EVENT.NETWORK_RECEIVE,
     data: {
-      thisNode: frame.destination,
-      from: frame.source,
-      packet: frame.packet,
+      host: frame.destination,
+      previous: frame.source,
+      data: frame.data,
     },
-    eta: FRAME_TO_PACKET_DELAY,
+    eta: 0,
   });
 }

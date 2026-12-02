@@ -1,5 +1,5 @@
 import {
-  SIMULATION_EVENT_KIND,
+  SIMULATION_EVENT,
   type SimulationEvent,
 } from '@/modules/simulation/events/SimulationEvent';
 import type { Simulation } from '@/modules/simulation/Simulation';
@@ -10,7 +10,7 @@ import {
 import { countBits } from '@/modules/traffic/traffic.helpers';
 
 export function handlePhysicalTxStart(
-  event: SimulationEvent<typeof SIMULATION_EVENT_KIND.PHYSICAL_TX_START>,
+  event: SimulationEvent<typeof SIMULATION_EVENT.PHYSICAL_TX_START>,
   simulation: Simulation,
 ) {
   const { frame } = event.data;
@@ -21,13 +21,13 @@ export function handlePhysicalTxStart(
   const bandwidth = BANDWIDTH_FACTOR / link.weight;
 
   simulation.schedule({
-    kind: SIMULATION_EVENT_KIND.PHYSICAL_TX_END,
+    kind: SIMULATION_EVENT.PHYSICAL_TX_END,
     data: { frame },
     eta: bits / bandwidth,
   });
 
   simulation.schedule({
-    kind: SIMULATION_EVENT_KIND.PHYSICAL_RX_START,
+    kind: SIMULATION_EVENT.PHYSICAL_RX_START,
     data: { frame },
     eta: PROPAGATION_DELAY_BY_MEDIUM[link.medium],
   });
