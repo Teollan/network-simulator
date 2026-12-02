@@ -6,10 +6,8 @@ import {
   TRANSPORT_ACTION,
   type TransportAction,
 } from '@/modules/protocol/transport/TransportAction';
-import {
-  TRANSPORT_PROTOCOL,
-  type TransportProtocol,
-} from '@/modules/protocol/transport/TransportProtocol';
+import { TRANSPORT_PROTOCOL } from '@/modules/protocol/transport/TransportData';
+import type { TransportProtocol } from '@/modules/protocol/transport/TransportProtocol';
 import type { StatefulNode } from '@/modules/simulation/state/StatefulNode';
 
 export interface UdpConfig {

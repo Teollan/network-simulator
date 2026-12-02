@@ -8,7 +8,7 @@ import type {
   ApplicationMessage,
 } from '@/modules/protocol/application/ApplicationData';
 import { TRANSPORT_ACTION } from '@/modules/protocol/transport/TransportAction';
-import { TRANSPORT_PROTOCOL } from '@/modules/protocol/transport/TransportProtocol';
+import { TRANSPORT_PROTOCOL } from '@/modules/protocol/transport/TransportData';
 import {
   UDP,
   UDP_HEADER_LENGTH,
@@ -26,7 +26,7 @@ function makeMessage(id: number, length: number): ApplicationMessage {
   return {
     source: A,
     destination: B,
-    protocol: 'unreliable',
+    protocol: TRANSPORT_PROTOCOL.UDP,
     data: {
       id,
       length,

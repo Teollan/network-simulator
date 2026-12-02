@@ -18,15 +18,19 @@ export class Queue<T> {
     return this.items.length === 0;
   }
 
-  push(item: T): void {
-    if (this.isFull()) {
+  push(...items: T[]): void {
+    if (this.length + items.length > this.capacity) {
       throw Error('Queue is full!');
     }
 
-    this.items.push(item);
+    this.items.push(...items);
   }
 
   pop(): T | null {
     return this.items.shift() ?? null;
+  }
+
+  first(): T | null {
+    return this.items.at(0) ?? null;
   }
 }
