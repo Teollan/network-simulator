@@ -29,35 +29,32 @@ Topology generator:
 [x]: generated graph must be connected
 
 Time & traffic model (all params configurable in UI + scenario config, with defaults; values saved in the simulation record):
-[]: per-hop delay: t_hop = (header + payload)/bandwidth + propagation + queueing + processing
+[x]: per-hop delay: t_hop = (header + payload)/bandwidth + propagation + queueing + processing
 [x]: half-duplex links: one direction at a time, other side waits in queue
 [x]: bandwidth derived from weight (e.g. bandwidth = K/weight) to keep weight monotonic with latency; propagation per link type (ground ~ms, satellite ~250 ms)
-[]: packet formats (bytes): data header, ACK, NACK, VC setup/confirm/teardown; payload size sweep range (e.g. 64 B .. 4 KB)
-[]: control packets (ACK, NACK, VC setup/confirm/teardown...) occupy links and queues like data packets
+[]: packet formats (bytes): data header, ACK, VC setup/confirm/teardown; payload size sweep range (e.g. 64 B .. 4 KB)
+[x]: control packets (ACK, VC setup/confirm/teardown...) occupy links and queues like data packets
 [x]: error model: per-bit error prob -> P_packet = 1 - (1 - p_bit)^bits
 []: ACK policy: hop-by-hop | end-to-end (selectable per transmission mode)
-[]: retransmission timeout: fixed initial value, then adapted from measured RTT (avoid spurious retx on satellite hops) | fixed value
-[]: retry limit, after which the message is counted as failed
+[]: retransmission timeout: fixed value, configurable (UI + scenario config) so it can be swept
 [x]: processing delay per node (constant)
 
 Transmission modes:
 []: virtual circuit: setup (request/confirm) -> data over fixed path -> teardown
 []: VC state: per-node circuit table (VC id -> outgoing line), created on setup, removed on teardown/timeout
 []: VC setup request is routed by the local adaptive rule (see Routing); the path it takes is then fixed for the circuit
-[]: VC broken by disabled node/link: circuit torn down, source re-runs setup (re-setup counted as control traffic)
 [x]: datagram: each packet routed independently, may arrive out of order
 [x]: message fragmentation into packets of configurable size (packet size independent of message size)
 [x]: reassembly at destination (incl. out-of-order arrival in datagram mode)
 
 Routing (local adaptive, as defined in lecture 12, slide 23: the node chooses routes on its own, without information from other nodes; route tables are loaded centrally in advance; a packet goes along the shortest path, taking the shortest output queue into account):
 [x]: nodes never exchange routing info at runtime; forwarding uses only the node's own table and its own output queues
-[x]: packets carry source, accumulated cost and hop count
+[x]: packets carry IPv4's fields only (source, destination, identification, TTL, total length, protocol); per-packet path cost and hop count are derived from the event trace
 []: route tables computed centrally before the run from the topology: per node, destination -> per outgoing line shortest-path cost (Dijkstra, by weight) and hop count (BFS, by hops) when leaving via that line (gives both Task 2 tables: by weight and by hops)
 []: table destinations = workstations (Task 2 tables are routes to workstations)
 [x]: forwarding: pick the outgoing line minimizing table_cost_via_line + a*queue_len (a configurable, in cost units per queued packet; a = 0 => fixed shortest path; large a => behaves like hot potato)
 []: candidate lines: never the incoming line; option: any line | only lines that bring the packet closer to the destination (no detours, prevents loops)
 [x]: loop protection: TTL + don't send back on the incoming line
-[]: table reload: on a topology change (node/link disabled or enabled) the central manager recomputes the tables and loads them into the nodes after a configurable delay; until then nodes forward with stale tables, and packets lost that way are counted (the lecture's "loss during table changes")
 []: comparison policies, selectable per simulation (UI + scenario config): fixed shortest path (a = 0) and hot potato (shortest queue only), to show the effect of the queue term
 []: metric: route oscillation (the lecture's "автоколивання"): packets that revisit a node, and how often a node's chosen line for a destination flips
 
@@ -67,7 +64,7 @@ Simulation:
 [x]: simulate routing with local adaptive routing (static shortest-path tables + output queue length, see Routing section)
 [x]: traffic: random traffic generator: arrival process (e.g. Poisson with rate lambda), message size distribution, src/dst selection (e.g. uniform over workstation pairs)
 []: traffic: manual "send N bytes from workstation A to B" (UI + scenario events)
-[]: enable/disable nodes and links at runtime (UI or scheduled scenario events); disabled element drops its buffered packets (counted as lost)
+[]: enable/disable selected nodes and links (PDF §2.2)
 []: produces a simulation record that can be deterministically replayed/rerun
 []: record = config + seed + event trace (packet hops, queue changes, table updates, toggles); same trace feeds UI playback and Python plots
 []: trace verbosity: full (UI, playback) | metrics only (CLI sweeps, large runs)
@@ -124,3 +121,8 @@ Nice to have:
 [x]: Rewind (low priority): UI loads the recorded event trace and scrubs through it (trace playback, no re-running the engine)
 []: Branching: rewind to t, change something (e.g. toggle a link), continue — via deterministic re-simulation from t=0 (seed + event log)
 []: Progress indicator for long runs: sim time reached, events processed, ETA (engine emits periodic status line)
+[]: Adaptive retransmission timeout (RFC 6298): RTT estimation (SRTT/RTTVAR, Karn's rule) + exponential backoff; needs the current time passed to the transport
+[]: Retry limit, after which the message is counted as failed
+[]: Enable/disable nodes and links during a run (UI or scheduled scenario events); a disabled element drops its buffered packets (counted as lost)
+[]: Table reload: on a topology change during a run, the central manager recomputes the tables and loads them into the nodes after a configurable delay; until then nodes forward with stale tables, and packets lost that way are counted (the lecture's "loss during table changes")
+[]: VC broken by a node/link disabled during a run: circuit torn down, source re-runs setup (re-setup counted as control traffic)
