@@ -1,15 +1,15 @@
-import type { LinkMedium } from '@/modules/network/Link';
+import type { LinkMedium } from '@km/core/network/Link';
 import {
   TOPOLOGY_BUILDER_ACTION as ACTION,
   type TopologyBuilderAction,
   type TopologyBuilderActionKind,
-} from '@/modules/network/builder/TopologySpec';
+} from '@km/core/network/builder/TopologySpec';
 import {
   DEFAULT_CONNECTIVITY_DEGREE,
   DEFAULT_HALF_DUPLEX_SHARE,
   DEFAULT_ROUTERS_PER_REGION,
   DEFAULT_WORKSTATION_INTERVAL,
-} from '@/modules/network/network.constants';
+} from '@km/core/network/network.constants';
 
 export const ALL_MEDIA = 'all';
 

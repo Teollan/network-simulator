@@ -7,7 +7,7 @@ import {
   TraceLine,
   TraceTitle,
 } from '@/components/ui/Trace';
-import type { SimulationEvent } from '@/modules/simulation/events/SimulationEvent';
+import type { SimulationEvent } from '@km/core/simulation/events/SimulationEvent';
 import { useNetworkStore } from '@/stores/useNetworkStore';
 
 interface TraceEventListProps {

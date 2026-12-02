@@ -1,5 +1,5 @@
 import { EDGE_TYPE } from '@/components/editor/canvas/edge/edge.constants';
-import type { Link } from '@/modules/network/Link';
+import type { Link } from '@km/core/network/Link';
 import type { Edge } from '@xyflow/react';
 
 export const networkLinkToFlowEdge = (link: Link): Edge => ({

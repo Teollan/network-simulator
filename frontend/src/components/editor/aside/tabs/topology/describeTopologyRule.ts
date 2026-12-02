@@ -1,9 +1,9 @@
 import { TOPOLOGY_RULE_KIND_LABEL } from '@/components/editor/aside/tabs/topology/topologyRuleForm';
-import type { LinkMedium } from '@/modules/network/Link';
+import type { LinkMedium } from '@km/core/network/Link';
 import {
   TOPOLOGY_BUILDER_ACTION as ACTION,
   type TopologyBuilderAction,
-} from '@/modules/network/builder/TopologySpec';
+} from '@km/core/network/builder/TopologySpec';
 
 export interface TopologyRuleDetail {
   term: string;

@@ -1,0 +1,14 @@
+import type {
+  SIMULATION_EVENT,
+  SimulationEvent,
+} from '@km/core/simulation/events/SimulationEvent';
+import type { Simulation } from '@km/core/simulation/Simulation';
+
+export function handlePhysicalCorruption(
+  event: SimulationEvent<typeof SIMULATION_EVENT.PHYSICAL_CORRUPTION>,
+  _: Simulation,
+) {
+  const { frame } = event.data;
+
+  frame.isCorrupted = true;
+}

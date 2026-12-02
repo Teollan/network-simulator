@@ -1,4 +1,4 @@
-import { Serial } from '@/modules/util/Serial';
+import { Serial } from '@km/core/util/Serial';
 
 const keys = new WeakMap<object, number>();
 const keysSerial = new Serial();

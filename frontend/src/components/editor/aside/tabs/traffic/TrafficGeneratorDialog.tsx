@@ -7,8 +7,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/Dialog';
-import type { Node } from '@/modules/network/node/Node';
-import type { TrafficGeneratorConfig } from '@/modules/traffic/generator/generator.typedefs';
+import type { Node } from '@km/core/network/node/Node';
+import type { TrafficGeneratorConfig } from '@km/core/traffic/generator/generator.typedefs';
 
 interface TrafficGeneratorDialogProps {
   open: boolean;

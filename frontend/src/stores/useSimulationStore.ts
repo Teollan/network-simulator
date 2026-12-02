@@ -1,23 +1,23 @@
 import { create } from 'zustand';
 import { toast } from 'sonner';
-import { ROUTING_POLICY } from '@/modules/routing/routing.constants';
-import { makeRoutingPolicy } from '@/modules/routing/makeRoutingPolicy';
-import { makeProtocolStack } from '@/modules/protocol/makeProtocolStack';
-import { TRANSPORT_PROTOCOL } from '@/modules/protocol/transport/TransportData';
-import { Simulation } from '@/modules/simulation/Simulation';
-import type { SimulationConfig } from '@/modules/simulation/simulationConfig.schema';
+import { ROUTING_POLICY } from '@km/core/routing/routing.constants';
+import { makeRoutingPolicy } from '@km/core/routing/makeRoutingPolicy';
+import { makeProtocolStack } from '@km/core/protocol/makeProtocolStack';
+import { TRANSPORT_PROTOCOL } from '@km/core/protocol/transport/TransportData';
+import { Simulation } from '@km/core/simulation/Simulation';
+import type { SimulationConfig } from '@km/core/simulation/simulationConfig.schema';
 import {
   DEFAULT_MAX_HOPS,
   DEFAULT_MAX_PACKET_SIZE,
   DEFAULT_RUN_UNTIL,
-} from '@/modules/simulation/simulation.constants';
-import { getRandomSeed } from '@/modules/random/getRandomSeed';
-import { DropReporter } from '@/modules/reporting/impls/DropReporter/DropReporter';
-import { TrafficReporter } from '@/modules/reporting/impls/TrafficReporter/TrafficReporter';
+} from '@km/core/simulation/simulation.constants';
+import { getRandomSeed } from '@km/core/random/getRandomSeed';
+import { DropReporter } from '@km/core/reporting/impls/DropReporter/DropReporter';
+import { TrafficReporter } from '@km/core/reporting/impls/TrafficReporter/TrafficReporter';
 import { useNetworkStore } from '@/stores/useNetworkStore';
 import { useTraceStore } from '@/stores/useTraceStore';
 import { useTrafficStore } from '@/stores/useTrafficStore';
-import { pick } from '@/modules/util/functional';
+import { pick } from '@km/core/util/functional';
 
 interface SimulationStore {
   simulationConfig: SimulationConfig;

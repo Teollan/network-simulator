@@ -1,8 +1,8 @@
 import type {
   TrafficGeneratorConfig,
   TrafficGeneratorKind,
-} from '@/modules/traffic/generator/generator.typedefs';
-import type { Transmission } from '@/modules/traffic/Transmission';
+} from '@km/core/traffic/generator/generator.typedefs';
+import type { Transmission } from '@km/core/traffic/Transmission';
 
 export interface TrafficGeneratorFormValues {
   kind: TrafficGeneratorKind;

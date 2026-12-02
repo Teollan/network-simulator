@@ -7,7 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/Dialog';
-import type { TopologyBuilderAction } from '@/modules/network/builder/TopologySpec';
+import type { TopologyBuilderAction } from '@km/core/network/builder/TopologySpec';
 
 interface TopologyRuleDialogProps {
   open: boolean;

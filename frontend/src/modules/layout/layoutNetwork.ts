@@ -4,7 +4,7 @@ import type { XYPosition } from '@xyflow/react';
 import { networkLinkToElkEdge } from '@/modules/layout/networkLinkToElkEdge';
 import { networkNodeToElkNode } from '@/modules/layout/networkNodeToElkNode';
 import { ELK_LAYOUT_OPTIONS } from '@/modules/layout/layout.constants';
-import type { Network } from '@/modules/network/Network';
+import type { Network } from '@km/core/network/Network';
 
 const elk = new Elk();
 

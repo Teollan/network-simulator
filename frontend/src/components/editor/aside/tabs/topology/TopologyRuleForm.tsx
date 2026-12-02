@@ -28,13 +28,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/Select';
-import { LINK_MEDIUM } from '@/modules/network/Link';
+import { LINK_MEDIUM } from '@km/core/network/Link';
 import {
   TOPOLOGY_BUILDER_ACTION as ACTION,
   type TopologyBuilderAction,
   type TopologyBuilderActionKind,
-} from '@/modules/network/builder/TopologySpec';
-import { topologyBuilderActionSchema } from '@/modules/network/builder/topologySpec.schema';
+} from '@km/core/network/builder/TopologySpec';
+import { topologyBuilderActionSchema } from '@km/core/network/builder/topologySpec.schema';
 
 const RULE_KINDS = Object.values(ACTION) as TopologyBuilderActionKind[];
 

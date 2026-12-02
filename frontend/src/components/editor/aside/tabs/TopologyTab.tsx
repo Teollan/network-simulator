@@ -24,8 +24,8 @@ import { Label } from '@/components/ui/Label';
 import {
   TOPOLOGY_BUILDER_ACTION as ACTION,
   type TopologyBuilderAction,
-} from '@/modules/network/builder/TopologySpec';
-import { NODE_TYPE } from '@/modules/network/node/Node.constants';
+} from '@km/core/network/builder/TopologySpec';
+import { NODE_TYPE } from '@km/core/network/node/Node.constants';
 import { useNetworkStore } from '@/stores/useNetworkStore';
 
 const networkFormSchema = z.object({

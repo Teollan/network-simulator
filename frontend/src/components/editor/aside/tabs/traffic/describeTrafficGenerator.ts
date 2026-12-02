@@ -3,7 +3,7 @@ import type {
   DestinationConfig,
   SizeConfig,
   TrafficGeneratorConfig,
-} from '@/modules/traffic/generator/generator.typedefs';
+} from '@km/core/traffic/generator/generator.typedefs';
 
 export type NodeLabelFn = (id: number) => string;
 

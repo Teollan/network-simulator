@@ -9,8 +9,8 @@ import {
 } from '@/components/editor/aside/tabs/traffic/trafficGeneratorForm';
 import { Accordion } from '@/components/ui/Accordion';
 import { Button } from '@/components/ui/Button';
-import { NODE_TYPE } from '@/modules/network/node/Node.constants';
-import type { TrafficGeneratorConfig } from '@/modules/traffic/generator/generator.typedefs';
+import { NODE_TYPE } from '@km/core/network/node/Node.constants';
+import type { TrafficGeneratorConfig } from '@km/core/traffic/generator/generator.typedefs';
 import { useNetworkStore } from '@/stores/useNetworkStore';
 import {
   useTrafficStore,

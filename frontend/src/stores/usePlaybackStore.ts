@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 import { DEFAULT_PLAYBACK_SPEED } from '@/components/editor/toolbar/toolbar.constants';
 import { Timeline } from '@/modules/playback/Timeline';
-import { clamp } from '@/modules/util/functional';
-import type { SimulationEvent } from '@/modules/simulation/events/SimulationEvent';
+import { clamp } from '@km/core/util/functional';
+import type { SimulationEvent } from '@km/core/simulation/events/SimulationEvent';
 import { usePlaybackClockStore } from '@/stores/usePlaybackClockStore';
 import { useTraceStore } from '@/stores/useTraceStore';
 

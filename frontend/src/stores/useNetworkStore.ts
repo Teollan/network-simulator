@@ -1,19 +1,19 @@
 import { create } from 'zustand';
 import { toast } from 'sonner';
-import type { Network } from '@/modules/network/Network';
-import { DEFAULT_TOPOLOGY_SPEC } from '@/modules/network/network.constants';
+import type { Network } from '@km/core/network/Network';
+import { DEFAULT_TOPOLOGY_SPEC } from '@km/core/network/network.constants';
 import {
   layoutNetwork,
   type LayoutPositions,
 } from '@/modules/layout/layoutNetwork';
 import { useTraceStore } from '@/stores/useTraceStore';
 import { useTrafficStore } from '@/stores/useTrafficStore';
-import { TopologyBuilder } from '@/modules/network/builder/TopologyBuilder';
+import { TopologyBuilder } from '@km/core/network/builder/TopologyBuilder';
 import type {
   TopologyBuilderAction,
   TopologySpec,
-} from '@/modules/network/builder/TopologySpec';
-import { getRandomSeed } from '@/modules/random/getRandomSeed';
+} from '@km/core/network/builder/TopologySpec';
+import { getRandomSeed } from '@km/core/random/getRandomSeed';
 
 interface NetworkLayout {
   network: Network;

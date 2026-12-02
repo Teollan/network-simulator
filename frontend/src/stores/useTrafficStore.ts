@@ -1,8 +1,8 @@
 import { create } from 'zustand';
-import type { Network } from '@/modules/network/Network';
-import { NODE_TYPE } from '@/modules/network/node/Node.constants';
-import type { TrafficGeneratorConfig } from '@/modules/traffic/generator/generator.typedefs';
-import { Serial } from '@/modules/util/Serial';
+import type { Network } from '@km/core/network/Network';
+import { NODE_TYPE } from '@km/core/network/node/Node.constants';
+import type { TrafficGeneratorConfig } from '@km/core/traffic/generator/generator.typedefs';
+import { Serial } from '@km/core/util/Serial';
 
 export interface TrafficGeneratorEntry {
   // UI identity only; the simulation keys generators by their position in the list

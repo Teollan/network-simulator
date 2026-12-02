@@ -31,12 +31,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/Select';
-import type { Node } from '@/modules/network/node/Node';
+import type { Node } from '@km/core/network/node/Node';
 import type {
   TrafficGeneratorConfig,
   TrafficGeneratorKind,
-} from '@/modules/traffic/generator/generator.typedefs';
-import { trafficGeneratorSchema } from '@/modules/traffic/generator/trafficGenerator.schema';
+} from '@km/core/traffic/generator/generator.typedefs';
+import { trafficGeneratorSchema } from '@km/core/traffic/generator/trafficGenerator.schema';
 
 // The form holds every kind's fields at once (see TrafficGeneratorFormValues), a superset
 // of the schema's input; the schema picks the chosen kind's fields and strips the rest

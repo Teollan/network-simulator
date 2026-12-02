@@ -15,7 +15,7 @@ import {
   AccordionTrigger,
 } from '@/components/ui/Accordion';
 import { Button } from '@/components/ui/Button';
-import type { TopologyBuilderAction } from '@/modules/network/builder/TopologySpec';
+import type { TopologyBuilderAction } from '@km/core/network/builder/TopologySpec';
 
 interface TopologyRuleCardProps {
   value: string;

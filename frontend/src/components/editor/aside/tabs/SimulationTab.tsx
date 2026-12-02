@@ -21,16 +21,16 @@ import {
   TRANSPORT_PROTOCOL,
   TRANSPORT_PROTOCOL_LABEL,
   type TransportProtocolKind,
-} from '@/modules/protocol/transport/TransportData';
+} from '@km/core/protocol/transport/TransportData';
 import {
   ROUTING_POLICY,
   ROUTING_POLICY_LABEL,
   type RoutingPolicyKind,
-} from '@/modules/routing/routing.constants';
+} from '@km/core/routing/routing.constants';
 import {
   simulationConfigSchema,
   type SimulationConfig,
-} from '@/modules/simulation/simulationConfig.schema';
+} from '@km/core/simulation/simulationConfig.schema';
 import { useNetworkStore } from '@/stores/useNetworkStore';
 import { useSimulationStore } from '@/stores/useSimulationStore';
 

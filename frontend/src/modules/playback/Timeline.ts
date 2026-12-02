@@ -2,9 +2,9 @@ import {
   isEventOfKind,
   SIMULATION_EVENT,
   type SimulationEvent,
-} from '@/modules/simulation/events/SimulationEvent';
-import type { Frame } from '@/modules/traffic/Frame';
-import { notNull } from '@/modules/util/functional';
+} from '@km/core/simulation/events/SimulationEvent';
+import type { Frame } from '@km/core/traffic/Frame';
+import { notNull } from '@km/core/util/functional';
 
 export interface FrameInFlight {
   frame: Frame;

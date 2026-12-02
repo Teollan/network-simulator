@@ -1,0 +1,13 @@
+{
+  "name": "km-curs",
+  "private": true,
+  "workspaces": [
+    "core",
+    "frontend"
+  ],
+  "scripts": {
+    "test": "npm run test -w @km/core",
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  }
+}
