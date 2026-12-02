@@ -34,7 +34,8 @@ export const PacketsSync = ({ setEdges }: PacketsSyncProps) => {
       }
 
       const packets = framesInFlight.map<EdgePacket>(({ frame, progress, isCorrupted }) => ({
-        id: frame.packet.id,
+        // packet ids are per source, so two sources can have the same one in flight
+        id: `${frame.data.source.id}/${frame.data.id}`,
         progress: frame.source.id === Number(edge.source) ? progress : 1 - progress,
         isCorrupted,
       }));

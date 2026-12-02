@@ -3,7 +3,6 @@ import type {
   RoutingOptions,
   RoutingPolicy,
 } from '@/modules/routing/RoutingPolicy';
-import type { Simulation } from '@/modules/simulation/Simulation';
 import type { StatefulNode } from '@/modules/simulation/state/StatefulNode';
 import { PriorityQueue } from '@/modules/util/PriorityQueue/PriorityQueue';
 import {
@@ -11,6 +10,7 @@ import {
   DEFAULT_METRIC,
   LINK_TYPE_FACTOR,
 } from '@/modules/routing/LocalAdaptiveRP/LocalAdaptiveRP.constants';
+import type { StatefulNetwork } from '@/modules/simulation/state/StatefulNetwork';
 
 export interface LocalAdaptiveRPConfig {
   congestionAvoidanceFactor: number;
@@ -44,11 +44,11 @@ export class LocalAdaptiveRP implements RoutingPolicy {
     this.metric = metric;
   }
 
-  init(simulation: Simulation) {
-    const nodes = simulation.network.getNodes();
+  init(topology: StatefulNetwork) {
+    const nodes = topology.getNodes();
 
     const distancesByNode = new Map(nodes.map((node) =>
-      [node, this.computeDistances(node, simulation)],
+      [node, this.computeDistances(node, topology)],
     ));
 
     for (const node of nodes) {
@@ -88,8 +88,8 @@ export class LocalAdaptiveRP implements RoutingPolicy {
     return { routes };
   }
 
-  private computeDistances(source: StatefulNode, simulation: Simulation): Map<StatefulNode, number> {
-    const nodes = simulation.network.getNodes();
+  private computeDistances(source: StatefulNode, topology: StatefulNetwork): Map<StatefulNode, number> {
+    const nodes = topology.getNodes();
 
     const distancesByNode = new Map<StatefulNode, number>(nodes.map((node) => [node, Infinity]));
 
@@ -131,21 +131,21 @@ export class LocalAdaptiveRP implements RoutingPolicy {
     return distancesByNode;
   }
 
-  route(options: RoutingOptions, _: Simulation) {
-    const { source, destination, thisNode } = options;
+  route(options: RoutingOptions) {
+    const { previous, destination, host } = options;
 
-    const candidates = thisNode
+    const candidates = host
       .getAdjacentNodes()
-      .filter((node) => node !== source);
+      .filter((node) => node !== previous);
 
     if (!candidates.length) {
-      return source ? [source] : [];
+      return previous ? [previous] : [];
     }
 
     const [nextHop] = candidates
       .map((candidate): [StatefulNode, number] => [
         candidate,
-        this.computeCost(thisNode, candidate, destination),
+        this.computeCost(host, candidate, destination),
       ])
       .sort(([, a], [, b]) => a - b)
       .at(0)!;

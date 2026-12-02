@@ -17,3 +17,9 @@ export const constantly = <T>(value: T) => {
 export const identity = <T>(value: T): T => {
   return value;
 };
+
+export const by = <K extends PropertyKey>(key: K) => {
+  return <T extends Record<K, number>>(a: T, b: T): number => (
+    a[key] - b[key]
+  );
+};

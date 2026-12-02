@@ -1,13 +1,14 @@
-import type { Simulation } from '@/modules/simulation/Simulation';
+import type { StatefulNetwork } from '@/modules/simulation/state/StatefulNetwork';
 import type { StatefulNode } from '@/modules/simulation/state/StatefulNode';
 
 export interface RoutingOptions {
-  thisNode: StatefulNode;
-  source: StatefulNode | null;
+  topology: StatefulNetwork,
+  host: StatefulNode;
+  previous: StatefulNode | null;
   destination: StatefulNode;
 }
 
 export interface RoutingPolicy {
-  init?(simulation: Simulation): void;
-  route(options: RoutingOptions, simulation: Simulation): StatefulNode[];
+  init?(topology: StatefulNetwork): void;
+  route(options: RoutingOptions): StatefulNode[];
 }

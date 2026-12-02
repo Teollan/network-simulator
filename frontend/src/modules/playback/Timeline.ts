@@ -1,6 +1,6 @@
 import {
   isEventOfKind,
-  SIMULATION_EVENT_KIND,
+  SIMULATION_EVENT,
   type SimulationEvent,
 } from '@/modules/simulation/events/SimulationEvent';
 import type { Frame } from '@/modules/traffic/Frame';
@@ -17,8 +17,8 @@ export interface Snapshot {
 }
 
 type FrameEventPair = readonly [
-  SimulationEvent<typeof SIMULATION_EVENT_KIND.PHYSICAL_TX_START>,
-  SimulationEvent<typeof SIMULATION_EVENT_KIND.PHYSICAL_RX_END>,
+  SimulationEvent<typeof SIMULATION_EVENT.PHYSICAL_TX_START>,
+  SimulationEvent<typeof SIMULATION_EVENT.PHYSICAL_RX_END>,
 ];
 
 export class Timeline {
@@ -29,10 +29,10 @@ export class Timeline {
   constructor(trace: SimulationEvent[]) {
     this.trace = trace;
 
-    const txStartEvents = this.trace.filter(isEventOfKind(SIMULATION_EVENT_KIND.PHYSICAL_TX_START));
+    const txStartEvents = this.trace.filter(isEventOfKind(SIMULATION_EVENT.PHYSICAL_TX_START));
     const rxEndEventByFrame = new Map(
       this.trace
-        .filter(isEventOfKind(SIMULATION_EVENT_KIND.PHYSICAL_RX_END))
+        .filter(isEventOfKind(SIMULATION_EVENT.PHYSICAL_RX_END))
         .map((event) => [event.data.frame, event]),
     );
 
@@ -48,7 +48,7 @@ export class Timeline {
 
     this.corruptionTimeByFrame = new Map(
       this.trace
-        .filter(isEventOfKind(SIMULATION_EVENT_KIND.PHYSICAL_CORRUPTION))
+        .filter(isEventOfKind(SIMULATION_EVENT.PHYSICAL_CORRUPTION))
         .map((event) => [event.data.frame, event.time]),
     );
   }

@@ -6,17 +6,15 @@ import type {
 import type { NetworkProtocol } from '@/modules/protocol/network/NetworkProtocol';
 import type { TransportProtocol } from '@/modules/protocol/transport/TransportProtocol';
 import type { StatefulLink } from '@/modules/simulation/state/StatefulLink';
+import type { StatefulNetwork } from '@/modules/simulation/state/StatefulNetwork';
 import type { Frame } from '@/modules/traffic/Frame';
-import type { Message } from '@/modules/traffic/Message';
-import {
-  byOffset,
-  type Packet,
-} from '@/modules/traffic/Packet';
 import { Queue } from '@/modules/util/Queue';
 
 export interface Stack {
   transport: () => TransportProtocol;
   network: (host: StatefulNode) => NetworkProtocol;
+  // runs once every node and link exists, e.g. for routing to build its tables
+  init?: (topology: StatefulNetwork) => void;
 }
 
 interface DataByDestination {
@@ -35,7 +33,6 @@ export class StatefulNode implements Node {
   readonly networkProtocol: NetworkProtocol;
 
   private dataByDestination = new Map<StatefulNode, DataByDestination>();
-  private accumulatorsByMessage = new Map<Message, Packet[]>();
 
   constructor(node: Node, stack: Stack) {
     this.id = node.id;
@@ -83,45 +80,5 @@ export class StatefulNode implements Node {
     }
 
     return data.buffer;
-  }
-
-  consumePacket(packet: Packet): Message | null {
-    if (packet.destination !== this) {
-      throw Error('Message consumed at wrong destination!');
-    }
-
-    if (!this.accumulatorsByMessage.has(packet.message)) {
-      this.accumulatorsByMessage.set(packet.message, []);
-    }
-
-    const packets = this.accumulatorsByMessage.get(packet.message)!;
-
-    // TODO: make this an event?
-    if (packets.find((existing) => existing.id === packet.id)) {
-      return null;
-    }
-
-    packets.push(packet);
-    packets.sort(byOffset);
-
-    const isTerminated = packets.at(-1)!.isLast;
-
-    if (!isTerminated) {
-      return null;
-    }
-
-    const isWithoutGaps = packets.reduce((offset, packet) => {
-      if (packet.offset !== offset) {
-        return -1;
-      }
-
-      return offset + packet.length;
-    }, 0) > 0;
-
-    if (!isWithoutGaps) {
-      return null;
-    }
-
-    return packet.message;
   }
 }

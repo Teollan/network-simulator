@@ -4,6 +4,7 @@ import {
 } from '@/modules/protocol/network/NetworkAction';
 import { SIMULATION_EVENT } from '@/modules/simulation/events/SimulationEvent';
 import type { Simulation } from '@/modules/simulation/Simulation';
+import { ROUTING_DELAY } from '@/modules/simulation/simulation.constants';
 import type { StatefulNode } from '@/modules/simulation/state/StatefulNode';
 
 export function dispatchNetworkActions(
@@ -24,7 +25,7 @@ export function dispatchNetworkActions(
               isCorrupted: false,
             },
           },
-          eta: 0,
+          eta: ROUTING_DELAY,
         });
         break;
 

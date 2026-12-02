@@ -1,8 +1,8 @@
+import type { NetworkData } from '@/modules/protocol/network/NetworkData';
 import type { StatefulNode } from '@/modules/simulation/state/StatefulNode';
-import type { Packet } from '@/modules/traffic/Packet';
 
 export interface Frame {
-  packet: Packet;
+  data: NetworkData;
   source: StatefulNode;
   destination: StatefulNode;
   isCorrupted: boolean;

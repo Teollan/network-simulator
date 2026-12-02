@@ -20,4 +20,5 @@ export const makeProtocolStack = ({ mtu, ttl, routing }: ProtocolStackConfig): S
     ttl,
     routing,
   }),
+  init: (topology) => routing.init?.(topology),
 });

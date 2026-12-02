@@ -1,45 +1,45 @@
 import type { Network } from '@/modules/network/Network';
-import type { RoutingPolicy } from '@/modules/routing/RoutingPolicy';
+import { TRANSPORT_PROTOCOL } from '@/modules/protocol/transport/TransportData';
 import {
   byTimeAndSerial,
-  SIMULATION_EVENT_KIND,
+  SIMULATION_EVENT,
   type RelativeSimulationEvent,
   type SimulationEvent,
   type SimulationEventKind,
 } from '@/modules/simulation/events/SimulationEvent';
 import { PriorityQueue } from '@/modules/util/PriorityQueue/PriorityQueue';
 import { StatefulNetwork } from '@/modules/simulation/state/StatefulNetwork';
-import { handleMessageSent } from '@/modules/simulation/events/handlers/handleMessageSent';
-import { pollTrafficGenerator } from '@/modules/simulation/events/handlers/pollTrafficGenerator';
-import { handleMessageReceived } from '@/modules/simulation/events/handlers/handleMessageReceived';
-import { handlePacketSent } from '@/modules/simulation/events/handlers/handlePacketSent';
-import { handlePacketReceived } from '@/modules/simulation/events/handlers/handlePacketReceived';
-import { handlePacketDropped } from '@/modules/simulation/events/handlers/handlePacketDropped';
-import { handleDataLinkForward } from '@/modules/simulation/events/handlers/handleDataLinkForward';
-import { handleDataLinkReceive } from '@/modules/simulation/events/handlers/handleDataLinkReceive';
+import { handleApplicationSend } from '@/modules/simulation/events/handlers/application/handleApplicationSend';
+import { pollTrafficGenerator } from '@/modules/simulation/events/handlers/application/pollTrafficGenerator';
+import { handleApplicationReceive } from '@/modules/simulation/events/handlers/application/handleApplicationReceive';
+import { handleNetworkSend } from '@/modules/simulation/events/handlers/network/handleNetworkSend';
+import { handleNetworkReceive } from '@/modules/simulation/events/handlers/network/handleNetworkReceive';
+import { handleNetworkDrop } from '@/modules/simulation/events/handlers/network/handleNetworkDrop';
+import { handleDataLinkForward } from '@/modules/simulation/events/handlers/data-link/handleDataLinkForward';
+import { handleDataLinkReceive } from '@/modules/simulation/events/handlers/data-link/handleDataLinkReceive';
 import { Serial } from '@/modules/util/Serial';
 import type { SimulationEventHandler } from '@/modules/simulation/events/handlers/handlers.typedef';
-import {
-  PacketFactory,
-  type PacketFactoryConfig,
-} from '@/modules/traffic/PacketFactory';
 import { MessageFactory } from '@/modules/traffic/MessageFactory';
 import { Random } from 'random';
 import type { TrafficConfig } from '@/modules/traffic/generator/generator.typedefs';
 import type { TrafficGenerator } from '@/modules/traffic/generator/TrafficGenerator';
 import { makeTrafficGenerator } from '@/modules/traffic/generator/makeTrafficGenerator';
 import { Gremlin } from '@/modules/gremlin/Gremlin';
-import { handlePhysicalCorruption } from '@/modules/simulation/events/handlers/handlePhysicalCorruption';
-import { handlePhysicalTxStart } from '@/modules/simulation/events/handlers/handlePhysicalTxStart';
-import { handlePhysicalTxEnd } from '@/modules/simulation/events/handlers/handlePhysicalTxEnd';
-import { handlePhysicalRxEnd } from '@/modules/simulation/events/handlers/handlePhysicalRxEnd';
-import { handleDataLinkPump } from '@/modules/simulation/events/handlers/handleDataLinkPump';
+import { handlePhysicalCorruption } from '@/modules/simulation/events/handlers/physical/handlePhysicalCorruption';
+import { handlePhysicalTxStart } from '@/modules/simulation/events/handlers/physical/handlePhysicalTxStart';
+import { handlePhysicalTxEnd } from '@/modules/simulation/events/handlers/physical/handlePhysicalTxEnd';
+import { handlePhysicalRxEnd } from '@/modules/simulation/events/handlers/physical/handlePhysicalRxEnd';
+import { handleDataLinkPump } from '@/modules/simulation/events/handlers/data-link/handleDataLinkPump';
+import { handleNetworkRoute } from '@/modules/simulation/events/handlers/network/handleNetworkRoute';
+import { handleTransportSend } from '@/modules/simulation/events/handlers/transport/handleTransportSend';
+import { handleTransportReceive } from '@/modules/simulation/events/handlers/transport/handleTransportReceive';
+import { handleTransportTimeout } from '@/modules/simulation/events/handlers/transport/handleTransportTimeout';
+import type { Stack } from '@/modules/simulation/state/StatefulNode';
 
 export interface SimulationConfig {
   seed: number;
   network: Network;
-  packets: PacketFactoryConfig;
-  routing: RoutingPolicy;
+  stack: Stack;
   traffic: TrafficConfig;
 }
 
@@ -51,51 +51,50 @@ export class Simulation {
   private clock = 0;
 
   readonly network: StatefulNetwork;
-  readonly routing: RoutingPolicy;
   readonly generators: TrafficGenerator[];
   readonly gremlin: Gremlin;
 
   readonly messages: MessageFactory;
-  readonly packets: PacketFactory;
 
   readonly seed: number;
   readonly random: Random;
 
   private handlersByEventKind: { [K in SimulationEventKind]: SimulationEventHandler<K>[] } = {
-    [SIMULATION_EVENT_KIND.MESSAGE_SENT]: [handleMessageSent, pollTrafficGenerator],
-    [SIMULATION_EVENT_KIND.MESSAGE_RECEIVED]: [handleMessageReceived],
+    [SIMULATION_EVENT.APPLICATION_SEND]: [handleApplicationSend, pollTrafficGenerator],
+    [SIMULATION_EVENT.APPLICATION_RECEIVE]: [handleApplicationReceive],
 
-    [SIMULATION_EVENT_KIND.PACKET_SENT]: [handlePacketSent],
-    [SIMULATION_EVENT_KIND.PACKET_RECEIVED]: [handlePacketReceived],
-    [SIMULATION_EVENT_KIND.PACKET_DROPPED]: [handlePacketDropped],
+    [SIMULATION_EVENT.TRANSPORT_SEND]: [handleTransportSend],
+    [SIMULATION_EVENT.TRANSPORT_RECEIVE]: [handleTransportReceive],
+    [SIMULATION_EVENT.TRANSPORT_TIMEOUT]: [handleTransportTimeout],
 
-    [SIMULATION_EVENT_KIND.DATA_LINK_FORWARD]: [handleDataLinkForward],
-    [SIMULATION_EVENT_KIND.DATA_LINK_PUMP]: [handleDataLinkPump],
-    [SIMULATION_EVENT_KIND.DATA_LINK_RECEIVE]: [handleDataLinkReceive],
+    [SIMULATION_EVENT.NETWORK_SEND]: [handleNetworkSend],
+    [SIMULATION_EVENT.NETWORK_ROUTE]: [handleNetworkRoute],
+    [SIMULATION_EVENT.NETWORK_RECEIVE]: [handleNetworkReceive],
+    [SIMULATION_EVENT.NETWORK_DROP]: [handleNetworkDrop],
 
-    [SIMULATION_EVENT_KIND.PHYSICAL_TX_START]: [handlePhysicalTxStart],
-    [SIMULATION_EVENT_KIND.PHYSICAL_TX_END]: [handlePhysicalTxEnd],
-    [SIMULATION_EVENT_KIND.PHYSICAL_RX_START]: [],
-    [SIMULATION_EVENT_KIND.PHYSICAL_RX_END]: [handlePhysicalRxEnd],
-    [SIMULATION_EVENT_KIND.PHYSICAL_CORRUPTION]: [handlePhysicalCorruption],
+    [SIMULATION_EVENT.DATA_LINK_FORWARD]: [handleDataLinkForward],
+    [SIMULATION_EVENT.DATA_LINK_PUMP]: [handleDataLinkPump],
+    [SIMULATION_EVENT.DATA_LINK_RECEIVE]: [handleDataLinkReceive],
+
+    [SIMULATION_EVENT.PHYSICAL_TX_START]: [handlePhysicalTxStart],
+    [SIMULATION_EVENT.PHYSICAL_TX_END]: [handlePhysicalTxEnd],
+    [SIMULATION_EVENT.PHYSICAL_RX_START]: [],
+    [SIMULATION_EVENT.PHYSICAL_RX_END]: [handlePhysicalRxEnd],
+    [SIMULATION_EVENT.PHYSICAL_CORRUPTION]: [handlePhysicalCorruption],
   };
 
   constructor(config: SimulationConfig) {
     this.seed = config.seed;
     this.random = new Random(config.seed);
 
-    this.network = new StatefulNetwork(config.network);
-
-    this.routing = config.routing;
-    this.routing.init?.(this);
+    this.network = new StatefulNetwork(config.network, config.stack);
+    config.stack.init?.(this.network);
 
     this.generators = config.traffic.generators.map(makeTrafficGenerator(this));
 
     this.gremlin = new Gremlin(config.seed);
 
     this.messages = new MessageFactory();
-    this.packets = new PacketFactory(config.packets);
-
 
     for (const generator of this.generators) {
       this.scheduleTransmission(generator);
@@ -157,11 +156,14 @@ export class Simulation {
     }
 
     this.schedule({
-      kind: SIMULATION_EVENT_KIND.MESSAGE_SENT,
+      kind: SIMULATION_EVENT.APPLICATION_SEND,
       data: {
-        source: this.network.getNode(generator.sourceId),
-        destination: this.network.getNode(transmission.destinationId),
-        message: this.messages.fromTransmission(transmission),
+        message: {
+          source: this.network.getNode(generator.sourceId),
+          destination: this.network.getNode(transmission.destinationId),
+          protocol: TRANSPORT_PROTOCOL.UDP,
+          data: this.messages.fromTransmission(transmission),
+        },
         generator,
       },
       eta: transmission.time - this.clock,

@@ -1,5 +1,5 @@
 import {
-  SIMULATION_EVENT_KIND,
+  SIMULATION_EVENT,
   type SimulationEvent,
 } from '@/modules/simulation/events/SimulationEvent';
 
@@ -14,13 +14,13 @@ export const summarizeTrace = (trace: SimulationEvent[]): TraceSummary => {
   let droppedCount = 0;
 
   for (const event of trace) {
-    if (event.kind === SIMULATION_EVENT_KIND.PACKET_DROPPED) {
+    if (event.kind === SIMULATION_EVENT.NETWORK_DROP) {
       droppedCount++;
     }
 
     if (
-      event.kind === SIMULATION_EVENT_KIND.PACKET_RECEIVED
-      && event.data.packet.destination === event.data.thisNode
+      event.kind === SIMULATION_EVENT.NETWORK_RECEIVE
+      && event.data.data.destination === event.data.host
     ) {
       deliveredCount++;
     }

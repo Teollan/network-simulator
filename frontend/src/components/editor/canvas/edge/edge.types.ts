@@ -1,7 +1,7 @@
 import type { Edge } from '@xyflow/react';
 
 export interface EdgePacket {
-  id: number;
+  id: string; // unique among the frames in flight, used as the React key
   // 0 to 1 from the edge source to the edge target, already flipped for reverse frames
   progress: number;
   isCorrupted: boolean;

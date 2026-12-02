@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { toast } from 'sonner';
 import { ROUTING_POLICY } from '@/modules/routing/routing.constants';
 import { makeRoutingPolicy } from '@/modules/routing/makeRoutingPolicy';
+import { makeProtocolStack } from '@/modules/protocol/makeProtocolStack';
 import { Simulation } from '@/modules/simulation/Simulation';
 import type { SimulationConfig } from '@/modules/simulation/simulationConfig.schema';
 import {
@@ -55,14 +56,16 @@ export const useSimulationStore = create<SimulationStore>()((set, get) => ({
     } = get().simulationConfig;
     const { generators } = useTrafficStore.getState();
 
+    const routing = makeRoutingPolicy({ kind: routingPolicyId }, seed);
+
     const simulation = new Simulation({
       seed,
       network,
-      routing: makeRoutingPolicy({ kind: routingPolicyId }),
-      packets: {
-        maxSize: maxPacketSize,
-        maxHops,
-      },
+      stack: makeProtocolStack({
+        mtu: maxPacketSize,
+        ttl: maxHops,
+        routing,
+      }),
       traffic: {
         generators: generators.map(pick('config')),
       },

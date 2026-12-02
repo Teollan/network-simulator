@@ -6,18 +6,27 @@ import {
   ChevronsRight,
   CircleCheck,
   CircleX,
+  Layers,
   ListPlus,
   MailCheck,
+  PackageOpen,
   PackagePlus,
   RadioTower,
   SignalHigh,
   Route,
   Send,
+  Timer,
   Zap,
   type LucideIcon,
 } from 'lucide-react';
+import type { NetworkData } from '@/modules/protocol/network/NetworkData';
 import {
-  SIMULATION_EVENT_KIND,
+  TRANSPORT_PROTOCOL,
+  type TransportData,
+  type TransportProtocolKind,
+} from '@/modules/protocol/transport/TransportData';
+import {
+  SIMULATION_EVENT,
   type SimulationEvent,
 } from '@/modules/simulation/events/SimulationEvent';
 
@@ -27,21 +36,40 @@ export interface EventDescription {
   isError?: boolean;
 }
 
+const PROTOCOL_LABEL: Record<TransportProtocolKind, string> = {
+  [TRANSPORT_PROTOCOL.TCP]: 'TCP',
+  [TRANSPORT_PROTOCOL.UDP]: 'UDP',
+};
+
+const UNIT_LABEL: Record<TransportProtocolKind, string> = {
+  [TRANSPORT_PROTOCOL.TCP]: 'segment',
+  [TRANSPORT_PROTOCOL.UDP]: 'datagram',
+};
+
 export const describeEvent = (
   event: SimulationEvent,
   getLabel: (nodeId: number) => string,
 ): EventDescription => {
+  // IPv4 numbers packets per source, so the source is part of the name
+  const packet = ({ source, id }: NetworkData) => `packet ${getLabel(source.id)}#${id}`;
+
+  const segment = ({ protocol, data }: TransportData) => {
+    const unit = `${PROTOCOL_LABEL[protocol]} ${UNIT_LABEL[protocol]}`;
+
+    return data ? `${unit} of message ${data.id}` : unit;
+  };
+
   switch (event.kind) {
-    case SIMULATION_EVENT_KIND.MESSAGE_SENT: {
-      const { message, source, destination } = event.data;
+    case SIMULATION_EVENT.APPLICATION_SEND: {
+      const { source, destination, data } = event.data.message;
 
       return {
         icon: Send,
-        title: `message ${message.id} sent ${getLabel(source.id)} → ${getLabel(destination.id)}`,
+        title: `message ${data.id} sent ${getLabel(source.id)} → ${getLabel(destination.id)}`,
       };
     }
 
-    case SIMULATION_EVENT_KIND.MESSAGE_RECEIVED: {
+    case SIMULATION_EVENT.APPLICATION_RECEIVE: {
       const { message, thisNode } = event.data;
 
       return {
@@ -50,58 +78,87 @@ export const describeEvent = (
       };
     }
 
-    case SIMULATION_EVENT_KIND.PACKET_SENT: {
-      const { packet, from, thisNode } = event.data;
-
-      if (!from) {
-        return {
-          icon: PackagePlus,
-          title: `packet #${packet.id} created at ${getLabel(thisNode.id)}`,
-        };
-      }
+    case SIMULATION_EVENT.TRANSPORT_SEND: {
+      const { source, protocol, data } = event.data;
 
       return {
-        icon: Route,
-        title: `packet #${packet.id} routed at ${getLabel(thisNode.id)}`,
+        icon: Layers,
+        title: `message ${data.id} handed to ${PROTOCOL_LABEL[protocol]} at ${getLabel(source.id)}`,
       };
     }
 
-    case SIMULATION_EVENT_KIND.PACKET_RECEIVED: {
-      const { packet, thisNode } = event.data;
+    case SIMULATION_EVENT.TRANSPORT_RECEIVE: {
+      const { host, data } = event.data;
 
-      if (packet.destination === thisNode) {
+      return {
+        icon: PackageOpen,
+        title: `${segment(data)} received at ${getLabel(host.id)}`,
+      };
+    }
+
+    case SIMULATION_EVENT.TRANSPORT_TIMEOUT: {
+      const { host, timerId } = event.data;
+
+      return {
+        icon: Timer,
+        title: `timer #${timerId} fired at ${getLabel(host.id)}`,
+      };
+    }
+
+    case SIMULATION_EVENT.NETWORK_SEND: {
+      const { host, data } = event.data;
+
+      return {
+        icon: PackagePlus,
+        title: `${segment(data)} sent from ${getLabel(host.id)}`,
+      };
+    }
+
+    case SIMULATION_EVENT.NETWORK_ROUTE: {
+      const { host, data } = event.data;
+
+      return {
+        icon: Route,
+        title: `${packet(data)} routed at ${getLabel(host.id)}`,
+      };
+    }
+
+    case SIMULATION_EVENT.NETWORK_RECEIVE: {
+      const { host, data } = event.data;
+
+      if (data.destination === host) {
         return {
           icon: CircleCheck,
-          title: `packet #${packet.id} delivered to ${getLabel(thisNode.id)}`,
+          title: `${packet(data)} delivered to ${getLabel(host.id)}`,
         };
       }
 
       return {
         icon: ArrowDownToLine,
-        title: `packet #${packet.id} received at ${getLabel(thisNode.id)}`,
+        title: `${packet(data)} received at ${getLabel(host.id)}`,
       };
     }
 
-    case SIMULATION_EVENT_KIND.PACKET_DROPPED: {
-      const { packet, thisNode, reason } = event.data;
+    case SIMULATION_EVENT.NETWORK_DROP: {
+      const { host, data, reason } = event.data;
 
       return {
         icon: CircleX,
-        title: `packet #${packet.id} dropped at ${getLabel(thisNode.id)}: ${reason}`,
+        title: `${packet(data)} dropped at ${getLabel(host.id)}: ${reason}`,
         isError: true,
       };
     }
 
-    case SIMULATION_EVENT_KIND.DATA_LINK_FORWARD: {
-      const { packet, source, destination } = event.data.frame;
+    case SIMULATION_EVENT.DATA_LINK_FORWARD: {
+      const { data, source, destination } = event.data.frame;
 
       return {
         icon: ListPlus,
-        title: `packet #${packet.id} queued ${getLabel(source.id)} → ${getLabel(destination.id)}`,
+        title: `${packet(data)} queued ${getLabel(source.id)} → ${getLabel(destination.id)}`,
       };
     }
 
-    case SIMULATION_EVENT_KIND.DATA_LINK_PUMP: {
+    case SIMULATION_EVENT.DATA_LINK_PUMP: {
       const { source, destination, listenBeforeTalk } = event.data;
 
       return {
@@ -110,57 +167,57 @@ export const describeEvent = (
       };
     }
 
-    case SIMULATION_EVENT_KIND.DATA_LINK_RECEIVE: {
-      const { packet, source, destination } = event.data.frame;
+    case SIMULATION_EVENT.DATA_LINK_RECEIVE: {
+      const { data, source, destination } = event.data.frame;
 
       return {
         icon: ArrowRight,
-        title: `packet #${packet.id} arrived ${getLabel(source.id)} → ${getLabel(destination.id)}`,
+        title: `${packet(data)} arrived ${getLabel(source.id)} → ${getLabel(destination.id)}`,
       };
     }
 
-    case SIMULATION_EVENT_KIND.PHYSICAL_TX_START: {
-      const { packet, source, destination } = event.data.frame;
+    case SIMULATION_EVENT.PHYSICAL_TX_START: {
+      const { data, source, destination } = event.data.frame;
 
       return {
         icon: RadioTower,
-        title: `packet #${packet.id} transmission started ${getLabel(source.id)} → ${getLabel(destination.id)}`,
+        title: `${packet(data)} transmission started ${getLabel(source.id)} → ${getLabel(destination.id)}`,
       };
     }
 
-    case SIMULATION_EVENT_KIND.PHYSICAL_TX_END: {
-      const { packet, source, destination } = event.data.frame;
+    case SIMULATION_EVENT.PHYSICAL_TX_END: {
+      const { data, source, destination } = event.data.frame;
 
       return {
         icon: ArrowUpFromDot,
-        title: `packet #${packet.id} transmission ended ${getLabel(source.id)} → ${getLabel(destination.id)}`,
+        title: `${packet(data)} transmission ended ${getLabel(source.id)} → ${getLabel(destination.id)}`,
       };
     }
 
-    case SIMULATION_EVENT_KIND.PHYSICAL_RX_START: {
-      const { packet, source, destination } = event.data.frame;
+    case SIMULATION_EVENT.PHYSICAL_RX_START: {
+      const { data, source, destination } = event.data.frame;
 
       return {
         icon: SignalHigh,
-        title: `packet #${packet.id} reception started ${getLabel(source.id)} → ${getLabel(destination.id)}`,
+        title: `${packet(data)} reception started ${getLabel(source.id)} → ${getLabel(destination.id)}`,
       };
     }
 
-    case SIMULATION_EVENT_KIND.PHYSICAL_RX_END: {
-      const { packet, source, destination } = event.data.frame;
+    case SIMULATION_EVENT.PHYSICAL_RX_END: {
+      const { data, source, destination } = event.data.frame;
 
       return {
         icon: ArrowDownToDot,
-        title: `packet #${packet.id} reception ended ${getLabel(source.id)} → ${getLabel(destination.id)}`,
+        title: `${packet(data)} reception ended ${getLabel(source.id)} → ${getLabel(destination.id)}`,
       };
     }
 
-    case SIMULATION_EVENT_KIND.PHYSICAL_CORRUPTION: {
-      const { packet, source, destination } = event.data.frame;
+    case SIMULATION_EVENT.PHYSICAL_CORRUPTION: {
+      const { data, source, destination } = event.data.frame;
 
       return {
         icon: Zap,
-        title: `packet #${packet.id} corrupted ${getLabel(source.id)} → ${getLabel(destination.id)}`,
+        title: `${packet(data)} corrupted ${getLabel(source.id)} → ${getLabel(destination.id)}`,
         isError: true,
       };
     }

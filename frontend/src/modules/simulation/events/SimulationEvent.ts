@@ -1,16 +1,28 @@
 import type { Frame } from '@/modules/traffic/Frame';
-import type { Message } from '@/modules/traffic/Message';
-import type { Packet } from '@/modules/traffic/Packet';
 import type { StatefulNode } from '@/modules/simulation/state/StatefulNode';
 import type { TrafficGenerator } from '@/modules/traffic/generator/TrafficGenerator';
+import type {
+  ApplicationData,
+  ApplicationMessage,
+} from '@/modules/protocol/application/ApplicationData';
+import type {
+  TransportData,
+  TransportProtocolKind,
+} from '@/modules/protocol/transport/TransportData';
+import type { NetworkData } from '@/modules/protocol/network/NetworkData';
 
-export const SIMULATION_EVENT_KIND = {
-  MESSAGE_SENT: 'message::sent',
-  MESSAGE_RECEIVED: 'message::received',
+export const SIMULATION_EVENT = {
+  APPLICATION_SEND: 'application::send',
+  APPLICATION_RECEIVE: 'application::receive',
 
-  PACKET_SENT: 'packet::sent',
-  PACKET_RECEIVED: 'packet::received',
-  PACKET_DROPPED: 'packet::dropped',
+  TRANSPORT_SEND: 'transport::send',
+  TRANSPORT_RECEIVE: 'transport::receive',
+  TRANSPORT_TIMEOUT: 'transport::timeout',
+
+  NETWORK_SEND: 'network::send',
+  NETWORK_ROUTE: 'network::route',
+  NETWORK_DROP: 'network::drop',
+  NETWORK_RECEIVE: 'network::receive',
 
   DATA_LINK_FORWARD: 'data_link::forward',
   DATA_LINK_PUMP: 'data_link::pump',
@@ -23,7 +35,7 @@ export const SIMULATION_EVENT_KIND = {
   PHYSICAL_CORRUPTION: 'physical::corruption',
 } as const;
 
-export type SimulationEventKind = typeof SIMULATION_EVENT_KIND[keyof typeof SIMULATION_EVENT_KIND];
+export type SimulationEventKind = typeof SIMULATION_EVENT[keyof typeof SIMULATION_EVENT];
 
 export const PACKET_DROP_REASON = {
   HOP_LIMIT: 'hop-limit',
@@ -35,58 +47,75 @@ export const PACKET_DROP_REASON = {
 export type PacketDropReason = typeof PACKET_DROP_REASON[keyof typeof PACKET_DROP_REASON];
 
 export type SimulationEventData<K extends SimulationEventKind> = {
-  [SIMULATION_EVENT_KIND.MESSAGE_SENT]: {
-    source: StatefulNode;
-    destination: StatefulNode;
-    message: Message;
+  [SIMULATION_EVENT.APPLICATION_SEND]: {
+    message: ApplicationMessage;
     generator?: TrafficGenerator;
   };
-  [SIMULATION_EVENT_KIND.MESSAGE_RECEIVED]: {
+  [SIMULATION_EVENT.APPLICATION_RECEIVE]: {
     thisNode: StatefulNode;
-    message: Message;
+    message: ApplicationData;
   };
 
-  [SIMULATION_EVENT_KIND.PACKET_SENT]: {
-    from: StatefulNode | null;
-    thisNode: StatefulNode;
-    packet: Packet;
+  [SIMULATION_EVENT.TRANSPORT_SEND]: {
+    source: StatefulNode,
+    destination: StatefulNode,
+    protocol: TransportProtocolKind;
+    data: ApplicationData;
   };
-  [SIMULATION_EVENT_KIND.PACKET_DROPPED]: {
-    packet: Packet;
-    thisNode: StatefulNode;
+  [SIMULATION_EVENT.TRANSPORT_RECEIVE]: {
+    host: StatefulNode,
+    data: TransportData;
+  };
+  [SIMULATION_EVENT.TRANSPORT_TIMEOUT]: {
+    host: StatefulNode,
+    timerId: number;
+  }
+
+  [SIMULATION_EVENT.NETWORK_SEND]: {
+    host: StatefulNode;
+    data: TransportData;
+  };
+  [SIMULATION_EVENT.NETWORK_ROUTE]: {
+    host: StatefulNode;
+    previous: StatefulNode | null;
+    data: NetworkData;
+  }
+  [SIMULATION_EVENT.NETWORK_DROP]: {
+    data: NetworkData;
+    host: StatefulNode;
     reason: PacketDropReason;
   };
-  [SIMULATION_EVENT_KIND.PACKET_RECEIVED]: {
-    from: StatefulNode | null;
-    thisNode: StatefulNode;
-    packet: Packet;
+  [SIMULATION_EVENT.NETWORK_RECEIVE]: {
+    previous: StatefulNode | null;
+    host: StatefulNode;
+    data: NetworkData;
   };
 
-  [SIMULATION_EVENT_KIND.DATA_LINK_FORWARD]: {
+  [SIMULATION_EVENT.DATA_LINK_FORWARD]: {
     frame: Frame;
   };
-  [SIMULATION_EVENT_KIND.DATA_LINK_PUMP]: {
+  [SIMULATION_EVENT.DATA_LINK_PUMP]: {
     source: StatefulNode;
     destination: StatefulNode;
     listenBeforeTalk: boolean;
   };
-  [SIMULATION_EVENT_KIND.DATA_LINK_RECEIVE]: {
+  [SIMULATION_EVENT.DATA_LINK_RECEIVE]: {
     frame: Frame;
   };
 
-  [SIMULATION_EVENT_KIND.PHYSICAL_TX_START]: {
+  [SIMULATION_EVENT.PHYSICAL_TX_START]: {
     frame: Frame;
   };
-  [SIMULATION_EVENT_KIND.PHYSICAL_TX_END]: {
+  [SIMULATION_EVENT.PHYSICAL_TX_END]: {
     frame: Frame;
   };
-  [SIMULATION_EVENT_KIND.PHYSICAL_RX_START]: {
+  [SIMULATION_EVENT.PHYSICAL_RX_START]: {
     frame: Frame;
   };
-  [SIMULATION_EVENT_KIND.PHYSICAL_RX_END]: {
+  [SIMULATION_EVENT.PHYSICAL_RX_END]: {
     frame: Frame;
   };
-  [SIMULATION_EVENT_KIND.PHYSICAL_CORRUPTION]: {
+  [SIMULATION_EVENT.PHYSICAL_CORRUPTION]: {
     frame: Frame;
   };
 }[K];

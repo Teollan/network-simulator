@@ -11,13 +11,21 @@ import { Network } from '@/modules/network/Network';
 import { TopologyBuilder } from '@/modules/network/builder/TopologyBuilder';
 import { DEFAULT_TOPOLOGY_SPEC } from '@/modules/network/network.constants';
 import { NODE_TYPE } from '@/modules/network/node/Node.constants';
-import { HotPotatoRP } from '@/modules/routing/HotPotatoRP';
+import { makeProtocolStack } from '@/modules/protocol/makeProtocolStack';
+import type { NetworkData } from '@/modules/protocol/network/NetworkData';
+import { IPV4_HEADER_LENGTH } from '@/modules/protocol/network/impl/IPv4/IPv4';
+import { UDP_HEADER_LENGTH } from '@/modules/protocol/transport/impl/UDP/UDP';
 import { LocalAdaptiveRP } from '@/modules/routing/LocalAdaptiveRP/LocalAdaptiveRP';
+import { makeRoutingPolicy } from '@/modules/routing/makeRoutingPolicy';
+import { ROUTING_POLICY } from '@/modules/routing/routing.constants';
 import type { RoutingPolicy } from '@/modules/routing/RoutingPolicy';
-import { Simulation } from '@/modules/simulation/Simulation';
+import {
+  Simulation,
+  type SimulationConfig,
+} from '@/modules/simulation/Simulation';
 import {
   PACKET_DROP_REASON,
-  SIMULATION_EVENT_KIND,
+  SIMULATION_EVENT,
   type SimulationEvent,
 } from '@/modules/simulation/events/SimulationEvent';
 import type { StatefulNode } from '@/modules/simulation/state/StatefulNode';
@@ -27,10 +35,31 @@ import { constantly } from '@/modules/util/functional';
 
 const SEED = 1;
 
-const PACKETS = {
-  maxSize: 128,
-  maxHops: 10,
+const MTU = 128; // bytes
+const TTL = 10; // hops
+
+// the largest message that still fits into a single UDP datagram
+const MAX_MESSAGE_SIZE = MTU - IPV4_HEADER_LENGTH - UDP_HEADER_LENGTH;
+
+type TestSimulationConfig = Pick<SimulationConfig, 'network'> & {
+  routing: RoutingPolicy;
+  ttl?: number;
+  traffic?: SimulationConfig['traffic'];
 };
+
+// a UDP over IPv4 stack over the given routing, with no traffic unless asked
+const makeSimulation = ({ ttl = TTL, network, routing, traffic = { generators: [] } }: TestSimulationConfig) => (
+  new Simulation({
+    seed: SEED,
+    network,
+    stack: makeProtocolStack({
+      mtu: MTU,
+      ttl,
+      routing,
+    }),
+    traffic,
+  })
+);
 
 // Diamond: A reaches D via B (3 + 3 = 6) or via C (5 + 5 = 10)
 //
@@ -81,22 +110,20 @@ const makeDiamond = ({
 
   const policy = new LocalAdaptiveRP({ congestionAvoidanceFactor });
 
-  const simulation = new Simulation({
-    seed: SEED,
+  const simulation = makeSimulation({
     network,
     routing: policy,
-    packets: PACKETS,
-    traffic: { generators: [] },
   });
 
   const node = (label: string) => simulation.network.getNodes().find((node) => node.label === label)!;
 
   const route = (thisNode: StatefulNode, destination: StatefulNode, source: StatefulNode | null = null) => (
     policy.route({
-      thisNode,
-      source,
+      host: thisNode,
+      previous: source,
       destination,
-    }, simulation)
+      topology: simulation.network,
+    })
   );
 
   return {
@@ -167,12 +194,9 @@ describe('LocalAdaptiveRP: routing tables', () => {
 
     const policy = new LocalAdaptiveRP();
 
-    const simulation = new Simulation({
-      seed: SEED,
+    const simulation = makeSimulation({
       network,
       routing: policy,
-      packets: PACKETS,
-      traffic: { generators: [] },
     });
 
     const [A, B, C] = simulation.network.getNodes();
@@ -183,10 +207,11 @@ describe('LocalAdaptiveRP: routing tables', () => {
     expect(policy.lookupShortestDistance(A, C)).toBe(2);
 
     expect(policy.route({
-      thisNode: A,
-      source: null,
+      host: A,
+      previous: null,
       destination: C,
-    }, simulation)).toEqual([B]);
+      topology: simulation.network,
+    })).toEqual([B]);
   });
 
   it('should count every hop the same under the hop metric', () => {
@@ -219,12 +244,9 @@ describe('LocalAdaptiveRP: routing tables', () => {
 
     const policy = new LocalAdaptiveRP({ metric: constantly(1) }); // Count hops
 
-    const simulation = new Simulation({
-      seed: SEED,
+    const simulation = makeSimulation({
       network,
       routing: policy,
-      packets: PACKETS,
-      traffic: { generators: [] },
     });
 
     const [A, B, C] = simulation.network.getNodes();
@@ -235,10 +257,11 @@ describe('LocalAdaptiveRP: routing tables', () => {
 
     // the weight-10 direct line now wins: it is a single hop
     expect(policy.route({
-      thisNode: A,
-      source: null,
+      host: A,
+      previous: null,
       destination: C,
-    }, simulation)).toEqual([C]);
+      topology: simulation.network,
+    })).toEqual([C]);
   });
 
   it('should be symmetric', () => {
@@ -326,21 +349,19 @@ describe('LocalAdaptiveRP: next hop', () => {
     }]);
 
     const policy = new LocalAdaptiveRP();
-    const simulation = new Simulation({
-      seed: SEED,
+    const simulation = makeSimulation({
       network,
       routing: policy,
-      packets: PACKETS,
-      traffic: { generators: [] },
     });
 
     const [A, B] = simulation.network.getNodes();
 
     expect(policy.route({
-      thisNode: B,
-      source: A,
+      host: B,
+      previous: A,
       destination: A,
-    }, simulation)).toEqual([A]);
+      topology: simulation.network,
+    })).toEqual([A]);
   });
 });
 
@@ -370,15 +391,13 @@ describe('LocalAdaptiveRP: on the default topology', () => {
       transmissions: [{
         time: idx * IDLE_GAP,
         destinationId: workstationIds[(idx + 1) % workstationIds.length],
-        size: PACKETS.maxSize,
+        size: MAX_MESSAGE_SIZE,
       }],
     }));
 
-    const simulation = new Simulation({
-      seed: SEED,
+    const simulation = makeSimulation({
       network,
       routing: policy,
-      packets: PACKETS,
       traffic: { generators },
     });
 
@@ -391,24 +410,28 @@ describe('LocalAdaptiveRP: on the default topology', () => {
     };
   };
 
+  // IPv4 numbers packets per source, so a packet is its source and identification
+  const packetKey = ({ source, id }: NetworkData) => `${source.id}/${id}`;
+
   // frames that arrived, grouped by the packet they carried, in arrival order
   const getHopsByPacket = (trace: SimulationEvent[]) => {
-    const hopsByPacket = new Map<number, Frame[]>();
+    const hopsByPacket = new Map<string, Frame[]>();
 
-    for (const { data } of ofKind(trace, SIMULATION_EVENT_KIND.PHYSICAL_RX_END)) {
-      const hops = hopsByPacket.get(data.frame.packet.id) ?? [];
+    for (const { data } of ofKind(trace, SIMULATION_EVENT.PHYSICAL_RX_END)) {
+      const key = packetKey(data.frame.data);
+      const hops = hopsByPacket.get(key) ?? [];
 
       hops.push(data.frame);
-      hopsByPacket.set(data.frame.packet.id, hops);
+      hopsByPacket.set(key, hops);
     }
 
     return hopsByPacket;
   };
 
   const getDelivered = (trace: SimulationEvent[]) => (
-    ofKind(trace, SIMULATION_EVENT_KIND.PACKET_RECEIVED)
-      .filter(({ data }) => data.packet.destination === data.thisNode)
-      .map(({ data }) => data.packet)
+    ofKind(trace, SIMULATION_EVENT.NETWORK_RECEIVE)
+      .filter(({ data }) => data.data.destination === data.host)
+      .map(({ data }) => data.data)
   );
 
   it('should follow a shortest path on an idle network when the factor is 0', () => {
@@ -420,7 +443,7 @@ describe('LocalAdaptiveRP: on the default topology', () => {
     expect(delivered.length).toBeGreaterThan(messageCount / 2);
 
     for (const packet of delivered) {
-      const cost = hopsByPacket.get(packet.id)!
+      const cost = hopsByPacket.get(packetKey(packet))!
         .reduce((sum, frame) => sum + frame.source.getLinkTo(frame.destination).weight, 0);
 
       // compare costs, not paths: equal-cost paths are both valid
@@ -434,7 +457,7 @@ describe('LocalAdaptiveRP: on the default topology', () => {
     for (const hops of getHopsByPacket(simulation.trace).values()) {
       for (const frame of hops) {
         if (frame.destination.type === NODE_TYPE.WORKSTATION) {
-          expect(frame.destination).toBe(frame.packet.destination);
+          expect(frame.destination).toBe(frame.data.destination);
         }
       }
     }
@@ -442,36 +465,34 @@ describe('LocalAdaptiveRP: on the default topology', () => {
 
   // Shortest paths by weight on the default topology can take more than the default 10 hops,
   // so give the loaded runs headroom: drops then come from routing loops, not long paths
-  const LOADED_PACKETS = {
-    ...PACKETS,
-    maxHops: 20,
-  };
+  const LOADED_TTL = 20;
 
+  // UDP doesn't split, so the load comes in single-packet messages: 8 of them per
+  // 1024 B message of the old load keep the packet rate the same
   const runLoaded = (routing: RoutingPolicy) => {
     const network = buildNetwork();
 
     const generators: TrafficGeneratorConfig[] = getWorkstationIds(network).map((sourceId) => ({
       kind: 'poisson',
       sourceId,
-      rate: 0.002,
+      rate: 0.002 * 8,
       destination: { kind: 'uniform' },
       size: {
         kind: 'constant',
-        size: 1024,
+        size: MAX_MESSAGE_SIZE,
       },
     }));
 
-    const simulation = new Simulation({
-      seed: SEED,
+    const simulation = makeSimulation({
+      ttl: LOADED_TTL,
       network,
       routing,
-      packets: LOADED_PACKETS,
       traffic: { generators },
     });
 
     simulation.run(10_000);
 
-    return ofKind(simulation.trace, SIMULATION_EVENT_KIND.PACKET_DROPPED)
+    return ofKind(simulation.trace, SIMULATION_EVENT.NETWORK_DROP)
       .filter(({ data }) => data.reason === PACKET_DROP_REASON.HOP_LIMIT)
       .length;
   };
@@ -482,7 +503,7 @@ describe('LocalAdaptiveRP: on the default topology', () => {
 
   it('should lose far fewer packets to the hop limit than hot potato under the same load', () => {
     const localAdaptive = runLoaded(new LocalAdaptiveRP());
-    const hotPotato = runLoaded(new HotPotatoRP());
+    const hotPotato = runLoaded(makeRoutingPolicy({ kind: ROUTING_POLICY.HOT_POTATO }, SEED));
 
     expect(localAdaptive).toBeLessThan(hotPotato / 10);
   });

@@ -11,11 +11,17 @@ import {
   type LinkType,
 } from '@/modules/network/Link';
 import { NODE_TYPE } from '@/modules/network/node/Node.constants';
+import { makeProtocolStack } from '@/modules/protocol/makeProtocolStack';
+import { IPV4_HEADER_LENGTH } from '@/modules/protocol/network/impl/IPv4/IPv4';
+import { UDP_HEADER_LENGTH } from '@/modules/protocol/transport/impl/UDP/UDP';
 import type { RoutingPolicy } from '@/modules/routing/RoutingPolicy';
-import { Simulation } from '@/modules/simulation/Simulation';
+import {
+  Simulation,
+  type SimulationConfig,
+} from '@/modules/simulation/Simulation';
 import {
   PACKET_DROP_REASON,
-  SIMULATION_EVENT_KIND,
+  SIMULATION_EVENT,
   type SimulationEvent,
 } from '@/modules/simulation/events/SimulationEvent';
 import {
@@ -25,35 +31,55 @@ import {
   TURNAROUND_DELAY,
 } from '@/modules/simulation/simulation.constants';
 import type { Frame } from '@/modules/traffic/Frame';
-import type { PacketFactoryConfig } from '@/modules/traffic/PacketFactory';
 import type { TrafficGeneratorConfig } from '@/modules/traffic/generator/generator.typedefs';
 
-const MESSAGE_SIZE = 30;
+const MTU = 128; // bytes
+const TTL = 10; // hops
 
-const PACKETS: PacketFactoryConfig = {
-  maxSize: 10,
-  maxHops: 10,
-};
+// small enough for a single UDP datagram, so every message is exactly one packet
+const MESSAGE_SIZE = 32;
+const PACKET_SIZE = IPV4_HEADER_LENGTH + UDP_HEADER_LENGTH + MESSAGE_SIZE;
+
+// UDP never splits, so a side sends several messages to put several frames on the line
+const MESSAGES_PER_SIDE = 3;
 
 const SEED = 1;
 
-const PACKETS_PER_MESSAGE = Math.ceil(MESSAGE_SIZE / PACKETS.maxSize);
-
-// a single message at t = 0, from source to destination
-const oneMessage = (sourceId: number, destinationId: number): TrafficGeneratorConfig => ({
+// MESSAGES_PER_SIDE messages at t = 0, from source to destination
+const messages = (sourceId: number, destinationId: number): TrafficGeneratorConfig => ({
   kind: 'scripted',
   sourceId,
-  transmissions: [{
+  transmissions: Array.from({ length: MESSAGES_PER_SIDE }, () => ({
     time: 0,
     destinationId,
     size: MESSAGE_SIZE,
-  }],
+  })),
 });
+
+type TestSimulationConfig = Pick<SimulationConfig, 'network' | 'traffic'> & {
+  routing: RoutingPolicy;
+  seed?: number;
+  ttl?: number;
+};
+
+// a UDP over IPv4 stack over the given routing
+const makeSimulation = ({ seed = SEED, ttl = TTL, network, routing, traffic }: TestSimulationConfig) => (
+  new Simulation({
+    seed,
+    network,
+    stack: makeProtocolStack({
+      mtu: MTU,
+      ttl,
+      routing,
+    }),
+    traffic,
+  })
+);
 
 // deterministic stub, so routing randomness can't leak into simulation tests:
 // forward straight to the destination if it is adjacent, otherwise give up
 const directRouting: RoutingPolicy = {
-  route: ({ thisNode, destination }) => (
+  route: ({ host: thisNode, destination }) => (
     thisNode.getAdjacentNodes().filter((node) => node === destination)
   ),
 };
@@ -83,15 +109,13 @@ const runExchange = (linkType: LinkType) => {
     },
   ]);
 
-  const simulation = new Simulation({
-    seed: SEED,
+  const simulation = makeSimulation({
     network,
     routing: directRouting,
-    packets: PACKETS,
     traffic: {
       generators: [
-        oneMessage(a.id, b.id),
-        oneMessage(b.id, a.id),
+        messages(a.id, b.id),
+        messages(b.id, a.id),
       ],
     },
   });
@@ -113,18 +137,18 @@ interface Transmission {
 }
 
 type FrameEventKind =
-  | typeof SIMULATION_EVENT_KIND.PHYSICAL_TX_START
-  | typeof SIMULATION_EVENT_KIND.PHYSICAL_TX_END
-  | typeof SIMULATION_EVENT_KIND.PHYSICAL_RX_END;
+  | typeof SIMULATION_EVENT.PHYSICAL_TX_START
+  | typeof SIMULATION_EVENT.PHYSICAL_TX_END
+  | typeof SIMULATION_EVENT.PHYSICAL_RX_END;
 
 const IN_FLIGHT: [FrameEventKind, FrameEventKind] = [
-  SIMULATION_EVENT_KIND.PHYSICAL_TX_START,
-  SIMULATION_EVENT_KIND.PHYSICAL_RX_END,
+  SIMULATION_EVENT.PHYSICAL_TX_START,
+  SIMULATION_EVENT.PHYSICAL_RX_END,
 ];
 
 const ON_THE_WIRE: [FrameEventKind, FrameEventKind] = [
-  SIMULATION_EVENT_KIND.PHYSICAL_TX_START,
-  SIMULATION_EVENT_KIND.PHYSICAL_TX_END,
+  SIMULATION_EVENT.PHYSICAL_TX_START,
+  SIMULATION_EVENT.PHYSICAL_TX_END,
 ];
 
 const getTransmissions = (
@@ -135,19 +159,15 @@ const getTransmissions = (
 
   return ofKind(trace, startKind).map(({ data, time }) => {
     const { frame } = data;
-    const arrival = received.find((event) => (
-      event.data.frame.packet.id === frame.packet.id
-      && event.data.frame.source === frame.source
-      && event.data.frame.destination === frame.destination
-    ));
+    const arrival = received.find((event) => event.data.frame === frame);
 
     if (!arrival) {
-      throw Error(`Frame with packet #${frame.packet.id} has no ${endKind} event!`);
+      throw Error(`Frame with packet #${frame.data.id} has no ${endKind} event!`);
     }
 
     return {
       direction: `${frame.source.label}->${frame.destination.label}`,
-      packetId: frame.packet.id,
+      packetId: frame.data.id,
       start: time,
       end: arrival.time,
     };
@@ -163,25 +183,29 @@ describe('Simulation: A <-> B exchange', () => {
       expect(runExchange(linkType).pendingEventCount).toBe(0);
     });
 
-    it('should reassemble both messages at their destinations', () => {
+    it('should deliver every message at its destination', () => {
       const { trace } = runExchange(linkType);
 
-      const received = ofKind(trace, SIMULATION_EVENT_KIND.MESSAGE_RECEIVED).map(({ data }) => (
+      const sent = ofKind(trace, SIMULATION_EVENT.APPLICATION_SEND).map(({ data }) => (
+        `${data.message.data.id}@${data.message.destination.label}`
+      ));
+      const received = ofKind(trace, SIMULATION_EVENT.APPLICATION_RECEIVE).map(({ data }) => (
         `${data.message.id}@${data.thisNode.label}`
       ));
 
-      expect(received.sort()).toEqual(['1@B', '2@A']);
+      expect(sent).toHaveLength(2 * MESSAGES_PER_SIDE);
+      expect(received.sort()).toEqual(sent.sort());
     });
 
     it('should deliver every packet without drops', () => {
       const { trace } = runExchange(linkType);
 
-      const delivered = ofKind(trace, SIMULATION_EVENT_KIND.PACKET_RECEIVED).filter(({ data }) => (
-        data.packet.destination === data.thisNode
+      const delivered = ofKind(trace, SIMULATION_EVENT.NETWORK_RECEIVE).filter(({ data }) => (
+        data.data.destination === data.host
       ));
 
-      expect(delivered).toHaveLength(2 * PACKETS_PER_MESSAGE);
-      expect(ofKind(trace, SIMULATION_EVENT_KIND.PACKET_DROPPED)).toHaveLength(0);
+      expect(delivered).toHaveLength(2 * MESSAGES_PER_SIDE);
+      expect(ofKind(trace, SIMULATION_EVENT.NETWORK_DROP)).toHaveLength(0);
     });
 
     it('should transmit frames in FIFO order per direction', () => {
@@ -251,7 +275,7 @@ describe('Simulation: A <-> B exchange', () => {
 });
 
 describe('Simulation: buffer overflow', () => {
-  // A -> B only, with a single-frame output queue at A: all 3 packets reach
+  // A -> B only, with a single-frame output queue at A: all packets reach
   // A's interface at the same time, so only the first one fits
   const runOverflow = () => {
     const network = new Network();
@@ -278,14 +302,12 @@ describe('Simulation: buffer overflow', () => {
       },
     ]);
 
-    const simulation = new Simulation({
-      seed: SEED,
+    const simulation = makeSimulation({
       network,
       routing: directRouting,
-      packets: PACKETS,
       traffic: {
         generators: [
-          oneMessage(a.id, b.id),
+          messages(a.id, b.id),
         ],
       },
     });
@@ -301,30 +323,30 @@ describe('Simulation: buffer overflow', () => {
   });
 
   it('should drop the overflowing packets at the source with BUFFER_OVERFLOW', () => {
-    const dropped = ofKind(runOverflow().trace, SIMULATION_EVENT_KIND.PACKET_DROPPED);
+    const dropped = ofKind(runOverflow().trace, SIMULATION_EVENT.NETWORK_DROP);
 
-    expect(dropped).toHaveLength(PACKETS_PER_MESSAGE - 1);
+    expect(dropped).toHaveLength(MESSAGES_PER_SIDE - 1);
 
     for (const { data } of dropped) {
       expect(data.reason).toBe(PACKET_DROP_REASON.BUFFER_OVERFLOW);
-      expect(data.thisNode.label).toBe('A');
+      expect(data.host.label).toBe('A');
     }
   });
 
   it('should account for every packet as either delivered or dropped', () => {
     const { trace } = runOverflow();
 
-    const delivered = ofKind(trace, SIMULATION_EVENT_KIND.PACKET_RECEIVED).filter(({ data }) => (
-      data.packet.destination === data.thisNode
+    const delivered = ofKind(trace, SIMULATION_EVENT.NETWORK_RECEIVE).filter(({ data }) => (
+      data.data.destination === data.host
     ));
-    const dropped = ofKind(trace, SIMULATION_EVENT_KIND.PACKET_DROPPED);
+    const dropped = ofKind(trace, SIMULATION_EVENT.NETWORK_DROP);
 
     expect(delivered).toHaveLength(1);
-    expect(delivered.length + dropped.length).toBe(PACKETS_PER_MESSAGE);
+    expect(delivered.length + dropped.length).toBe(MESSAGES_PER_SIDE);
   });
 
-  it('should not reassemble a message that lost packets', () => {
-    expect(ofKind(runOverflow().trace, SIMULATION_EVENT_KIND.MESSAGE_RECEIVED)).toHaveLength(0);
+  it('should deliver only the messages whose packet made it', () => {
+    expect(ofKind(runOverflow().trace, SIMULATION_EVENT.APPLICATION_RECEIVE)).toHaveLength(1);
   });
 });
 
@@ -336,13 +358,13 @@ describe('Simulation: hop limit', () => {
   };
 
   const chainRouting: RoutingPolicy = {
-    route: ({ thisNode }) => (
+    route: ({ host: thisNode }) => (
       thisNode.getAdjacentNodes().filter((node) => node.label === NEXT_HOP_BY_LABEL[thisNode.label])
     ),
   };
 
   // A -> B -> C, with B as a transit router two hops away from the destination
-  const runChain = (maxHops: number) => {
+  const runChain = (ttl: number) => {
     const network = new Network();
     const region = network.createRegion({ label: 'R' });
 
@@ -375,17 +397,13 @@ describe('Simulation: hop limit', () => {
       },
     ]);
 
-    const simulation = new Simulation({
-      seed: SEED,
+    const simulation = makeSimulation({
+      ttl,
       network,
       routing: chainRouting,
-      packets: {
-        ...PACKETS,
-        maxHops,
-      },
       traffic: {
         generators: [
-          oneMessage(a.id, c.id),
+          messages(a.id, c.id),
         ],
       },
     });
@@ -395,35 +413,36 @@ describe('Simulation: hop limit', () => {
     return simulation;
   };
 
-  it('should drop every packet at the transit router when maxHops is 1', () => {
+  it('should drop every packet at the transit router when TTL is 1', () => {
     const { trace, pendingEventCount } = runChain(1);
-    const dropped = ofKind(trace, SIMULATION_EVENT_KIND.PACKET_DROPPED);
+    const dropped = ofKind(trace, SIMULATION_EVENT.NETWORK_DROP);
 
     expect(pendingEventCount).toBe(0);
-    expect(dropped).toHaveLength(PACKETS_PER_MESSAGE);
+    expect(dropped).toHaveLength(MESSAGES_PER_SIDE);
 
     for (const { data } of dropped) {
       expect(data.reason).toBe(PACKET_DROP_REASON.HOP_LIMIT);
-      expect(data.thisNode.label).toBe('B');
+      expect(data.host.label).toBe('B');
     }
   });
 
-  it('should never forward a packet past the transit router when maxHops is 1', () => {
+  it('should never forward a packet past the transit router when TTL is 1', () => {
     const { trace } = runChain(1);
 
-    const reachedC = ofKind(trace, SIMULATION_EVENT_KIND.PACKET_RECEIVED).filter(({ data }) => (
-      data.thisNode.label === 'C'
+    const reachedC = ofKind(trace, SIMULATION_EVENT.NETWORK_RECEIVE).filter(({ data }) => (
+      data.host.label === 'C'
     ));
 
     expect(reachedC).toHaveLength(0);
-    expect(ofKind(trace, SIMULATION_EVENT_KIND.MESSAGE_RECEIVED)).toHaveLength(0);
+    expect(ofKind(trace, SIMULATION_EVENT.APPLICATION_RECEIVE)).toHaveLength(0);
   });
 
-  it('should deliver the message when maxHops covers both hops', () => {
+  it('should deliver the messages when TTL covers both hops', () => {
     const { trace } = runChain(2);
 
-    expect(ofKind(trace, SIMULATION_EVENT_KIND.PACKET_DROPPED)).toHaveLength(0);
-    expect(ofKind(trace, SIMULATION_EVENT_KIND.MESSAGE_RECEIVED).map(({ data }) => data.thisNode.label)).toEqual(['C']);
+    expect(ofKind(trace, SIMULATION_EVENT.NETWORK_DROP)).toHaveLength(0);
+    expect(ofKind(trace, SIMULATION_EVENT.APPLICATION_RECEIVE).map(({ data }) => data.thisNode.label))
+      .toEqual(Array(MESSAGES_PER_SIDE).fill('C'));
   });
 });
 
@@ -456,11 +475,9 @@ describe('Simulation: periodic traffic', () => {
       },
     ]);
 
-    const simulation = new Simulation({
-      seed: SEED,
+    const simulation = makeSimulation({
       network,
       routing: directRouting,
-      packets: PACKETS,
       traffic: {
         generators: [{
           kind: 'periodic',
@@ -485,29 +502,29 @@ describe('Simulation: periodic traffic', () => {
   };
 
   it('should send a message every period up to the run limit', () => {
-    const sent = ofKind(runPeriodic().trace, SIMULATION_EVENT_KIND.MESSAGE_SENT);
+    const sent = ofKind(runPeriodic().trace, SIMULATION_EVENT.APPLICATION_SEND);
 
     expect(sent.map(({ time }) => time)).toEqual([0, 5, 10]);
   });
 
   it('should give every generated message a fresh id', () => {
-    const sent = ofKind(runPeriodic().trace, SIMULATION_EVENT_KIND.MESSAGE_SENT);
+    const sent = ofKind(runPeriodic().trace, SIMULATION_EVENT.APPLICATION_SEND);
 
-    expect(sent.map(({ data }) => data.message.id)).toEqual([1, 2, 3]);
+    expect(sent.map(({ data }) => data.message.data.id)).toEqual([1, 2, 3]);
   });
 
   it('should send every message from the generator source to its destination', () => {
-    const sent = ofKind(runPeriodic().trace, SIMULATION_EVENT_KIND.MESSAGE_SENT);
+    const sent = ofKind(runPeriodic().trace, SIMULATION_EVENT.APPLICATION_SEND);
 
-    for (const { data } of sent) {
-      expect(data.source.label).toBe('A');
-      expect(data.destination.label).toBe('B');
-      expect(data.message.size).toBe(MESSAGE_SIZE);
+    for (const { data: { message } } of sent) {
+      expect(message.source.label).toBe('A');
+      expect(message.destination.label).toBe('B');
+      expect(message.data.length).toBe(MESSAGE_SIZE);
     }
   });
 
   it('should keep exactly one send pending past the run limit', () => {
-    const pendingSends = ofKind(runPeriodic().pendingEvents, SIMULATION_EVENT_KIND.MESSAGE_SENT);
+    const pendingSends = ofKind(runPeriodic().pendingEvents, SIMULATION_EVENT.APPLICATION_SEND);
 
     expect(pendingSends.map(({ time }) => time)).toEqual([15]);
   });
@@ -553,11 +570,10 @@ describe('Simulation: poisson traffic', () => {
       },
     ]);
 
-    const simulation = new Simulation({
+    const simulation = makeSimulation({
       seed,
       network,
       routing: directRouting,
-      packets: PACKETS,
       traffic: {
         generators: [{
           kind: 'poisson',
@@ -578,7 +594,7 @@ describe('Simulation: poisson traffic', () => {
   };
 
   const sendTimes = (simulation: Simulation) => (
-    ofKind(simulation.trace, SIMULATION_EVENT_KIND.MESSAGE_SENT).map(({ time }) => time)
+    ofKind(simulation.trace, SIMULATION_EVENT.APPLICATION_SEND).map(({ time }) => time)
   );
 
   it('should produce the same arrivals for the same seed', () => {
@@ -608,11 +624,11 @@ describe('Simulation: poisson traffic', () => {
   });
 
   it('should pick destinations uniformly among the other workstations, never the source', () => {
-    const sent = ofKind(runPoisson().trace, SIMULATION_EVENT_KIND.MESSAGE_SENT);
-    const toB = sent.filter(({ data }) => data.destination.label === 'B').length;
-    const toC = sent.filter(({ data }) => data.destination.label === 'C').length;
+    const sent = ofKind(runPoisson().trace, SIMULATION_EVENT.APPLICATION_SEND);
+    const toB = sent.filter(({ data }) => data.message.destination.label === 'B').length;
+    const toC = sent.filter(({ data }) => data.message.destination.label === 'C').length;
 
-    expect(sent.some(({ data }) => data.destination === data.source)).toBe(false);
+    expect(sent.some(({ data }) => data.message.destination === data.message.source)).toBe(false);
     expect(toB + toC).toBe(sent.length);
     expect(Math.abs(toB - toC)).toBeLessThan(sent.length * TOLERANCE);
   });
@@ -621,8 +637,8 @@ describe('Simulation: poisson traffic', () => {
 describe('Simulation: link timing', () => {
   const WEIGHT = 5;
 
-  // every packet of a test message is full-sized
-  const TRANSMISSION_TIME = (PACKETS.maxSize * 8 * WEIGHT) / BANDWIDTH_FACTOR;
+  // every test message is one packet of the same size
+  const TRANSMISSION_TIME = (PACKET_SIZE * 8 * WEIGHT) / BANDWIDTH_FACTOR;
 
   interface LinkOptions {
     type?: LinkType;
@@ -662,15 +678,13 @@ describe('Simulation: link timing', () => {
       },
     ]);
 
-    const simulation = new Simulation({
-      seed: SEED,
+    const simulation = makeSimulation({
       network,
       routing: directRouting,
-      packets: PACKETS,
       traffic: {
         generators: isExchange
-          ? [oneMessage(a.id, b.id), oneMessage(b.id, a.id)]
-          : [oneMessage(a.id, b.id)],
+          ? [messages(a.id, b.id), messages(b.id, a.id)]
+          : [messages(a.id, b.id)],
       },
     });
 
@@ -688,14 +702,14 @@ describe('Simulation: link timing', () => {
 
   // physical-layer milestones of every frame, in transmission order
   const getFrameTimings = (trace: SimulationEvent[]): FrameTiming[] => {
-    const timeByFrame = (kind: typeof SIMULATION_EVENT_KIND.PHYSICAL_TX_END | typeof SIMULATION_EVENT_KIND.PHYSICAL_RX_END) => (
+    const timeByFrame = (kind: typeof SIMULATION_EVENT.PHYSICAL_TX_END | typeof SIMULATION_EVENT.PHYSICAL_RX_END) => (
       new Map<Frame, number>(ofKind(trace, kind).map((event) => [event.data.frame, event.time]))
     );
 
-    const txEndByFrame = timeByFrame(SIMULATION_EVENT_KIND.PHYSICAL_TX_END);
-    const rxEndByFrame = timeByFrame(SIMULATION_EVENT_KIND.PHYSICAL_RX_END);
+    const txEndByFrame = timeByFrame(SIMULATION_EVENT.PHYSICAL_TX_END);
+    const rxEndByFrame = timeByFrame(SIMULATION_EVENT.PHYSICAL_RX_END);
 
-    return ofKind(trace, SIMULATION_EVENT_KIND.PHYSICAL_TX_START)
+    return ofKind(trace, SIMULATION_EVENT.PHYSICAL_TX_START)
       .map(({ data, time }) => ({
         direction: `${data.frame.source.label}->${data.frame.destination.label}`,
         txStart: time,
@@ -709,7 +723,7 @@ describe('Simulation: link timing', () => {
     it('should take bits * weight / K to transmit a frame', () => {
       const timings = getFrameTimings(runLink({ medium }).trace);
 
-      expect(timings).toHaveLength(PACKETS_PER_MESSAGE);
+      expect(timings).toHaveLength(MESSAGES_PER_SIDE);
 
       for (const { txStart, txEnd } of timings) {
         expect(txEnd - txStart).toBeCloseTo(TRANSMISSION_TIME);
@@ -719,7 +733,7 @@ describe('Simulation: link timing', () => {
     it('should deliver a frame one propagation delay after it is transmitted', () => {
       const timings = getFrameTimings(runLink({ medium }).trace);
 
-      expect(timings).toHaveLength(PACKETS_PER_MESSAGE);
+      expect(timings).toHaveLength(MESSAGES_PER_SIDE);
 
       for (const { txEnd, rxEnd } of timings) {
         expect(rxEnd - txEnd).toBeCloseTo(PROPAGATION_DELAY_BY_MEDIUM[medium]);
@@ -729,36 +743,36 @@ describe('Simulation: link timing', () => {
     it('should hand the frame to the data link layer on reception end', () => {
       const { trace } = runLink({ medium });
 
-      const rxEndTimes = ofKind(trace, SIMULATION_EVENT_KIND.PHYSICAL_RX_END).map(({ time }) => time);
-      const receivedTimes = ofKind(trace, SIMULATION_EVENT_KIND.DATA_LINK_RECEIVE).map(({ time }) => time);
+      const rxEndTimes = ofKind(trace, SIMULATION_EVENT.PHYSICAL_RX_END).map(({ time }) => time);
+      const receivedTimes = ofKind(trace, SIMULATION_EVENT.DATA_LINK_RECEIVE).map(({ time }) => time);
 
       expect(receivedTimes).toEqual(rxEndTimes);
     });
 
     // t_hop = processing + transmission + propagation; queueing is 0 for the first packet,
-    // and the other per-layer handoffs (split, frame -> packet, delivery) take no time
+    // and the other per-layer handoffs (encapsulation, frame -> packet, delivery) take no time
     it('should deliver the first packet one t_hop after the message is sent', () => {
       const { trace } = runLink({ medium });
 
-      const [sent] = ofKind(trace, SIMULATION_EVENT_KIND.MESSAGE_SENT);
-      const [firstDelivery] = ofKind(trace, SIMULATION_EVENT_KIND.PACKET_RECEIVED)
-        .filter(({ data }) => data.packet.destination === data.thisNode);
+      const [sent] = ofKind(trace, SIMULATION_EVENT.APPLICATION_SEND);
+      const [firstDelivery] = ofKind(trace, SIMULATION_EVENT.NETWORK_RECEIVE)
+        .filter(({ data }) => data.data.destination === data.host);
 
       const hopTime = ROUTING_DELAY + TRANSMISSION_TIME + PROPAGATION_DELAY_BY_MEDIUM[medium];
 
       expect(firstDelivery.time - sent.time).toBeCloseTo(hopTime);
     });
 
-    // every packet is routed at once, then they leave back to back over the full-duplex
+    // every message is routed at once, then their packets leave back to back over the full-duplex
     // line, so the last one waits for the others to transmit and the rest is a single t_hop
-    it('should deliver the message when its last packet arrives', () => {
+    it('should deliver the last of the simultaneous messages once the others have transmitted', () => {
       const { trace } = runLink({ medium });
 
-      const [sent] = ofKind(trace, SIMULATION_EVENT_KIND.MESSAGE_SENT);
-      const [received] = ofKind(trace, SIMULATION_EVENT_KIND.MESSAGE_RECEIVED);
+      const [sent] = ofKind(trace, SIMULATION_EVENT.APPLICATION_SEND);
+      const received = ofKind(trace, SIMULATION_EVENT.APPLICATION_RECEIVE).at(-1)!;
 
       const deliveryTime = ROUTING_DELAY
-        + PACKETS_PER_MESSAGE * TRANSMISSION_TIME
+        + MESSAGES_PER_SIDE * TRANSMISSION_TIME
         + PROPAGATION_DELAY_BY_MEDIUM[medium];
 
       expect(received.time - sent.time).toBeCloseTo(deliveryTime);
@@ -769,7 +783,7 @@ describe('Simulation: link timing', () => {
     it('should start the next frame as soon as the previous one is transmitted', () => {
       const timings = getFrameTimings(runLink({ medium: LINK_MEDIUM.SATELLITE }).trace);
 
-      expect(timings).toHaveLength(PACKETS_PER_MESSAGE);
+      expect(timings).toHaveLength(MESSAGES_PER_SIDE);
 
       for (let idx = 1; idx < timings.length; idx++) {
         expect(timings[idx].txStart).toBeCloseTo(timings[idx - 1].txEnd);
@@ -781,7 +795,7 @@ describe('Simulation: link timing', () => {
     it('should wait for the previous frame to clear the line before the next one', () => {
       const timings = getFrameTimings(runLink({ type: LINK_TYPE.HALF_DUPLEX }).trace);
 
-      expect(timings).toHaveLength(PACKETS_PER_MESSAGE);
+      expect(timings).toHaveLength(MESSAGES_PER_SIDE);
 
       for (let idx = 1; idx < timings.length; idx++) {
         expect(timings[idx].txStart).toBeCloseTo(timings[idx - 1].rxEnd);
@@ -794,7 +808,7 @@ describe('Simulation: link timing', () => {
         isExchange: true,
       }).trace);
 
-      expect(timings).toHaveLength(2 * PACKETS_PER_MESSAGE);
+      expect(timings).toHaveLength(2 * MESSAGES_PER_SIDE);
 
       for (let idx = 1; idx < timings.length; idx++) {
         const previous = timings[idx - 1];
