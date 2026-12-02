@@ -12,6 +12,10 @@ import {
 } from '@/modules/network/Link';
 import { NODE_TYPE } from '@/modules/network/node/Node.constants';
 import { makeProtocolStack } from '@/modules/protocol/makeProtocolStack';
+import {
+  TRANSPORT_PROTOCOL,
+  type TransportProtocolKind,
+} from '@/modules/protocol/transport/TransportData';
 import { IPV4_HEADER_LENGTH } from '@/modules/protocol/network/impl/IPv4/IPv4';
 import { UDP_HEADER_LENGTH } from '@/modules/protocol/transport/impl/UDP/UDP';
 import type { RoutingPolicy } from '@/modules/routing/RoutingPolicy';
@@ -57,17 +61,19 @@ const messages = (sourceId: number, destinationId: number): TrafficGeneratorConf
 });
 
 type TestSimulationConfig = Pick<SimulationConfig, 'network' | 'traffic'> & {
+  transport?: TransportProtocolKind;
   routing: RoutingPolicy;
   seed?: number;
   ttl?: number;
 };
 
 // a UDP over IPv4 stack over the given routing
-const makeSimulation = ({ seed = SEED, ttl = TTL, network, routing, traffic }: TestSimulationConfig) => (
+const makeSimulation = ({ seed = SEED, ttl = TTL, transport = TRANSPORT_PROTOCOL.UDP, network, routing, traffic }: TestSimulationConfig) => (
   new Simulation({
     seed,
     network,
     stack: makeProtocolStack({
+      transport,
       mtu: MTU,
       ttl,
       routing,
@@ -817,6 +823,96 @@ describe('Simulation: link timing', () => {
 
         expect(current.txStart).toBeCloseTo(previous.rxEnd + gap);
       }
+    });
+  });
+});
+
+describe('Simulation: TCP', () => {
+  // larger than one segment and than any single UDP datagram
+  const LARGE_MESSAGE_SIZE = 1024;
+
+  // A -> B over one line, a single large message at t = 0
+  const runTcp = (bitErrorRate: number) => {
+    const network = new Network();
+    const region = network.createRegion({ label: 'R' });
+
+    const [a, b] = network.createManyNodes([
+      {
+        label: 'A',
+        regionId: region.id,
+        type: NODE_TYPE.WORKSTATION,
+      },
+      {
+        label: 'B',
+        regionId: region.id,
+        type: NODE_TYPE.WORKSTATION,
+      },
+    ]);
+
+    network.createManyLinks([
+      {
+        sourceId: a.id,
+        targetId: b.id,
+        bitErrorRate,
+      },
+    ]);
+
+    const simulation = makeSimulation({
+      transport: TRANSPORT_PROTOCOL.TCP,
+      network,
+      routing: directRouting,
+      traffic: {
+        generators: [{
+          kind: 'scripted',
+          sourceId: a.id,
+          transmissions: [{
+            time: 0,
+            destinationId: b.id,
+            size: LARGE_MESSAGE_SIZE,
+          }],
+        }],
+      },
+    });
+
+    simulation.run();
+
+    return simulation;
+  };
+
+  describe('over a clean line', () => {
+    it('should deliver a message larger than a packet exactly once', () => {
+      const received = ofKind(runTcp(0).trace, SIMULATION_EVENT.APPLICATION_RECEIVE);
+
+      expect(received.map(({ data }) => data.message)).toEqual([{
+        id: 1,
+        length: LARGE_MESSAGE_SIZE,
+      }]);
+    });
+
+    it('should cancel every retransmission timer once its data is ACKed', () => {
+      const simulation = runTcp(0);
+
+      expect(ofKind(simulation.trace, SIMULATION_EVENT.TRANSPORT_TIMEOUT)).toHaveLength(0);
+      expect(simulation.pendingEventCount).toBe(0);
+    });
+  });
+
+  describe('over a lossy line', () => {
+    // ~25% of the frames are corrupted
+    const BIT_ERROR_RATE = 3e-4;
+
+    it('should still deliver the message exactly once', () => {
+      const received = ofKind(runTcp(BIT_ERROR_RATE).trace, SIMULATION_EVENT.APPLICATION_RECEIVE);
+
+      expect(received).toHaveLength(1);
+    });
+
+    it('should retransmit what was lost and then settle', () => {
+      const simulation = runTcp(BIT_ERROR_RATE);
+
+      expect(ofKind(simulation.trace, SIMULATION_EVENT.NETWORK_DROP).length).toBeGreaterThan(0);
+      expect(ofKind(simulation.trace, SIMULATION_EVENT.TRANSPORT_TIMEOUT).length).toBeGreaterThan(0);
+      expect(simulation.pendingEventCount).toBe(0);
     });
   });
 });

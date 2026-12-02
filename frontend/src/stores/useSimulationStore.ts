@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { ROUTING_POLICY } from '@/modules/routing/routing.constants';
 import { makeRoutingPolicy } from '@/modules/routing/makeRoutingPolicy';
 import { makeProtocolStack } from '@/modules/protocol/makeProtocolStack';
+import { TRANSPORT_PROTOCOL } from '@/modules/protocol/transport/TransportData';
 import { Simulation } from '@/modules/simulation/Simulation';
 import type { SimulationConfig } from '@/modules/simulation/simulationConfig.schema';
 import {
@@ -26,6 +27,8 @@ interface SimulationStore {
 
 export const useSimulationStore = create<SimulationStore>()((set, get) => ({
   simulationConfig: {
+    // UDP never splits, so it can't carry the default message size; TCP can
+    transportProtocolId: TRANSPORT_PROTOCOL.TCP,
     routingPolicyId: ROUTING_POLICY.HOT_POTATO,
     runUntil: DEFAULT_RUN_UNTIL,
     maxPacketSize: DEFAULT_MAX_PACKET_SIZE,
@@ -49,6 +52,7 @@ export const useSimulationStore = create<SimulationStore>()((set, get) => ({
     const { network } = networkLayout;
     const {
       seed = getRandomSeed(),
+      transportProtocolId,
       routingPolicyId,
       runUntil,
       maxPacketSize,
@@ -62,6 +66,7 @@ export const useSimulationStore = create<SimulationStore>()((set, get) => ({
       seed,
       network,
       stack: makeProtocolStack({
+        transport: transportProtocolId,
         mtu: maxPacketSize,
         ttl: maxHops,
         routing,

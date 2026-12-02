@@ -5,10 +5,7 @@ import type {
   ApplicationData,
   ApplicationMessage,
 } from '@/modules/protocol/application/ApplicationData';
-import type {
-  TransportData,
-  TransportProtocolKind,
-} from '@/modules/protocol/transport/TransportData';
+import type { TransportData } from '@/modules/protocol/transport/TransportData';
 import type { NetworkData } from '@/modules/protocol/network/NetworkData';
 
 export const SIMULATION_EVENT = {
@@ -59,7 +56,6 @@ export type SimulationEventData<K extends SimulationEventKind> = {
   [SIMULATION_EVENT.TRANSPORT_SEND]: {
     source: StatefulNode,
     destination: StatefulNode,
-    protocol: TransportProtocolKind;
     data: ApplicationData;
   };
   [SIMULATION_EVENT.TRANSPORT_RECEIVE]: {

@@ -79,11 +79,11 @@ export const describeEvent = (
     }
 
     case SIMULATION_EVENT.TRANSPORT_SEND: {
-      const { source, protocol, data } = event.data;
+      const { source, data } = event.data;
 
       return {
         icon: Layers,
-        title: `message ${data.id} handed to ${PROTOCOL_LABEL[protocol]} at ${getLabel(source.id)}`,
+        title: `message ${data.id} handed to the transport at ${getLabel(source.id)}`,
       };
     }
 

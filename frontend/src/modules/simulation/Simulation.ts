@@ -1,5 +1,4 @@
 import type { Network } from '@/modules/network/Network';
-import { TRANSPORT_PROTOCOL } from '@/modules/protocol/transport/TransportData';
 import {
   byTimeAndSerial,
   SIMULATION_EVENT,
@@ -46,6 +45,8 @@ export interface SimulationConfig {
 export class Simulation {
   private eventsSerial = new Serial();
   private events = new PriorityQueue<SimulationEvent>(byTimeAndSerial);
+  // serials of queued events that must not happen
+  private cancelled = new Set<number>();
 
   readonly trace: SimulationEvent[] = [];
   private clock = 0;
@@ -102,11 +103,11 @@ export class Simulation {
   }
 
   get pendingEvents(): readonly SimulationEvent[] {
-    return this.events.toArray();
+    return this.events.toArray().filter(({ serial }) => !this.cancelled.has(serial));
   }
 
   get pendingEventCount() {
-    return this.events.length;
+    return this.events.length - this.cancelled.size;
   }
 
   get time() {
@@ -122,6 +123,11 @@ export class Simulation {
       }
 
       this.events.pop();
+
+      if (this.cancelled.delete(event.serial)) {
+        continue;
+      }
+
       this.clock = event.time;
 
       this.trace.push(event);
@@ -148,6 +154,15 @@ export class Simulation {
     }
   }
 
+  // cancels every pending event of the kind that matches, e.g. a timer that is no longer needed
+  cancel<K extends SimulationEventKind>(kind: K, matches: (event: SimulationEvent<K>) => boolean): void {
+    for (const event of this.events.toArray()) {
+      if (event.kind === kind && matches(event as SimulationEvent<K>)) {
+        this.cancelled.add(event.serial);
+      }
+    }
+  }
+
   scheduleTransmission(generator: TrafficGenerator): void {
     const transmission = generator.next();
 
@@ -161,7 +176,6 @@ export class Simulation {
         message: {
           source: this.network.getNode(generator.sourceId),
           destination: this.network.getNode(transmission.destinationId),
-          protocol: TRANSPORT_PROTOCOL.UDP,
           data: this.messages.fromTransmission(transmission),
         },
         generator,

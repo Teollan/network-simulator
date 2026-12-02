@@ -47,12 +47,9 @@ export function dispatchTransportActions(
         break;
 
       case TRANSPORT_ACTION.TIMER_CANCEL:
-        // TODO: cancel timeout event
-        // simulation.cancel({
-        //   kind: SIMULATION_EVENT.TRANSPORT_TIMEOUT,
-        //   data: { timerId: action.timerId },
-        //   reason: 'Received ACK',
-        // });
+        simulation.cancel(SIMULATION_EVENT.TRANSPORT_TIMEOUT, ({ data }) => (
+          data.host === host && data.timerId === action.timerId
+        ));
         break;
     }
   }

@@ -12,6 +12,10 @@ import { TopologyBuilder } from '@/modules/network/builder/TopologyBuilder';
 import { DEFAULT_TOPOLOGY_SPEC } from '@/modules/network/network.constants';
 import { NODE_TYPE } from '@/modules/network/node/Node.constants';
 import { makeProtocolStack } from '@/modules/protocol/makeProtocolStack';
+import {
+  TRANSPORT_PROTOCOL,
+  type TransportProtocolKind,
+} from '@/modules/protocol/transport/TransportData';
 import type { NetworkData } from '@/modules/protocol/network/NetworkData';
 import { IPV4_HEADER_LENGTH } from '@/modules/protocol/network/impl/IPv4/IPv4';
 import { UDP_HEADER_LENGTH } from '@/modules/protocol/transport/impl/UDP/UDP';
@@ -42,17 +46,19 @@ const TTL = 10; // hops
 const MAX_MESSAGE_SIZE = MTU - IPV4_HEADER_LENGTH - UDP_HEADER_LENGTH;
 
 type TestSimulationConfig = Pick<SimulationConfig, 'network'> & {
+  transport?: TransportProtocolKind;
   routing: RoutingPolicy;
   ttl?: number;
   traffic?: SimulationConfig['traffic'];
 };
 
 // a UDP over IPv4 stack over the given routing, with no traffic unless asked
-const makeSimulation = ({ ttl = TTL, network, routing, traffic = { generators: [] } }: TestSimulationConfig) => (
+const makeSimulation = ({ ttl = TTL, transport = TRANSPORT_PROTOCOL.UDP, network, routing, traffic = { generators: [] } }: TestSimulationConfig) => (
   new Simulation({
     seed: SEED,
     network,
     stack: makeProtocolStack({
+      transport,
       mtu: MTU,
       ttl,
       routing,

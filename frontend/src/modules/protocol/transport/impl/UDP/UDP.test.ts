@@ -26,7 +26,6 @@ function makeMessage(id: number, length: number): ApplicationMessage {
   return {
     source: A,
     destination: B,
-    protocol: TRANSPORT_PROTOCOL.UDP,
     data: {
       id,
       length,

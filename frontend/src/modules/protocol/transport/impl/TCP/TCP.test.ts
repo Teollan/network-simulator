@@ -16,7 +16,6 @@ import {
   TCP_HEADER_LENGTH,
   type TcpSegment,
 } from '@/modules/protocol/transport/impl/TCP/TCP';
-import { TRANSPORT_PROTOCOL } from '@/modules/protocol/transport/TransportData';
 import type { StatefulNode } from '@/modules/simulation/state/StatefulNode';
 
 // Spec for the TCP-like protocol:
@@ -73,7 +72,6 @@ function makeMessage(
   return {
     source: A,
     destination,
-    protocol: TRANSPORT_PROTOCOL.TCP,
     data: {
       id,
       length,

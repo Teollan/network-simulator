@@ -18,6 +18,11 @@ import {
   SelectValue,
 } from '@/components/ui/Select';
 import {
+  TRANSPORT_PROTOCOL,
+  TRANSPORT_PROTOCOL_LABEL,
+  type TransportProtocolKind,
+} from '@/modules/protocol/transport/TransportData';
+import {
   ROUTING_POLICY,
   ROUTING_POLICY_LABEL,
   type RoutingPolicyKind,
@@ -29,6 +34,7 @@ import {
 import { useNetworkStore } from '@/stores/useNetworkStore';
 import { useSimulationStore } from '@/stores/useSimulationStore';
 
+const TRANSPORT_PROTOCOL_IDS = Object.values(TRANSPORT_PROTOCOL) as TransportProtocolKind[];
 const ROUTING_POLICY_IDS = Object.values(ROUTING_POLICY) as RoutingPolicyKind[];
 
 export const SimulationTab = () => {
@@ -85,6 +91,47 @@ export const SimulationTab = () => {
           <FieldError
             id="simulation-seed-error"
             error={errors.seed}
+          />
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="transport-protocol">
+            Transport protocol
+          </Label>
+
+          <Controller
+            name="transportProtocolId"
+            control={control}
+            render={({ field }) => (
+              <Select
+                value={field.value}
+                onValueChange={field.onChange}
+              >
+                <SelectTrigger
+                  id="transport-protocol"
+                  className="w-full"
+                  onBlur={field.onBlur}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+
+                <SelectContent>
+                  {TRANSPORT_PROTOCOL_IDS.map((protocolId) => (
+                    <SelectItem
+                      key={protocolId}
+                      value={protocolId}
+                    >
+                      {TRANSPORT_PROTOCOL_LABEL[protocolId]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          />
+
+          <FieldError
+            id="transport-protocol-error"
+            error={errors.transportProtocolId}
           />
         </div>
 
