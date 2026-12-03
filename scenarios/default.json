@@ -1,0 +1,247 @@
+{
+  "seed": 1,
+  "topology": {
+    "actions": [
+      {
+        "kind": "create-region",
+        "options": {
+          "label": "US",
+          "size": 9
+        }
+      },
+      {
+        "kind": "link-inside-region",
+        "options": {
+          "degree": 3.5,
+          "region": "US"
+        }
+      },
+      {
+        "kind": "create-region",
+        "options": {
+          "label": "DE",
+          "size": 9
+        }
+      },
+      {
+        "kind": "link-inside-region",
+        "options": {
+          "degree": 3.5,
+          "region": "DE"
+        }
+      },
+      {
+        "kind": "create-region",
+        "options": {
+          "label": "UA",
+          "size": 9
+        }
+      },
+      {
+        "kind": "link-inside-region",
+        "options": {
+          "degree": 3.5,
+          "region": "UA"
+        }
+      },
+      {
+        "kind": "link-regions",
+        "options": {
+          "sourceRegion": "US",
+          "targetRegion": "DE"
+        }
+      },
+      {
+        "kind": "link-regions",
+        "options": {
+          "sourceRegion": "DE",
+          "targetRegion": "UA"
+        }
+      },
+      {
+        "kind": "link-regions",
+        "options": {
+          "sourceRegion": "UA",
+          "targetRegion": "US"
+        }
+      },
+      {
+        "kind": "attach-workstations",
+        "options": {
+          "every": 3,
+          "region": "US"
+        }
+      },
+      {
+        "kind": "attach-workstations",
+        "options": {
+          "every": 3,
+          "region": "DE"
+        }
+      },
+      {
+        "kind": "attach-workstations",
+        "options": {
+          "every": 3,
+          "region": "UA"
+        }
+      },
+      {
+        "kind": "assign-link-weights",
+        "options": {
+          "pool": [
+            3,
+            5,
+            7,
+            8,
+            11,
+            12,
+            15,
+            18,
+            21,
+            25
+          ]
+        }
+      },
+      {
+        "kind": "assign-link-type",
+        "options": {
+          "halfDuplexShare": 0.25
+        }
+      },
+      {
+        "kind": "assign-bit-error-rate",
+        "options": {
+          "value": 0.000001,
+          "medium": "ground"
+        }
+      },
+      {
+        "kind": "assign-bit-error-rate",
+        "options": {
+          "value": 0.00001,
+          "medium": "satellite"
+        }
+      }
+    ]
+  },
+  "traffic": {
+    "generators": [
+      {
+        "kind": "poisson",
+        "sourceId": 28,
+        "rate": 0.002,
+        "destination": {
+          "kind": "uniform"
+        },
+        "size": {
+          "kind": "constant",
+          "size": 1024
+        }
+      },
+      {
+        "kind": "poisson",
+        "sourceId": 29,
+        "rate": 0.002,
+        "destination": {
+          "kind": "uniform"
+        },
+        "size": {
+          "kind": "constant",
+          "size": 1024
+        }
+      },
+      {
+        "kind": "poisson",
+        "sourceId": 30,
+        "rate": 0.002,
+        "destination": {
+          "kind": "uniform"
+        },
+        "size": {
+          "kind": "constant",
+          "size": 1024
+        }
+      },
+      {
+        "kind": "poisson",
+        "sourceId": 31,
+        "rate": 0.002,
+        "destination": {
+          "kind": "uniform"
+        },
+        "size": {
+          "kind": "constant",
+          "size": 1024
+        }
+      },
+      {
+        "kind": "poisson",
+        "sourceId": 32,
+        "rate": 0.002,
+        "destination": {
+          "kind": "uniform"
+        },
+        "size": {
+          "kind": "constant",
+          "size": 1024
+        }
+      },
+      {
+        "kind": "poisson",
+        "sourceId": 33,
+        "rate": 0.002,
+        "destination": {
+          "kind": "uniform"
+        },
+        "size": {
+          "kind": "constant",
+          "size": 1024
+        }
+      },
+      {
+        "kind": "poisson",
+        "sourceId": 34,
+        "rate": 0.002,
+        "destination": {
+          "kind": "uniform"
+        },
+        "size": {
+          "kind": "constant",
+          "size": 1024
+        }
+      },
+      {
+        "kind": "poisson",
+        "sourceId": 35,
+        "rate": 0.002,
+        "destination": {
+          "kind": "uniform"
+        },
+        "size": {
+          "kind": "constant",
+          "size": 1024
+        }
+      },
+      {
+        "kind": "poisson",
+        "sourceId": 36,
+        "rate": 0.002,
+        "destination": {
+          "kind": "uniform"
+        },
+        "size": {
+          "kind": "constant",
+          "size": 1024
+        }
+      }
+    ]
+  },
+  "simulation": {
+    "transportProtocolId": "transport::tcp",
+    "routingPolicyId": "local-adaptive",
+    "runUntil": 10000,
+    "maxPacketSize": 128,
+    "maxHops": 64
+  }
+}

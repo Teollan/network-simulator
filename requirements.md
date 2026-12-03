@@ -1,7 +1,7 @@
 Course project variant 6 checklist:
 
 Model:
-[]: TypeScript simulation core, shared by the web UI (runs in a Web Worker) and the Node CLI
+[x]: TypeScript simulation core, shared by the web UI and the Node CLI
 [x]: seeded PRNG with independent streams per purpose (topology, traffic, errors, routing), no Math.random; reproducible within one code version only (records keep generated model + traffic, not just the seed)
 []: model/scenario types defined once, shared by core, UI and JSON validation
 [x]: Types of nodes: router, workstation
@@ -63,7 +63,7 @@ Simulation:
 [x]: simulate communication between nodes
 [x]: simulate routing with local adaptive routing (static shortest-path tables + output queue length, see Routing section)
 [x]: traffic: random traffic generator: arrival process (e.g. Poisson with rate lambda), message size distribution, src/dst selection (e.g. uniform over workstation pairs)
-[]: traffic: manual "send N bytes from workstation A to B" (UI + scenario events)
+[x]: traffic: manual "send N bytes from workstation A to B" (UI + scenario events)
 []: enable/disable selected nodes and links (PDF §2.2)
 []: produces a simulation record that can be deterministically replayed/rerun
 []: record = config + seed + event trace (packet hops, queue changes, table updates, toggles); same trace feeds UI playback and Python plots
@@ -86,14 +86,14 @@ Validation:
 
 Model & scenario files:
 []: model (topology + params) stored as JSON; UI loads/saves it (round-trip)
-[]: scenario (model ref + seed + traffic + scheduled events + sim params) stored as JSON
+[x]: scenario (topology spec + seed + traffic + sim params) stored as JSON
 []: Ability to define and run simulation scenarios
 []: Ability to record and save logs (simulation record, see Simulation)
 
 Tooling:
 [] Python scripts to plot the modeling data
 [] Python scripts for experiment sweeps (generate scenario JSONs, run CLI, collect results)
-[] Command line tool to run scenario files
+[x] Command line tool to run scenario files
 
 Visualization:
 [x]: Web app (React.js)
@@ -120,6 +120,7 @@ Nice to have:
 []: Random failures: generator schedules enable/disable events (e.g. MTBF/MTTR distributions) on top of manual toggling
 [x]: Rewind (low priority): UI loads the recorded event trace and scrubs through it (trace playback, no re-running the engine)
 []: Branching: rewind to t, change something (e.g. toggle a link), continue — via deterministic re-simulation from t=0 (seed + event log)
+[]: Web UI runs the simulation in a Web Worker, so long runs don't block the page
 []: Progress indicator for long runs: sim time reached, events processed, ETA (engine emits periodic status line)
 []: Adaptive retransmission timeout (RFC 6298): RTT estimation (SRTT/RTTVAR, Karn's rule) + exponential backoff; needs the current time passed to the transport
 []: Retry limit, after which the message is counted as failed

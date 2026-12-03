@@ -1,0 +1,112 @@
+import {
+  describe,
+  expect,
+  it,
+} from 'vitest';
+import { TRANSPORT_PROTOCOL } from '@km/core/protocol/transport/TransportData';
+import { DEFAULT_TOPOLOGY_SPEC } from '@km/core/network/network.constants';
+import { NODE_TYPE } from '@km/core/network/node/Node.constants';
+import { ROUTING_POLICY } from '@km/core/routing/routing.constants';
+import {
+  buildScenarioNetwork,
+  runScenario,
+} from '@km/core/scenario/runScenario';
+import {
+  scenarioSchema,
+  type Scenario,
+} from '@km/core/scenario/scenario.schema';
+
+// The variant's network with Poisson traffic from every workstation, cut short so the tests stay fast
+const makeScenario = (overrides: Partial<Scenario['simulation']> = {}): Scenario => {
+  const base: Scenario = {
+    seed: 1,
+    topology: DEFAULT_TOPOLOGY_SPEC,
+    traffic: { generators: [] },
+    simulation: {
+      transportProtocolId: TRANSPORT_PROTOCOL.TCP,
+      routingPolicyId: ROUTING_POLICY.LOCAL_ADAPTIVE,
+      runUntil: 2_000,
+      maxPacketSize: 128,
+      maxHops: 64,
+      ...overrides,
+    },
+  };
+
+  const workstations = buildScenarioNetwork(base)
+    .getNodes()
+    .filter((node) => node.type === NODE_TYPE.WORKSTATION);
+
+  return {
+    ...base,
+    traffic: {
+      generators: workstations.map((node) => ({
+        kind: 'poisson',
+        sourceId: node.id,
+        rate: 0.002,
+        destination: { kind: 'uniform' },
+        size: {
+          kind: 'constant',
+          size: 1024,
+        },
+      })),
+    },
+  };
+};
+
+describe('scenarioSchema', () => {
+  it('should accept a complete scenario', () => {
+    expect(scenarioSchema.safeParse(makeScenario()).success).toBe(true);
+  });
+
+  it('should reject a scenario without a seed', () => {
+    const withoutSeed: Partial<Scenario> = makeScenario();
+
+    delete withoutSeed.seed;
+
+    expect(scenarioSchema.safeParse(withoutSeed).success).toBe(false);
+  });
+});
+
+describe('runScenario', () => {
+  it('should run the scenario up to its time limit', () => {
+    const { run } = runScenario(makeScenario());
+
+    expect(run.endedAt).toBeLessThanOrEqual(2_000);
+    expect(run.events).toBeGreaterThan(0);
+  });
+
+  it('should report the same run for the same scenario', () => {
+    expect(runScenario(makeScenario())).toEqual(runScenario(makeScenario()));
+  });
+
+  it('should report every message the traffic sent', () => {
+    const { messages, traffic } = runScenario(makeScenario());
+
+    expect(messages.length).toBeGreaterThan(0);
+    expect(traffic.originated.data.packets).toBeGreaterThanOrEqual(messages.length);
+  });
+
+  it('should run with the transport the scenario picks', () => {
+    const scenario = makeScenario({ transportProtocolId: TRANSPORT_PROTOCOL.UDP });
+
+    // UDP doesn't split, so every message has to fit a single datagram
+    const smallMessages: Scenario = {
+      ...scenario,
+      traffic: {
+        generators: scenario.traffic.generators.map((generator) => ({
+          ...generator,
+          size: {
+            kind: 'constant',
+            size: 64,
+          },
+        })),
+      },
+    };
+
+    const { traffic, messages } = runScenario(smallMessages);
+
+    expect(messages.length).toBeGreaterThan(0);
+    expect(traffic.originated.data.packets).toBe(messages.length);
+    expect(traffic.originated.control.packets).toBe(0);
+  });
+});
