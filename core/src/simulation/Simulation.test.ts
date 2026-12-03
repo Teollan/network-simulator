@@ -13,16 +13,17 @@ import {
 import { NODE_TYPE } from '@km/core/network/node/Node.constants';
 import { makeProtocolStack } from '@km/core/protocol/makeProtocolStack';
 import {
+  makeRecordedSimulation,
+  type RecordedRun,
+} from '@km/core/testing/makeRecordedSimulation';
+import {
   TRANSPORT_PROTOCOL,
   type TransportProtocolKind,
 } from '@km/core/protocol/transport/TransportData';
 import { IPV4_HEADER_LENGTH } from '@km/core/protocol/network/impl/IPv4/IPv4';
 import { UDP_HEADER_LENGTH } from '@km/core/protocol/transport/impl/UDP/UDP';
 import type { RoutingPolicy } from '@km/core/routing/RoutingPolicy';
-import {
-  Simulation,
-  type SimulationConfig,
-} from '@km/core/simulation/Simulation';
+import type { SimulationConfig } from '@km/core/simulation/Simulation';
 import {
   PACKET_DROP_REASON,
   SIMULATION_EVENT,
@@ -69,7 +70,7 @@ type TestSimulationConfig = Pick<SimulationConfig, 'network' | 'traffic'> & {
 
 // a UDP over IPv4 stack over the given routing
 const makeSimulation = ({ seed = SEED, ttl = TTL, transport = TRANSPORT_PROTOCOL.UDP, network, routing, traffic }: TestSimulationConfig) => (
-  new Simulation({
+  makeRecordedSimulation({
     seed,
     network,
     stack: makeProtocolStack({
@@ -126,9 +127,7 @@ const runExchange = (linkType: LinkType) => {
     },
   });
 
-  simulation.run();
-
-  return simulation;
+  return simulation.run();
 };
 
 const ofKind = <K extends SimulationEvent['kind']>(trace: readonly SimulationEvent[], kind: K) => (
@@ -318,9 +317,7 @@ describe('Simulation: buffer overflow', () => {
       },
     });
 
-    simulation.run();
-
-    return simulation;
+    return simulation.run();
   };
 
   it('should drop packets that do not fit into the output queue instead of throwing', () => {
@@ -414,9 +411,7 @@ describe('Simulation: hop limit', () => {
       },
     });
 
-    simulation.run();
-
-    return simulation;
+    return simulation.run();
   };
 
   it('should drop every packet at the transit router when TTL is 1', () => {
@@ -502,9 +497,7 @@ describe('Simulation: periodic traffic', () => {
       },
     });
 
-    simulation.run(RUN_UNTIL);
-
-    return simulation;
+    return simulation.run(RUN_UNTIL);
   };
 
   it('should send a message every period up to the run limit', () => {
@@ -594,12 +587,10 @@ describe('Simulation: poisson traffic', () => {
       },
     });
 
-    simulation.run(RUN_UNTIL);
-
-    return simulation;
+    return simulation.run(RUN_UNTIL);
   };
 
-  const sendTimes = (simulation: Simulation) => (
+  const sendTimes = (simulation: RecordedRun) => (
     ofKind(simulation.trace, SIMULATION_EVENT.APPLICATION_SEND).map(({ time }) => time)
   );
 
@@ -694,9 +685,7 @@ describe('Simulation: link timing', () => {
       },
     });
 
-    simulation.run();
-
-    return simulation;
+    return simulation.run();
   };
 
   interface FrameTiming {
@@ -874,9 +863,7 @@ describe('Simulation: TCP', () => {
       },
     });
 
-    simulation.run();
-
-    return simulation;
+    return simulation.run();
   };
 
   describe('over a clean line', () => {

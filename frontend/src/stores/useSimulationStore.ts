@@ -13,6 +13,7 @@ import {
 } from '@km/core/simulation/simulation.constants';
 import { getRandomSeed } from '@km/core/random/getRandomSeed';
 import { DropReporter } from '@km/core/reporting/impls/DropReporter/DropReporter';
+import { TraceReporter } from '@km/core/reporting/impls/TraceReporter/TraceReporter';
 import { TrafficReporter } from '@km/core/reporting/impls/TrafficReporter/TrafficReporter';
 import { useNetworkStore } from '@/stores/useNetworkStore';
 import { useTraceStore } from '@/stores/useTraceStore';
@@ -28,7 +29,6 @@ interface SimulationStore {
 
 export const useSimulationStore = create<SimulationStore>()((set, get) => ({
   simulationConfig: {
-    // UDP never splits, so it can't carry the default message size; TCP can
     transportProtocolId: TRANSPORT_PROTOCOL.TCP,
     routingPolicyId: ROUTING_POLICY.HOT_POTATO,
     runUntil: DEFAULT_RUN_UNTIL,
@@ -66,6 +66,7 @@ export const useSimulationStore = create<SimulationStore>()((set, get) => ({
     const reporters = {
       traffic: new TrafficReporter(),
       drops: new DropReporter(),
+      trace: new TraceReporter(),
     };
 
     const simulation = new Simulation({
@@ -88,8 +89,7 @@ export const useSimulationStore = create<SimulationStore>()((set, get) => ({
     } catch (error) {
       console.error(error);
 
-      // INFO: the trace ends with the event whose handler failed
-      useTraceStore.getState().setEvents(simulation.trace, seed);
+      useTraceStore.getState().setEvents(reporters.trace.report(), seed);
 
       toast.error(`Simulation failed at t = ${simulation.time.toFixed(2)}`, {
         description: error instanceof Error ? error.message : String(error),
@@ -98,12 +98,12 @@ export const useSimulationStore = create<SimulationStore>()((set, get) => ({
       return;
     }
 
-    useTraceStore.getState().setEvents(simulation.trace, seed);
+    useTraceStore.getState().setEvents(reporters.trace.report(), seed);
 
     const { delivered } = reporters.traffic.report();
     const { total: dropped } = reporters.drops.report();
 
-    const description = `${simulation.trace.length} events · ${delivered} delivered · ${dropped} dropped`;
+    const description = `${simulation.eventCount} events · ${delivered} delivered · ${dropped} dropped`;
     const time = simulation.time.toFixed(2);
 
     if (simulation.pendingEventCount > 0) {

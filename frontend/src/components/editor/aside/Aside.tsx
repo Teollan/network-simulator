@@ -59,7 +59,7 @@ export const Aside = () => (
 
       <TabsContent
         value={ASIDE_TAB.TRACE}
-        className="overflow-y-auto p-4"
+        className="flex min-h-0 flex-col p-4"
       >
         <TraceTab />
       </TabsContent>

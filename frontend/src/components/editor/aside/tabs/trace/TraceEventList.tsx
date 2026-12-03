@@ -1,7 +1,10 @@
 import { useMemo } from 'react';
+import {
+  List,
+  type RowComponentProps,
+} from 'react-window';
 import { describeEvent } from '@/components/editor/aside/tabs/trace/describeEvent';
 import {
-  Trace,
   TraceDescription,
   TraceIcon,
   TraceLine,
@@ -9,6 +12,49 @@ import {
 } from '@/components/ui/Trace';
 import type { SimulationEvent } from '@km/core/simulation/events/SimulationEvent';
 import { useNetworkStore } from '@/stores/useNetworkStore';
+
+const ROW_HEIGHT = 28; // px
+const OVERSCAN = 20; // rows
+
+interface TraceRowProps {
+  events: SimulationEvent[];
+  getLabel: (nodeId: number) => string;
+}
+
+const TraceEventRow = ({
+  index,
+  style,
+  ariaAttributes,
+  events,
+  getLabel,
+}: RowComponentProps<TraceRowProps>) => {
+  const event = events[index];
+  const {
+    icon: Icon,
+    title,
+    isError,
+  } = describeEvent(event, getLabel);
+
+  return (
+    <TraceLine
+      {...ariaAttributes}
+      status={isError ? 'error' : undefined}
+      style={style}
+    >
+      <TraceDescription className="w-14 text-right font-mono text-xs">
+        {event.time.toFixed(2)}
+      </TraceDescription>
+
+      <TraceIcon>
+        <Icon />
+      </TraceIcon>
+
+      <TraceTitle>
+        {title}
+      </TraceTitle>
+    </TraceLine>
+  );
+};
 
 interface TraceEventListProps {
   events: SimulationEvent[];
@@ -32,33 +78,16 @@ export const TraceEventList = ({ events }: TraceEventListProps) => {
   }
 
   return (
-    <Trace>
-      {events.map((event, idx) => {
-        const {
-          icon: Icon,
-          title,
-          isError,
-        } = describeEvent(event, getLabel);
-
-        return (
-          <TraceLine
-            key={idx}
-            status={isError ? 'error' : undefined}
-          >
-            <TraceDescription className="w-14 text-right font-mono text-xs">
-              {event.time.toFixed(2)}
-            </TraceDescription>
-
-            <TraceIcon>
-              <Icon />
-            </TraceIcon>
-
-            <TraceTitle>
-              {title}
-            </TraceTitle>
-          </TraceLine>
-        );
-      })}
-    </Trace>
+    <List
+      className="min-h-0 flex-1"
+      rowComponent={TraceEventRow}
+      rowCount={events.length}
+      rowHeight={ROW_HEIGHT}
+      rowProps={{
+        events,
+        getLabel,
+      }}
+      overscanCount={OVERSCAN}
+    />
   );
 };

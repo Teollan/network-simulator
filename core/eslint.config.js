@@ -12,6 +12,11 @@ export default defineConfig([
       tseslint.configs.recommended,
       tseslint.configs.stylistic,
     ],
+    languageOptions: {
+      parserOptions: {
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
     plugins: {
       '@stylistic': stylistic,
     },

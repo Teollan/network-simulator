@@ -50,7 +50,8 @@ export class Simulation {
   // serials of queued events that must not happen
   private cancelled = new Set<number>();
 
-  readonly trace: SimulationEvent[] = [];
+  // events that happened so far; attach a TraceReporter to keep the events themselves
+  private handledEventCount = 0;
   private clock = 0;
 
   readonly network: StatefulNetwork;
@@ -111,6 +112,10 @@ export class Simulation {
     return this.events.toArray().filter(({ serial }) => !this.cancelled.has(serial));
   }
 
+  get eventCount() {
+    return this.handledEventCount;
+  }
+
   get pendingEventCount() {
     return this.events.length - this.cancelled.size;
   }
@@ -135,7 +140,7 @@ export class Simulation {
 
       this.clock = event.time;
 
-      this.trace.push(event);
+      this.handledEventCount++;
 
       for (const observer of this.observers) {
         observer.onEvent(event);

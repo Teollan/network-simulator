@@ -12,6 +12,7 @@ import { TopologyBuilder } from '@km/core/network/builder/TopologyBuilder';
 import { DEFAULT_TOPOLOGY_SPEC } from '@km/core/network/network.constants';
 import { NODE_TYPE } from '@km/core/network/node/Node.constants';
 import { makeProtocolStack } from '@km/core/protocol/makeProtocolStack';
+import { TraceReporter } from '@km/core/reporting/impls/TraceReporter/TraceReporter';
 import {
   TRANSPORT_PROTOCOL,
   type TransportProtocolKind,
@@ -50,10 +51,11 @@ type TestSimulationConfig = Pick<SimulationConfig, 'network'> & {
   routing: RoutingPolicy;
   ttl?: number;
   traffic?: SimulationConfig['traffic'];
+  observers?: SimulationConfig['observers'];
 };
 
 // a UDP over IPv4 stack over the given routing, with no traffic unless asked
-const makeSimulation = ({ ttl = TTL, transport = TRANSPORT_PROTOCOL.UDP, network, routing, traffic = { generators: [] } }: TestSimulationConfig) => (
+const makeSimulation = ({ ttl = TTL, transport = TRANSPORT_PROTOCOL.UDP, network, routing, traffic = { generators: [] }, observers }: TestSimulationConfig) => (
   new Simulation({
     seed: SEED,
     network,
@@ -64,6 +66,7 @@ const makeSimulation = ({ ttl = TTL, transport = TRANSPORT_PROTOCOL.UDP, network
       routing,
     }),
     traffic,
+    observers,
   })
 );
 
@@ -401,17 +404,20 @@ describe('LocalAdaptiveRP: on the default topology', () => {
       }],
     }));
 
+    const recorder = new TraceReporter();
+
     const simulation = makeSimulation({
       network,
       routing: policy,
       traffic: { generators },
+      observers: [recorder],
     });
 
     simulation.run();
 
     return {
       policy,
-      simulation,
+      trace: recorder.report(),
       messageCount: workstationIds.length,
     };
   };
@@ -441,9 +447,9 @@ describe('LocalAdaptiveRP: on the default topology', () => {
   );
 
   it('should follow a shortest path on an idle network when the factor is 0', () => {
-    const { policy, simulation, messageCount } = runIdle();
-    const hopsByPacket = getHopsByPacket(simulation.trace);
-    const delivered = getDelivered(simulation.trace);
+    const { policy, trace, messageCount } = runIdle();
+    const hopsByPacket = getHopsByPacket(trace);
+    const delivered = getDelivered(trace);
 
     // corrupted packets are dropped, but most should make it
     expect(delivered.length).toBeGreaterThan(messageCount / 2);
@@ -458,9 +464,9 @@ describe('LocalAdaptiveRP: on the default topology', () => {
   });
 
   it('should never route through a workstation that is not the destination', () => {
-    const { simulation } = runIdle();
+    const { trace } = runIdle();
 
-    for (const hops of getHopsByPacket(simulation.trace).values()) {
+    for (const hops of getHopsByPacket(trace).values()) {
       for (const frame of hops) {
         if (frame.destination.type === NODE_TYPE.WORKSTATION) {
           expect(frame.destination).toBe(frame.data.destination);
@@ -489,16 +495,19 @@ describe('LocalAdaptiveRP: on the default topology', () => {
       },
     }));
 
+    const recorder = new TraceReporter();
+
     const simulation = makeSimulation({
       ttl: LOADED_TTL,
       network,
       routing,
       traffic: { generators },
+      observers: [recorder],
     });
 
     simulation.run(10_000);
 
-    return ofKind(simulation.trace, SIMULATION_EVENT.NETWORK_DROP)
+    return ofKind(recorder.report(), SIMULATION_EVENT.NETWORK_DROP)
       .filter(({ data }) => data.reason === PACKET_DROP_REASON.HOP_LIMIT)
       .length;
   };

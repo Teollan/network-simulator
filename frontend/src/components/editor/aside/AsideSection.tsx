@@ -1,17 +1,20 @@
 import type { ReactNode } from 'react';
+import { cn } from 'cn';
 
 interface AsideSectionProps {
   title: string;
   description?: string;
+  className?: string;
   children?: ReactNode;
 }
 
 export const AsideSection = ({
   title,
   description,
+  className,
   children,
 }: AsideSectionProps) => (
-  <section className="flex flex-col gap-3">
+  <section className={cn('flex flex-col gap-3', className)}>
     <header className="flex flex-col gap-1">
       <h2 className="text-sm font-semibold">
         {title}

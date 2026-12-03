@@ -65,9 +65,9 @@ Simulation:
 [x]: traffic: random traffic generator: arrival process (e.g. Poisson with rate lambda), message size distribution, src/dst selection (e.g. uniform over workstation pairs)
 [x]: traffic: manual "send N bytes from workstation A to B" (UI + scenario events)
 []: enable/disable selected nodes and links (PDF §2.2)
-[]: produces a simulation record that can be deterministically replayed/rerun
-[]: record = config + seed + event trace (packet hops, queue changes, table updates, toggles); same trace feeds UI playback and Python plots
-[]: trace verbosity: full (UI, playback) | metrics only (CLI sweeps, large runs)
+[x]: produces a simulation record that can be deterministically replayed/rerun
+[]: record = config + seed + event trace (packet hops, queue changes); same trace feeds UI playback and Python plots
+[x]: trace verbosity: full (UI, playback) | metrics only (CLI sweeps, large runs)
 []: (Task 5, bonus) sweep mean request intensity of end nodes to find the max intensity at which waiting time stays <= T
     - waiting time = message request -> transmission start at source (T configurable)
 

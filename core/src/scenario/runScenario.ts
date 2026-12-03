@@ -62,7 +62,7 @@ export function runScenario(scenario: Scenario): ScenarioResult {
   return {
     run: {
       endedAt: simulation.time,
-      events: simulation.trace.length,
+      events: simulation.eventCount,
       pendingEvents: simulation.pendingEventCount,
     },
     traffic: reporters.traffic.report(),

@@ -12,6 +12,7 @@ export const TraceTab = () => {
     <AsideSection
       title="Trace"
       description="Events recorded during the last run."
+      className="min-h-0 flex-1"
     >
       {seed !== null && (
         <p className="text-xs text-muted-foreground">

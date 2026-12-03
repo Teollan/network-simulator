@@ -5,20 +5,22 @@ import {
 } from 'vitest';
 import { TRANSPORT_PROTOCOL } from '@km/core/protocol/transport/TransportData';
 import { MessageReporter } from '@km/core/reporting/impls/MessageReporter/MessageReporter';
+import { TraceReporter } from '@km/core/reporting/impls/TraceReporter/TraceReporter';
 import { runSingleLink } from '@km/core/testing/runSingleLink';
 import { SIMULATION_EVENT } from '@km/core/simulation/events/SimulationEvent';
 
 describe('MessageReporter', () => {
   it('should record when a message was sent and delivered', () => {
     const messages = new MessageReporter();
+    const trace = new TraceReporter();
 
-    const simulation = runSingleLink({
+    runSingleLink({
       transport: TRANSPORT_PROTOCOL.TCP,
       size: 1024,
-      observers: [messages],
+      observers: [messages, trace],
     });
 
-    const [received] = simulation.trace.filter((event) => event.kind === SIMULATION_EVENT.APPLICATION_RECEIVE);
+    const [received] = trace.report().filter((event) => event.kind === SIMULATION_EVENT.APPLICATION_RECEIVE);
 
     expect(messages.report()).toEqual([{
       id: 1,
