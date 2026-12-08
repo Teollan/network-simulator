@@ -3,14 +3,14 @@ import {
   expect,
   it,
 } from 'vitest';
-import { TRANSPORT_PROTOCOL } from '@km/core/protocol/transport/TransportData';
-import { TrafficReporter } from '@km/core/reporting/impls/TrafficReporter/TrafficReporter';
+import { TRANSPORT_PROTOCOL } from '@netsim/core/protocol/transport/TransportData';
+import { TrafficReporter } from '@netsim/core/reporting/impls/TrafficReporter/TrafficReporter';
 import {
   MSS,
   runSingleLink,
   TCP_PACKET_HEADERS,
   UDP_PACKET_HEADERS,
-} from '@km/core/testing/runSingleLink';
+} from '@netsim/core/testing/runSingleLink';
 
 describe('TrafficReporter', () => {
   describe('with TCP over a clean line', () => {

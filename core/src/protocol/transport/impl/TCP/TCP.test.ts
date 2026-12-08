@@ -6,17 +6,17 @@ import {
 import type {
   ApplicationData,
   ApplicationMessage,
-} from '@km/core/protocol/application/ApplicationData';
+} from '@netsim/core/protocol/application/ApplicationData';
 import {
   TRANSPORT_ACTION,
   type TransportAction,
-} from '@km/core/protocol/transport/TransportAction';
+} from '@netsim/core/protocol/transport/TransportAction';
 import {
   TCP,
   TCP_HEADER_LENGTH,
   type TcpSegment,
-} from '@km/core/protocol/transport/impl/TCP/TCP';
-import type { StatefulNode } from '@km/core/simulation/state/StatefulNode';
+} from '@netsim/core/protocol/transport/impl/TCP/TCP';
+import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 
 // Spec for the TCP-like protocol:
 // - a three-way handshake (SYN, SYN-ACK, ACK) per peer before any data, no teardown

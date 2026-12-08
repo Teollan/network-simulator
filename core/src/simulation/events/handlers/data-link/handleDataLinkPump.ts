@@ -1,12 +1,12 @@
-import { LINK_TYPE } from '@km/core/network/Link';
+import { LINK_TYPE } from '@netsim/core/network/Link';
 import {
   SIMULATION_EVENT,
   type SimulationEvent,
-} from '@km/core/simulation/events/SimulationEvent';
-import type { Simulation } from '@km/core/simulation/Simulation';
-import { TURNAROUND_DELAY } from '@km/core/simulation/simulation.constants';
-import type { StatefulNode } from '@km/core/simulation/state/StatefulNode';
-import type { Frame } from '@km/core/traffic/Frame';
+} from '@netsim/core/simulation/events/SimulationEvent';
+import type { Simulation } from '@netsim/core/simulation/Simulation';
+import { TURNAROUND_DELAY } from '@netsim/core/simulation/simulation.constants';
+import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
+import type { Frame } from '@netsim/core/traffic/Frame';
 
 interface NextTransmission {
   frame: Frame;

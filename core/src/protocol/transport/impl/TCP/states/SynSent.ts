@@ -1,7 +1,7 @@
-import type { ApplicationMessage } from '@km/core/protocol/application/ApplicationData';
-import type { TCB } from '@km/core/protocol/transport/impl/TCP/TCB';
-import { SYN_RECEIVED } from '@km/core/protocol/transport/impl/TCP/states/SynReceived';
-import { TcpState } from '@km/core/protocol/transport/impl/TCP/states/TcpState';
+import type { ApplicationMessage } from '@netsim/core/protocol/application/ApplicationData';
+import type { TCB } from '@netsim/core/protocol/transport/impl/TCP/TCB';
+import { SYN_RECEIVED } from '@netsim/core/protocol/transport/impl/TCP/states/SynReceived';
+import { TcpState } from '@netsim/core/protocol/transport/impl/TCP/states/TcpState';
 
 class SynSent extends TcpState {
   readonly name = 'SYN_SENT';

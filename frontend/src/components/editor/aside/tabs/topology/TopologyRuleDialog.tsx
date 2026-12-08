@@ -1,13 +1,13 @@
-import { TopologyRuleForm } from '@/components/editor/aside/tabs/topology/TopologyRuleForm';
-import type { TopologyRuleFormValues } from '@/components/editor/aside/tabs/topology/topologyRuleForm';
+import { TopologyRuleForm } from '@netsim/frontend/components/editor/aside/tabs/topology/TopologyRuleForm';
+import type { TopologyRuleFormValues } from '@netsim/frontend/components/editor/aside/tabs/topology/topologyRuleForm';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/Dialog';
-import type { TopologyBuilderAction } from '@km/core/network/builder/TopologySpec';
+} from '@netsim/frontend/components/ui/Dialog';
+import type { TopologyBuilderAction } from '@netsim/core/network/builder/TopologySpec';
 
 interface TopologyRuleDialogProps {
   open: boolean;

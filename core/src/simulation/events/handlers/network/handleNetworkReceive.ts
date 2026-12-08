@@ -1,9 +1,9 @@
-import { dispatchNetworkActions } from '@km/core/simulation/events/handlers/network/dispatchNetworkActions';
+import { dispatchNetworkActions } from '@netsim/core/simulation/events/handlers/network/dispatchNetworkActions';
 import {
   SIMULATION_EVENT,
   type SimulationEvent,
-} from '@km/core/simulation/events/SimulationEvent';
-import type { Simulation } from '@km/core/simulation/Simulation';
+} from '@netsim/core/simulation/events/SimulationEvent';
+import type { Simulation } from '@netsim/core/simulation/Simulation';
 
 export function handleNetworkReceive(
   event: SimulationEvent<typeof SIMULATION_EVENT.NETWORK_RECEIVE>,

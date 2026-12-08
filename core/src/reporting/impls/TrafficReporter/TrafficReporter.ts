@@ -1,20 +1,20 @@
-import type { NetworkData } from '@km/core/protocol/network/NetworkData';
+import type { NetworkData } from '@netsim/core/protocol/network/NetworkData';
 import {
   classifySegment,
   SEGMENT_KIND,
-} from '@km/core/protocol/transport/impl/TCP/TcpSegment';
-import { TRANSPORT_PROTOCOL } from '@km/core/protocol/transport/TransportData';
+} from '@netsim/core/protocol/transport/impl/TCP/TcpSegment';
+import { TRANSPORT_PROTOCOL } from '@netsim/core/protocol/transport/TransportData';
 import {
   classifyTransportData,
   getPayloadLength,
   TRAFFIC_CLASS,
   type TrafficClass,
-} from '@km/core/reporting/impls/TrafficReporter/classifyTransportData';
-import type { Reporter } from '@km/core/reporting/Reporter';
+} from '@netsim/core/reporting/impls/TrafficReporter/classifyTransportData';
+import type { Reporter } from '@netsim/core/reporting/Reporter';
 import {
   SIMULATION_EVENT,
   type SimulationEvent,
-} from '@km/core/simulation/events/SimulationEvent';
+} from '@netsim/core/simulation/events/SimulationEvent';
 
 export interface Tally {
   packets: number;

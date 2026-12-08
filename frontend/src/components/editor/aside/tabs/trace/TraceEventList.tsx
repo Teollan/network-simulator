@@ -3,15 +3,15 @@ import {
   List,
   type RowComponentProps,
 } from 'react-window';
-import { describeEvent } from '@/components/editor/aside/tabs/trace/describeEvent';
+import { describeEvent } from '@netsim/frontend/components/editor/aside/tabs/trace/describeEvent';
 import {
   TraceDescription,
   TraceIcon,
   TraceLine,
   TraceTitle,
-} from '@/components/ui/Trace';
-import type { SimulationEvent } from '@km/core/simulation/events/SimulationEvent';
-import { useNetworkStore } from '@/stores/useNetworkStore';
+} from '@netsim/frontend/components/ui/Trace';
+import type { SimulationEvent } from '@netsim/core/simulation/events/SimulationEvent';
+import { useNetworkStore } from '@netsim/frontend/stores/useNetworkStore';
 
 const ROW_HEIGHT = 28; // px
 const OVERSCAN = 20; // rows

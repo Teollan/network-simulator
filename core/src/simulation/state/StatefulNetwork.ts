@@ -1,18 +1,18 @@
-import type { Network } from '@km/core/network/Network';
+import type { Network } from '@netsim/core/network/Network';
 import {
   getLinkComplement,
   isLinkWith,
-} from '@km/core/network/network.helpers';
-import { isWorkstation } from '@km/core/network/node/Node.helpers';
+} from '@netsim/core/network/network.helpers';
+import { isWorkstation } from '@netsim/core/network/node/Node.helpers';
 import {
   makeStatefulLink,
   type IsBusy,
   type StatefulLink,
-} from '@km/core/simulation/state/StatefulLink';
+} from '@netsim/core/simulation/state/StatefulLink';
 import {
   StatefulNode,
   type Stack,
-} from '@km/core/simulation/state/StatefulNode';
+} from '@netsim/core/simulation/state/StatefulNode';
 
 export class StatefulNetwork {
   private readonly nodes: StatefulNode[] = [];

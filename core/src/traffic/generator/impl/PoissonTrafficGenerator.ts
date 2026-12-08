@@ -1,6 +1,6 @@
-import type { TrafficGenerator } from '@km/core/traffic/generator/TrafficGenerator';
-import type { Transmission } from '@km/core/traffic/Transmission';
-import type { Generator } from '@km/core/util/generator';
+import type { TrafficGenerator } from '@netsim/core/traffic/generator/TrafficGenerator';
+import type { Transmission } from '@netsim/core/traffic/Transmission';
+import type { Generator } from '@netsim/core/util/generator';
 import type { Random } from 'random';
 
 export interface PoissonTrafficGeneratorConfig {

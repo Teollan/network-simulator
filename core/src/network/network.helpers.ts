@@ -1,4 +1,4 @@
-import { type Link } from '@km/core/network/Link';
+import { type Link } from '@netsim/core/network/Link';
 
 export const isLinkWith = (nodeId: number) => {
   return (link: Link) => (

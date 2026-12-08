@@ -1,8 +1,8 @@
 import type {
   RoutingOptions,
   RoutingPolicy,
-} from '@km/core/routing/RoutingPolicy';
-import type { StatefulNode } from '@km/core/simulation/state/StatefulNode';
+} from '@netsim/core/routing/RoutingPolicy';
+import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 import type { Random } from 'random';
 
 export class HotPotatoRP implements RoutingPolicy {

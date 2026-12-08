@@ -1,16 +1,16 @@
-import { type Link } from '@km/core/network/Link';
+import { type Link } from '@netsim/core/network/Link';
 import type {
   RoutingOptions,
   RoutingPolicy,
-} from '@km/core/routing/RoutingPolicy';
-import type { StatefulNode } from '@km/core/simulation/state/StatefulNode';
-import { PriorityQueue } from '@km/core/util/PriorityQueue/PriorityQueue';
+} from '@netsim/core/routing/RoutingPolicy';
+import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
+import { PriorityQueue } from '@netsim/core/util/PriorityQueue/PriorityQueue';
 import {
   DEFAULT_CONGESTION_AVOIDANCE_FACTOR,
   DEFAULT_METRIC,
   LINK_TYPE_FACTOR,
-} from '@km/core/routing/LocalAdaptiveRP/LocalAdaptiveRP.constants';
-import type { StatefulNetwork } from '@km/core/simulation/state/StatefulNetwork';
+} from '@netsim/core/routing/LocalAdaptiveRP/LocalAdaptiveRP.constants';
+import type { StatefulNetwork } from '@netsim/core/simulation/state/StatefulNetwork';
 
 export interface LocalAdaptiveRPConfig {
   congestionAvoidanceFactor: number;

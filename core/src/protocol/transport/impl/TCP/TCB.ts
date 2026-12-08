@@ -1,4 +1,4 @@
-import type { ApplicationMessage } from '@km/core/protocol/application/ApplicationData';
+import type { ApplicationMessage } from '@netsim/core/protocol/application/ApplicationData';
 import {
   classifySegment,
   getSegmentEnd,
@@ -8,16 +8,16 @@ import {
   makeSynAck,
   SEGMENT_KIND,
   type TcpSegment,
-} from '@km/core/protocol/transport/impl/TCP/TcpSegment';
-import { CLOSED } from '@km/core/protocol/transport/impl/TCP/states/Closed';
-import { ESTABLISHED } from '@km/core/protocol/transport/impl/TCP/states/Established';
-import type { TcpState } from '@km/core/protocol/transport/impl/TCP/states/TcpState';
+} from '@netsim/core/protocol/transport/impl/TCP/TcpSegment';
+import { CLOSED } from '@netsim/core/protocol/transport/impl/TCP/states/Closed';
+import { ESTABLISHED } from '@netsim/core/protocol/transport/impl/TCP/states/Established';
+import type { TcpState } from '@netsim/core/protocol/transport/impl/TCP/states/TcpState';
 import {
   TRANSPORT_ACTION,
   type TransportAction,
-} from '@km/core/protocol/transport/TransportAction';
-import type { StatefulNode } from '@km/core/simulation/state/StatefulNode';
-import type { Serial } from '@km/core/util/Serial';
+} from '@netsim/core/protocol/transport/TransportAction';
+import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
+import type { Serial } from '@netsim/core/util/Serial';
 
 export interface TcbConfig {
   mss: number; // bytes

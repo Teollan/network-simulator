@@ -1,8 +1,8 @@
 import type {
   TransportData,
   TransportProtocolKind,
-} from '@km/core/protocol/transport/TransportData';
-import type { StatefulNode } from '@km/core/simulation/state/StatefulNode';
+} from '@netsim/core/protocol/transport/TransportData';
+import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 
 export interface NetworkData {
   source: StatefulNode,

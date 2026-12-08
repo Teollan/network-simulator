@@ -1,4 +1,4 @@
-import { LINK_MEDIUM } from '@km/core/network/Link';
+import { LINK_MEDIUM } from '@netsim/core/network/Link';
 
 // Units: time in ms, sizes in bytes, bandwidth in bits per ms (= kbit/s)
 

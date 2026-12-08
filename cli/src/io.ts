@@ -6,8 +6,8 @@ import { z } from 'zod';
 import {
   scenarioSchema,
   type Scenario,
-} from '@km/core/scenario/scenario.schema';
-import { CliError } from './errors.ts';
+} from '@netsim/core/scenario/scenario.schema';
+import { CliError } from '@netsim/cli/errors';
 
 export function readScenario(path: string): Scenario {
   let json: unknown;

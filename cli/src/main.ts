@@ -4,12 +4,12 @@ import {
   parseReportNames,
   REPORT_NAMES,
   run,
-} from './commands/run.ts';
-import { topology } from './commands/topology.ts';
+} from '@netsim/cli/commands/run';
+import { topology } from '@netsim/cli/commands/topology';
 import {
   CliError,
   EXIT_CODE,
-} from './errors.ts';
+} from '@netsim/cli/errors';
 
 const USAGE = `Usage: km-sim <command> [options]
 

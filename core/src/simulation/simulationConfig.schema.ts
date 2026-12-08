@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { TRANSPORT_PROTOCOL } from '@km/core/protocol/transport/TransportData';
-import { ROUTING_POLICY } from '@km/core/routing/routing.constants';
+import { TRANSPORT_PROTOCOL } from '@netsim/core/protocol/transport/TransportData';
+import { ROUTING_POLICY } from '@netsim/core/routing/routing.constants';
 
 export const simulationConfigSchema = z.object({
   seed: z.int('Must be a whole number').nonnegative('Must not be negative').optional(),

@@ -1,21 +1,21 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
-import { AsideSection } from '@/components/editor/aside/AsideSection';
-import { TrafficGeneratorCard } from '@/components/editor/aside/tabs/traffic/TrafficGeneratorCard';
-import { TrafficGeneratorDialog } from '@/components/editor/aside/tabs/traffic/TrafficGeneratorDialog';
+import { AsideSection } from '@netsim/frontend/components/editor/aside/AsideSection';
+import { TrafficGeneratorCard } from '@netsim/frontend/components/editor/aside/tabs/traffic/TrafficGeneratorCard';
+import { TrafficGeneratorDialog } from '@netsim/frontend/components/editor/aside/tabs/traffic/TrafficGeneratorDialog';
 import {
   makeDefaultFormValues,
   toFormValues,
-} from '@/components/editor/aside/tabs/traffic/trafficGeneratorForm';
-import { Accordion } from '@/components/ui/Accordion';
-import { Button } from '@/components/ui/Button';
-import { NODE_TYPE } from '@km/core/network/node/Node.constants';
-import type { TrafficGeneratorConfig } from '@km/core/traffic/generator/generator.typedefs';
-import { useNetworkStore } from '@/stores/useNetworkStore';
+} from '@netsim/frontend/components/editor/aside/tabs/traffic/trafficGeneratorForm';
+import { Accordion } from '@netsim/frontend/components/ui/Accordion';
+import { Button } from '@netsim/frontend/components/ui/Button';
+import { NODE_TYPE } from '@netsim/core/network/node/Node.constants';
+import type { TrafficGeneratorConfig } from '@netsim/core/traffic/generator/generator.typedefs';
+import { useNetworkStore } from '@netsim/frontend/stores/useNetworkStore';
 import {
   useTrafficStore,
   type TrafficGeneratorEntry,
-} from '@/stores/useTrafficStore';
+} from '@netsim/frontend/stores/useTrafficStore';
 
 type DialogTarget = TrafficGeneratorEntry | 'new' | null;
 

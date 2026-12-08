@@ -4,8 +4,8 @@ import {
   useInternalNode,
   type EdgeProps,
 } from '@xyflow/react';
-import { getOutlineSegment } from '@/components/editor/canvas/edge/getOutlineSegment';
-import type { FloatingEdgeType } from '@/components/editor/canvas/edge/edge.types';
+import { getOutlineSegment } from '@netsim/frontend/components/editor/canvas/edge/getOutlineSegment';
+import type { FloatingEdgeType } from '@netsim/frontend/components/editor/canvas/edge/edge.types';
 
 const PACKET_RADIUS = 10; // px
 

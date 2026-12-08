@@ -1,9 +1,9 @@
-import { TRAFFIC_GENERATOR_KIND_LABEL } from '@/components/editor/aside/tabs/traffic/trafficGeneratorForm';
+import { TRAFFIC_GENERATOR_KIND_LABEL } from '@netsim/frontend/components/editor/aside/tabs/traffic/trafficGeneratorForm';
 import type {
   DestinationConfig,
   SizeConfig,
   TrafficGeneratorConfig,
-} from '@km/core/traffic/generator/generator.typedefs';
+} from '@netsim/core/traffic/generator/generator.typedefs';
 
 export type NodeLabelFn = (id: number) => string;
 

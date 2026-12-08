@@ -1,10 +1,10 @@
 import {
   TRANSPORT_ACTION,
   type TransportAction,
-} from '@km/core/protocol/transport/TransportAction';
-import { SIMULATION_EVENT } from '@km/core/simulation/events/SimulationEvent';
-import type { Simulation } from '@km/core/simulation/Simulation';
-import type { StatefulNode } from '@km/core/simulation/state/StatefulNode';
+} from '@netsim/core/protocol/transport/TransportAction';
+import { SIMULATION_EVENT } from '@netsim/core/simulation/events/SimulationEvent';
+import type { Simulation } from '@netsim/core/simulation/Simulation';
+import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 
 export function dispatchTransportActions(
   actions: TransportAction[],

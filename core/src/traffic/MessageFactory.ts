@@ -1,6 +1,6 @@
-import type { ApplicationData } from '@km/core/protocol/application/ApplicationData';
-import type { Transmission } from '@km/core/traffic/Transmission';
-import { Serial } from '@km/core/util/Serial';
+import type { ApplicationData } from '@netsim/core/protocol/application/ApplicationData';
+import type { Transmission } from '@netsim/core/traffic/Transmission';
+import { Serial } from '@netsim/core/util/Serial';
 
 export class MessageFactory {
   private serial: Serial = new Serial();

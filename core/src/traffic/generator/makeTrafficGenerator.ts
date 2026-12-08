@@ -1,20 +1,20 @@
-import { Simulation } from '@km/core/simulation/Simulation';
+import { Simulation } from '@netsim/core/simulation/Simulation';
 import type {
   DestinationConfig,
   SizeConfig,
   TrafficGeneratorConfig,
-} from '@km/core/traffic/generator/generator.typedefs';
-import { PeriodicTrafficGenerator } from '@km/core/traffic/generator/impl/PeriodicTrafficGenerator';
-import { PoissonTrafficGenerator } from '@km/core/traffic/generator/impl/PoissonTrafficGenerator';
-import { ScriptedTrafficGenerator } from '@km/core/traffic/generator/impl/ScriptedTrafficGenerator';
-import type { TrafficGenerator } from '@km/core/traffic/generator/TrafficGenerator';
-import { pick } from '@km/core/util/functional';
+} from '@netsim/core/traffic/generator/generator.typedefs';
+import { PeriodicTrafficGenerator } from '@netsim/core/traffic/generator/impl/PeriodicTrafficGenerator';
+import { PoissonTrafficGenerator } from '@netsim/core/traffic/generator/impl/PoissonTrafficGenerator';
+import { ScriptedTrafficGenerator } from '@netsim/core/traffic/generator/impl/ScriptedTrafficGenerator';
+import type { TrafficGenerator } from '@netsim/core/traffic/generator/TrafficGenerator';
+import { pick } from '@netsim/core/util/functional';
 import {
   makeConstantGenerator,
   makeIntegerGenerator,
   makePoolGenerator,
   type Generator,
-} from '@km/core/util/generator';
+} from '@netsim/core/util/generator';
 import { Random } from 'random';
 
 export function makeTrafficGenerator(

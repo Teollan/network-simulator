@@ -1,11 +1,11 @@
 import {
   classifySegment,
   SEGMENT_KIND,
-} from '@km/core/protocol/transport/impl/TCP/TcpSegment';
+} from '@netsim/core/protocol/transport/impl/TCP/TcpSegment';
 import {
   TRANSPORT_PROTOCOL,
   type TransportData,
-} from '@km/core/protocol/transport/TransportData';
+} from '@netsim/core/protocol/transport/TransportData';
 
 export const TRAFFIC_CLASS = {
   DATA: 'data',

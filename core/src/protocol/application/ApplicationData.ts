@@ -1,4 +1,4 @@
-import type { StatefulNode } from '@km/core/simulation/state/StatefulNode';
+import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 
 export interface ApplicationData {
   id: number;

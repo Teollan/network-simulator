@@ -6,37 +6,37 @@ import {
 import {
   LINK_TYPE,
   type LinkType,
-} from '@km/core/network/Link';
-import { Network } from '@km/core/network/Network';
-import { TopologyBuilder } from '@km/core/network/builder/TopologyBuilder';
-import { DEFAULT_TOPOLOGY_SPEC } from '@km/core/network/network.constants';
-import { NODE_TYPE } from '@km/core/network/node/Node.constants';
-import { makeProtocolStack } from '@km/core/protocol/makeProtocolStack';
-import { TraceReporter } from '@km/core/reporting/impls/TraceReporter/TraceReporter';
+} from '@netsim/core/network/Link';
+import { Network } from '@netsim/core/network/Network';
+import { TopologyBuilder } from '@netsim/core/network/builder/TopologyBuilder';
+import { DEFAULT_TOPOLOGY_SPEC } from '@netsim/core/network/network.constants';
+import { NODE_TYPE } from '@netsim/core/network/node/Node.constants';
+import { makeProtocolStack } from '@netsim/core/protocol/makeProtocolStack';
+import { TraceReporter } from '@netsim/core/reporting/impls/TraceReporter/TraceReporter';
 import {
   TRANSPORT_PROTOCOL,
   type TransportProtocolKind,
-} from '@km/core/protocol/transport/TransportData';
-import type { NetworkData } from '@km/core/protocol/network/NetworkData';
-import { IPV4_HEADER_LENGTH } from '@km/core/protocol/network/impl/IPv4/IPv4';
-import { UDP_HEADER_LENGTH } from '@km/core/protocol/transport/impl/UDP/UDP';
-import { LocalAdaptiveRP } from '@km/core/routing/LocalAdaptiveRP/LocalAdaptiveRP';
-import { makeRoutingPolicy } from '@km/core/routing/makeRoutingPolicy';
-import { ROUTING_POLICY } from '@km/core/routing/routing.constants';
-import type { RoutingPolicy } from '@km/core/routing/RoutingPolicy';
+} from '@netsim/core/protocol/transport/TransportData';
+import type { NetworkData } from '@netsim/core/protocol/network/NetworkData';
+import { IPV4_HEADER_LENGTH } from '@netsim/core/protocol/network/impl/IPv4/IPv4';
+import { UDP_HEADER_LENGTH } from '@netsim/core/protocol/transport/impl/UDP/UDP';
+import { LocalAdaptiveRP } from '@netsim/core/routing/LocalAdaptiveRP/LocalAdaptiveRP';
+import { makeRoutingPolicy } from '@netsim/core/routing/makeRoutingPolicy';
+import { ROUTING_POLICY } from '@netsim/core/routing/routing.constants';
+import type { RoutingPolicy } from '@netsim/core/routing/RoutingPolicy';
 import {
   Simulation,
   type SimulationConfig,
-} from '@km/core/simulation/Simulation';
+} from '@netsim/core/simulation/Simulation';
 import {
   PACKET_DROP_REASON,
   SIMULATION_EVENT,
   type SimulationEvent,
-} from '@km/core/simulation/events/SimulationEvent';
-import type { StatefulNode } from '@km/core/simulation/state/StatefulNode';
-import type { Frame } from '@km/core/traffic/Frame';
-import type { TrafficGeneratorConfig } from '@km/core/traffic/generator/generator.typedefs';
-import { constantly } from '@km/core/util/functional';
+} from '@netsim/core/simulation/events/SimulationEvent';
+import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
+import type { Frame } from '@netsim/core/traffic/Frame';
+import type { TrafficGeneratorConfig } from '@netsim/core/traffic/generator/generator.typedefs';
+import { constantly } from '@netsim/core/util/functional';
 
 const SEED = 1;
 

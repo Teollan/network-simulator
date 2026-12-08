@@ -1,7 +1,7 @@
-import type { NetworkData } from '@km/core/protocol/network/NetworkData';
-import type { TransportData } from '@km/core/protocol/transport/TransportData';
-import type { PacketDropReason } from '@km/core/simulation/events/SimulationEvent';
-import type { StatefulNode } from '@km/core/simulation/state/StatefulNode';
+import type { NetworkData } from '@netsim/core/protocol/network/NetworkData';
+import type { TransportData } from '@netsim/core/protocol/transport/TransportData';
+import type { PacketDropReason } from '@netsim/core/simulation/events/SimulationEvent';
+import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 
 export const NETWORK_ACTION = {
   ROUTE: 'network::route',

@@ -3,8 +3,8 @@ import type {
   Node,
   XYPosition,
 } from '@xyflow/react';
-import { getNodeCenter } from '@/components/editor/canvas/edge/getNodeCenter';
-import { NODE_TYPE } from '@/components/editor/canvas/node/node.constants';
+import { getNodeCenter } from '@netsim/frontend/components/editor/canvas/edge/getNodeCenter';
+import { NODE_TYPE } from '@netsim/frontend/components/editor/canvas/node/node.constants';
 
 export interface OutlineSegment {
   start: XYPosition;

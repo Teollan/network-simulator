@@ -7,9 +7,9 @@ import type { Edge } from '@xyflow/react';
 import type {
   EdgePacket,
   FloatingEdgeData,
-} from '@/components/editor/canvas/edge/edge.types';
-import { usePlaybackClockStore } from '@/stores/usePlaybackClockStore';
-import { usePlaybackStore } from '@/stores/usePlaybackStore';
+} from '@netsim/frontend/components/editor/canvas/edge/edge.types';
+import { usePlaybackClockStore } from '@netsim/frontend/stores/usePlaybackClockStore';
+import { usePlaybackStore } from '@netsim/frontend/stores/usePlaybackStore';
 
 interface PacketsSyncProps {
   setEdges: Dispatch<SetStateAction<Edge[]>>;

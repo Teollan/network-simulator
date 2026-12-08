@@ -1,6 +1,6 @@
-import { Slider } from '@/components/ui/Slider';
-import { usePlaybackClockStore } from '@/stores/usePlaybackClockStore';
-import { usePlaybackStore } from '@/stores/usePlaybackStore';
+import { Slider } from '@netsim/frontend/components/ui/Slider';
+import { usePlaybackClockStore } from '@netsim/frontend/stores/usePlaybackClockStore';
+import { usePlaybackStore } from '@netsim/frontend/stores/usePlaybackStore';
 
 // INFO: re-renders on every animation frame during playback, keep it small
 export const Timeline = () => {

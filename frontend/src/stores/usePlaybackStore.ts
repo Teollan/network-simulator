@@ -1,10 +1,10 @@
 import { create } from 'zustand';
-import { DEFAULT_PLAYBACK_SPEED } from '@/components/editor/toolbar/toolbar.constants';
-import { Timeline } from '@/modules/playback/Timeline';
-import { clamp } from '@km/core/util/functional';
-import type { SimulationEvent } from '@km/core/simulation/events/SimulationEvent';
-import { usePlaybackClockStore } from '@/stores/usePlaybackClockStore';
-import { useTraceStore } from '@/stores/useTraceStore';
+import { DEFAULT_PLAYBACK_SPEED } from '@netsim/frontend/components/editor/toolbar/toolbar.constants';
+import { Timeline } from '@netsim/frontend/modules/playback/Timeline';
+import { clamp } from '@netsim/core/util/functional';
+import type { SimulationEvent } from '@netsim/core/simulation/events/SimulationEvent';
+import { usePlaybackClockStore } from '@netsim/frontend/stores/usePlaybackClockStore';
+import { useTraceStore } from '@netsim/frontend/stores/useTraceStore';
 
 const getTime = () => usePlaybackClockStore.getState().time;
 const setTime = (time: number) => usePlaybackClockStore.setState({ time });

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { SimulationEvent } from '@km/core/simulation/events/SimulationEvent';
+import type { SimulationEvent } from '@netsim/core/simulation/events/SimulationEvent';
 
 interface TraceStore {
   seed: number | null;

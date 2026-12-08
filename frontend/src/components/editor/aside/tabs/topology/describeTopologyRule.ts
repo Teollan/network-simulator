@@ -1,9 +1,9 @@
-import { TOPOLOGY_RULE_KIND_LABEL } from '@/components/editor/aside/tabs/topology/topologyRuleForm';
-import type { LinkMedium } from '@km/core/network/Link';
+import { TOPOLOGY_RULE_KIND_LABEL } from '@netsim/frontend/components/editor/aside/tabs/topology/topologyRuleForm';
+import type { LinkMedium } from '@netsim/core/network/Link';
 import {
   TOPOLOGY_BUILDER_ACTION as ACTION,
   type TopologyBuilderAction,
-} from '@km/core/network/builder/TopologySpec';
+} from '@netsim/core/network/builder/TopologySpec';
 
 export interface TopologyRuleDetail {
   term: string;

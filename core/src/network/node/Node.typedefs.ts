@@ -1,5 +1,5 @@
-import type { Node } from '@km/core/network/node/Node';
-import type { NODE_TYPE } from '@km/core/network/node/Node.constants';
+import type { Node } from '@netsim/core/network/node/Node';
+import type { NODE_TYPE } from '@netsim/core/network/node/Node.constants';
 
 export type NodeType = typeof NODE_TYPE[keyof typeof NODE_TYPE];
 

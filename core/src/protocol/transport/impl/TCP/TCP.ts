@@ -1,18 +1,18 @@
-import type { ApplicationMessage } from '@km/core/protocol/application/ApplicationData';
-import { TCB } from '@km/core/protocol/transport/impl/TCP/TCB';
-import type { TcpSegment } from '@km/core/protocol/transport/impl/TCP/TcpSegment';
+import type { ApplicationMessage } from '@netsim/core/protocol/application/ApplicationData';
+import { TCB } from '@netsim/core/protocol/transport/impl/TCP/TCB';
+import type { TcpSegment } from '@netsim/core/protocol/transport/impl/TCP/TcpSegment';
 import {
   TRANSPORT_ACTION,
   type TransportAction,
-} from '@km/core/protocol/transport/TransportAction';
-import type { TransportProtocol } from '@km/core/protocol/transport/TransportProtocol';
-import type { StatefulNode } from '@km/core/simulation/state/StatefulNode';
-import { Serial } from '@km/core/util/Serial';
+} from '@netsim/core/protocol/transport/TransportAction';
+import type { TransportProtocol } from '@netsim/core/protocol/transport/TransportProtocol';
+import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
+import { Serial } from '@netsim/core/util/Serial';
 
 export {
   TCP_HEADER_LENGTH,
   type TcpSegment,
-} from '@km/core/protocol/transport/impl/TCP/TcpSegment';
+} from '@netsim/core/protocol/transport/impl/TCP/TcpSegment';
 
 export interface TcpConfig {
   mss: number; // bytes

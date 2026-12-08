@@ -1,24 +1,24 @@
 import { create } from 'zustand';
 import { toast } from 'sonner';
-import { ROUTING_POLICY } from '@km/core/routing/routing.constants';
-import { makeRoutingPolicy } from '@km/core/routing/makeRoutingPolicy';
-import { makeProtocolStack } from '@km/core/protocol/makeProtocolStack';
-import { TRANSPORT_PROTOCOL } from '@km/core/protocol/transport/TransportData';
-import { Simulation } from '@km/core/simulation/Simulation';
-import type { SimulationConfig } from '@km/core/simulation/simulationConfig.schema';
+import { ROUTING_POLICY } from '@netsim/core/routing/routing.constants';
+import { makeRoutingPolicy } from '@netsim/core/routing/makeRoutingPolicy';
+import { makeProtocolStack } from '@netsim/core/protocol/makeProtocolStack';
+import { TRANSPORT_PROTOCOL } from '@netsim/core/protocol/transport/TransportData';
+import { Simulation } from '@netsim/core/simulation/Simulation';
+import type { SimulationConfig } from '@netsim/core/simulation/simulationConfig.schema';
 import {
   DEFAULT_MAX_HOPS,
   DEFAULT_MAX_PACKET_SIZE,
   DEFAULT_RUN_UNTIL,
-} from '@km/core/simulation/simulation.constants';
-import { getRandomSeed } from '@km/core/random/getRandomSeed';
-import { DropReporter } from '@km/core/reporting/impls/DropReporter/DropReporter';
-import { TraceReporter } from '@km/core/reporting/impls/TraceReporter/TraceReporter';
-import { TrafficReporter } from '@km/core/reporting/impls/TrafficReporter/TrafficReporter';
-import { useNetworkStore } from '@/stores/useNetworkStore';
-import { useTraceStore } from '@/stores/useTraceStore';
-import { useTrafficStore } from '@/stores/useTrafficStore';
-import { pick } from '@km/core/util/functional';
+} from '@netsim/core/simulation/simulation.constants';
+import { getRandomSeed } from '@netsim/core/random/getRandomSeed';
+import { DropReporter } from '@netsim/core/reporting/impls/DropReporter/DropReporter';
+import { TraceReporter } from '@netsim/core/reporting/impls/TraceReporter/TraceReporter';
+import { TrafficReporter } from '@netsim/core/reporting/impls/TrafficReporter/TrafficReporter';
+import { useNetworkStore } from '@netsim/frontend/stores/useNetworkStore';
+import { useTraceStore } from '@netsim/frontend/stores/useTraceStore';
+import { useTrafficStore } from '@netsim/frontend/stores/useTrafficStore';
+import { pick } from '@netsim/core/util/functional';
 
 interface SimulationStore {
   simulationConfig: SimulationConfig;

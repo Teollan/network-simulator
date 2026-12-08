@@ -1,5 +1,5 @@
-import type { TcpSegment } from '@km/core/protocol/transport/impl/TCP/TCP';
-import type { UdpDatagram } from '@km/core/protocol/transport/impl/UDP/UDP';
+import type { TcpSegment } from '@netsim/core/protocol/transport/impl/TCP/TCP';
+import type { UdpDatagram } from '@netsim/core/protocol/transport/impl/UDP/UDP';
 
 export type TransportData = UdpDatagram | TcpSegment;
 

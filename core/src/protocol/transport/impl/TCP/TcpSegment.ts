@@ -1,6 +1,6 @@
-import type { ApplicationData } from '@km/core/protocol/application/ApplicationData';
-import { TRANSPORT_PROTOCOL } from '@km/core/protocol/transport/TransportData';
-import type { StatefulNode } from '@km/core/simulation/state/StatefulNode';
+import type { ApplicationData } from '@netsim/core/protocol/application/ApplicationData';
+import { TRANSPORT_PROTOCOL } from '@netsim/core/protocol/transport/TransportData';
+import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 
 export const TCP_HEADER_LENGTH = 20; // bytes, without options
 

@@ -1,6 +1,6 @@
-import type { ApplicationMessage } from '@km/core/protocol/application/ApplicationData';
-import type { TCB } from '@km/core/protocol/transport/impl/TCP/TCB';
-import type { TcpSegment } from '@km/core/protocol/transport/impl/TCP/TcpSegment';
+import type { ApplicationMessage } from '@netsim/core/protocol/application/ApplicationData';
+import type { TCB } from '@netsim/core/protocol/transport/impl/TCP/TCB';
+import type { TcpSegment } from '@netsim/core/protocol/transport/impl/TCP/TcpSegment';
 
 export abstract class TcpState {
   abstract readonly name: string;

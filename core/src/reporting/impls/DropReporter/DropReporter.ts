@@ -1,10 +1,10 @@
-import type { Reporter } from '@km/core/reporting/Reporter';
+import type { Reporter } from '@netsim/core/reporting/Reporter';
 import {
   PACKET_DROP_REASON,
   SIMULATION_EVENT,
   type PacketDropReason,
   type SimulationEvent,
-} from '@km/core/simulation/events/SimulationEvent';
+} from '@netsim/core/simulation/events/SimulationEvent';
 
 export interface DropReport {
   total: number;

@@ -1,21 +1,21 @@
-import type { Network } from '@km/core/network/Network';
-import { TopologyBuilder } from '@km/core/network/builder/TopologyBuilder';
-import { makeProtocolStack } from '@km/core/protocol/makeProtocolStack';
+import type { Network } from '@netsim/core/network/Network';
+import { TopologyBuilder } from '@netsim/core/network/builder/TopologyBuilder';
+import { makeProtocolStack } from '@netsim/core/protocol/makeProtocolStack';
 import {
   DropReporter,
   type DropReport,
-} from '@km/core/reporting/impls/DropReporter/DropReporter';
+} from '@netsim/core/reporting/impls/DropReporter/DropReporter';
 import {
   MessageReporter,
   type MessageRecord,
-} from '@km/core/reporting/impls/MessageReporter/MessageReporter';
+} from '@netsim/core/reporting/impls/MessageReporter/MessageReporter';
 import {
   TrafficReporter,
   type TrafficReport,
-} from '@km/core/reporting/impls/TrafficReporter/TrafficReporter';
-import { makeRoutingPolicy } from '@km/core/routing/makeRoutingPolicy';
-import type { Scenario } from '@km/core/scenario/scenario.schema';
-import { Simulation } from '@km/core/simulation/Simulation';
+} from '@netsim/core/reporting/impls/TrafficReporter/TrafficReporter';
+import { makeRoutingPolicy } from '@netsim/core/routing/makeRoutingPolicy';
+import type { Scenario } from '@netsim/core/scenario/scenario.schema';
+import { Simulation } from '@netsim/core/simulation/Simulation';
 
 export interface ScenarioResult {
   run: {

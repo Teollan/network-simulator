@@ -1,5 +1,5 @@
-import type { ApplicationData } from '@km/core/protocol/application/ApplicationData';
-import type { TransportData } from '@km/core/protocol/transport/TransportData';
+import type { ApplicationData } from '@netsim/core/protocol/application/ApplicationData';
+import type { TransportData } from '@netsim/core/protocol/transport/TransportData';
 
 export const TRANSPORT_ACTION = {
   SEND: 'transport::send',

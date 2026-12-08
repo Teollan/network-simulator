@@ -6,7 +6,7 @@ import {
   Position,
 } from '@xyflow/react';
 import { cn } from 'cn';
-import { NODE_SIZE } from '@/components/editor/canvas/node/node.constants';
+import { NODE_SIZE } from '@netsim/frontend/components/editor/canvas/node/node.constants';
 
 type WorkstationNodeProps = NodeProps<Node<{
   label: string;

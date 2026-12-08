@@ -3,40 +3,40 @@ import {
   expect,
   it,
 } from 'vitest';
-import { Network } from '@km/core/network/Network';
+import { Network } from '@netsim/core/network/Network';
 import {
   LINK_MEDIUM,
   LINK_TYPE,
   type LinkMedium,
   type LinkType,
-} from '@km/core/network/Link';
-import { NODE_TYPE } from '@km/core/network/node/Node.constants';
-import { makeProtocolStack } from '@km/core/protocol/makeProtocolStack';
+} from '@netsim/core/network/Link';
+import { NODE_TYPE } from '@netsim/core/network/node/Node.constants';
+import { makeProtocolStack } from '@netsim/core/protocol/makeProtocolStack';
 import {
   makeRecordedSimulation,
   type RecordedRun,
-} from '@km/core/testing/makeRecordedSimulation';
+} from '@netsim/core/testing/makeRecordedSimulation';
 import {
   TRANSPORT_PROTOCOL,
   type TransportProtocolKind,
-} from '@km/core/protocol/transport/TransportData';
-import { IPV4_HEADER_LENGTH } from '@km/core/protocol/network/impl/IPv4/IPv4';
-import { UDP_HEADER_LENGTH } from '@km/core/protocol/transport/impl/UDP/UDP';
-import type { RoutingPolicy } from '@km/core/routing/RoutingPolicy';
-import type { SimulationConfig } from '@km/core/simulation/Simulation';
+} from '@netsim/core/protocol/transport/TransportData';
+import { IPV4_HEADER_LENGTH } from '@netsim/core/protocol/network/impl/IPv4/IPv4';
+import { UDP_HEADER_LENGTH } from '@netsim/core/protocol/transport/impl/UDP/UDP';
+import type { RoutingPolicy } from '@netsim/core/routing/RoutingPolicy';
+import type { SimulationConfig } from '@netsim/core/simulation/Simulation';
 import {
   PACKET_DROP_REASON,
   SIMULATION_EVENT,
   type SimulationEvent,
-} from '@km/core/simulation/events/SimulationEvent';
+} from '@netsim/core/simulation/events/SimulationEvent';
 import {
   BANDWIDTH_FACTOR,
   PROPAGATION_DELAY_BY_MEDIUM,
   ROUTING_DELAY,
   TURNAROUND_DELAY,
-} from '@km/core/simulation/simulation.constants';
-import type { Frame } from '@km/core/traffic/Frame';
-import type { TrafficGeneratorConfig } from '@km/core/traffic/generator/generator.typedefs';
+} from '@netsim/core/simulation/simulation.constants';
+import type { Frame } from '@netsim/core/traffic/Frame';
+import type { TrafficGeneratorConfig } from '@netsim/core/traffic/generator/generator.typedefs';
 
 const MTU = 128; // bytes
 const TTL = 10; // hops

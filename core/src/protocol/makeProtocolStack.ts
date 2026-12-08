@@ -1,20 +1,20 @@
 import {
   IPv4,
   IPV4_HEADER_LENGTH,
-} from '@km/core/protocol/network/impl/IPv4/IPv4';
+} from '@netsim/core/protocol/network/impl/IPv4/IPv4';
 import {
   TCP,
   TCP_HEADER_LENGTH,
-} from '@km/core/protocol/transport/impl/TCP/TCP';
-import { UDP } from '@km/core/protocol/transport/impl/UDP/UDP';
+} from '@netsim/core/protocol/transport/impl/TCP/TCP';
+import { UDP } from '@netsim/core/protocol/transport/impl/UDP/UDP';
 import {
   TRANSPORT_PROTOCOL,
   type TransportProtocolKind,
-} from '@km/core/protocol/transport/TransportData';
-import type { TransportProtocol } from '@km/core/protocol/transport/TransportProtocol';
-import type { RoutingPolicy } from '@km/core/routing/RoutingPolicy';
-import { DEFAULT_RETRANSMISSION_TIMEOUT } from '@km/core/simulation/simulation.constants';
-import type { Stack } from '@km/core/simulation/state/StatefulNode';
+} from '@netsim/core/protocol/transport/TransportData';
+import type { TransportProtocol } from '@netsim/core/protocol/transport/TransportProtocol';
+import type { RoutingPolicy } from '@netsim/core/routing/RoutingPolicy';
+import { DEFAULT_RETRANSMISSION_TIMEOUT } from '@netsim/core/simulation/simulation.constants';
+import type { Stack } from '@netsim/core/simulation/state/StatefulNode';
 
 export interface ProtocolStackConfig {
   transport: TransportProtocolKind; // the same on every host: a run compares one transport against another

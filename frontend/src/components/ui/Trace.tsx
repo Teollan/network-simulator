@@ -5,7 +5,7 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from '@/components/ui/Collapsible';
+} from '@netsim/frontend/components/ui/Collapsible';
 import { ChevronRightIcon } from 'lucide-react';
 
 function Trace({ className, ...props }: React.ComponentProps<'div'>) {

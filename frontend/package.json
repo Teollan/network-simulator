@@ -1,5 +1,5 @@
 {
-  "name": "network-simulator",
+  "name": "@netsim/frontend",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -12,9 +12,9 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@netsim/core": "*",
     "@fontsource-variable/geist": "^5.3.0",
     "@hookform/resolvers": "^7.0.8",
-    "@km/core": "*",
     "@tailwindcss/vite": "^4.3.3",
     "@xyflow/react": "^12.12.0",
     "class-variance-authority": "^0.7.1",

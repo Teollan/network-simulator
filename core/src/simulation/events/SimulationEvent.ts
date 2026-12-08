@@ -1,12 +1,12 @@
-import type { Frame } from '@km/core/traffic/Frame';
-import type { StatefulNode } from '@km/core/simulation/state/StatefulNode';
-import type { TrafficGenerator } from '@km/core/traffic/generator/TrafficGenerator';
+import type { Frame } from '@netsim/core/traffic/Frame';
+import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
+import type { TrafficGenerator } from '@netsim/core/traffic/generator/TrafficGenerator';
 import type {
   ApplicationData,
   ApplicationMessage,
-} from '@km/core/protocol/application/ApplicationData';
-import type { TransportData } from '@km/core/protocol/transport/TransportData';
-import type { NetworkData } from '@km/core/protocol/network/NetworkData';
+} from '@netsim/core/protocol/application/ApplicationData';
+import type { TransportData } from '@netsim/core/protocol/transport/TransportData';
+import type { NetworkData } from '@netsim/core/protocol/network/NetworkData';
 
 export const SIMULATION_EVENT = {
   APPLICATION_SEND: 'application::send',

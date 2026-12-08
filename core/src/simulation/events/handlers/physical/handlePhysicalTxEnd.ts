@@ -1,10 +1,10 @@
-import { LINK_TYPE } from '@km/core/network/Link';
+import { LINK_TYPE } from '@netsim/core/network/Link';
 import {
   SIMULATION_EVENT,
   type SimulationEvent,
-} from '@km/core/simulation/events/SimulationEvent';
-import type { Simulation } from '@km/core/simulation/Simulation';
-import { PROPAGATION_DELAY_BY_MEDIUM } from '@km/core/simulation/simulation.constants';
+} from '@netsim/core/simulation/events/SimulationEvent';
+import type { Simulation } from '@netsim/core/simulation/Simulation';
+import { PROPAGATION_DELAY_BY_MEDIUM } from '@netsim/core/simulation/simulation.constants';
 
 export function handlePhysicalTxEnd(
   event: SimulationEvent<typeof SIMULATION_EVENT.PHYSICAL_TX_END>,

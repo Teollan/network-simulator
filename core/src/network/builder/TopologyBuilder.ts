@@ -3,14 +3,14 @@ import {
   type TopologyBuilderAction,
   type TopologyBuilderActionOptions as Options,
   type TopologySpec,
-} from '@km/core/network/builder/TopologySpec';
+} from '@netsim/core/network/builder/TopologySpec';
 import {
   LINK_MEDIUM,
   LINK_TYPE,
-} from '@km/core/network/Link';
-import { Network } from '@km/core/network/Network';
-import { NODE_TYPE } from '@km/core/network/node/Node.constants';
-import type { BufferSize } from '@km/core/network/node/Node.typedefs';
+} from '@netsim/core/network/Link';
+import { Network } from '@netsim/core/network/Network';
+import { NODE_TYPE } from '@netsim/core/network/node/Node.constants';
+import type { BufferSize } from '@netsim/core/network/node/Node.typedefs';
 import { Random } from 'random';
 
 export class TopologyBuilder {

@@ -1,8 +1,8 @@
-import type { Reporter } from '@km/core/reporting/Reporter';
+import type { Reporter } from '@netsim/core/reporting/Reporter';
 import {
   SIMULATION_EVENT,
   type SimulationEvent,
-} from '@km/core/simulation/events/SimulationEvent';
+} from '@netsim/core/simulation/events/SimulationEvent';
 
 export interface MessageRecord {
   id: number;

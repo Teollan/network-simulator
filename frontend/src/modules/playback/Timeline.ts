@@ -2,9 +2,9 @@ import {
   isEventOfKind,
   SIMULATION_EVENT,
   type SimulationEvent,
-} from '@km/core/simulation/events/SimulationEvent';
-import type { Frame } from '@km/core/traffic/Frame';
-import { notNull } from '@km/core/util/functional';
+} from '@netsim/core/simulation/events/SimulationEvent';
+import type { Frame } from '@netsim/core/traffic/Frame';
+import { notNull } from '@netsim/core/util/functional';
 
 export interface FrameInFlight {
   frame: Frame;

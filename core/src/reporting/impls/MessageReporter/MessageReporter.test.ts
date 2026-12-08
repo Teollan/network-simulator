@@ -3,11 +3,11 @@ import {
   expect,
   it,
 } from 'vitest';
-import { TRANSPORT_PROTOCOL } from '@km/core/protocol/transport/TransportData';
-import { MessageReporter } from '@km/core/reporting/impls/MessageReporter/MessageReporter';
-import { TraceReporter } from '@km/core/reporting/impls/TraceReporter/TraceReporter';
-import { runSingleLink } from '@km/core/testing/runSingleLink';
-import { SIMULATION_EVENT } from '@km/core/simulation/events/SimulationEvent';
+import { TRANSPORT_PROTOCOL } from '@netsim/core/protocol/transport/TransportData';
+import { MessageReporter } from '@netsim/core/reporting/impls/MessageReporter/MessageReporter';
+import { TraceReporter } from '@netsim/core/reporting/impls/TraceReporter/TraceReporter';
+import { runSingleLink } from '@netsim/core/testing/runSingleLink';
+import { SIMULATION_EVENT } from '@netsim/core/simulation/events/SimulationEvent';
 
 describe('MessageReporter', () => {
   it('should record when a message was sent and delivered', () => {

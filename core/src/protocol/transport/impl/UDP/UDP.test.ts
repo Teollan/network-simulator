@@ -6,15 +6,15 @@ import {
 import type {
   ApplicationData,
   ApplicationMessage,
-} from '@km/core/protocol/application/ApplicationData';
-import { TRANSPORT_ACTION } from '@km/core/protocol/transport/TransportAction';
-import { TRANSPORT_PROTOCOL } from '@km/core/protocol/transport/TransportData';
+} from '@netsim/core/protocol/application/ApplicationData';
+import { TRANSPORT_ACTION } from '@netsim/core/protocol/transport/TransportAction';
+import { TRANSPORT_PROTOCOL } from '@netsim/core/protocol/transport/TransportData';
 import {
   UDP,
   UDP_HEADER_LENGTH,
   type UdpDatagram,
-} from '@km/core/protocol/transport/impl/UDP/UDP';
-import type { StatefulNode } from '@km/core/simulation/state/StatefulNode';
+} from '@netsim/core/protocol/transport/impl/UDP/UDP';
+import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 
 const MTU = 128;
 

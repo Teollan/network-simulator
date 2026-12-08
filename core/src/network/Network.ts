@@ -1,26 +1,26 @@
-import type { Node } from '@km/core/network/node/Node';
-import { DEFAULT_NODE_FIELDS } from '@km/core/network/node/Node.constants';
+import type { Node } from '@netsim/core/network/node/Node';
+import { DEFAULT_NODE_FIELDS } from '@netsim/core/network/node/Node.constants';
 import type {
   CreateNodeFields,
   NodeFilters,
   UpdateNodeFields,
-} from '@km/core/network/node/Node.typedefs';
+} from '@netsim/core/network/node/Node.typedefs';
 import {
   DEFAULT_LINK_FIELDS,
   type CreateLinkFields,
   type Link,
   type LinkFilters,
   type UpdateLinkFields,
-} from '@km/core/network/Link';
+} from '@netsim/core/network/Link';
 import {
   getLinkComplement,
   isLinkWith,
-} from '@km/core/network/network.helpers';
+} from '@netsim/core/network/network.helpers';
 import type {
   CreateRegionFields,
   Region,
-} from '@km/core/network/Region';
-import { Serial } from '@km/core/util/Serial';
+} from '@netsim/core/network/Region';
+import { Serial } from '@netsim/core/util/Serial';
 
 export class Network {
   private regionsSerial = new Serial();

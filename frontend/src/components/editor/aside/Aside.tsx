@@ -1,14 +1,14 @@
-import { ASIDE_TAB } from '@/components/editor/aside/aside.constants';
-import { SimulationTab } from '@/components/editor/aside/tabs/SimulationTab';
-import { TopologyTab } from '@/components/editor/aside/tabs/TopologyTab';
-import { TraceTab } from '@/components/editor/aside/tabs/TraceTab';
-import { TrafficTab } from '@/components/editor/aside/tabs/TrafficTab';
+import { ASIDE_TAB } from '@netsim/frontend/components/editor/aside/aside.constants';
+import { SimulationTab } from '@netsim/frontend/components/editor/aside/tabs/SimulationTab';
+import { TopologyTab } from '@netsim/frontend/components/editor/aside/tabs/TopologyTab';
+import { TraceTab } from '@netsim/frontend/components/editor/aside/tabs/TraceTab';
+import { TrafficTab } from '@netsim/frontend/components/editor/aside/tabs/TrafficTab';
 import {
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
-} from '@/components/ui/Tabs';
+} from '@netsim/frontend/components/ui/Tabs';
 
 export const Aside = () => (
   <aside className="flex h-full flex-col bg-background">

@@ -1,7 +1,7 @@
 import {
   LINK_TYPE,
   type Link,
-} from '@km/core/network/Link';
+} from '@netsim/core/network/Link';
 
 export const DEFAULT_CONGESTION_AVOIDANCE_FACTOR = 1;
 

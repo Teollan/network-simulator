@@ -1,9 +1,9 @@
-import { TraceReporter } from '@km/core/reporting/impls/TraceReporter/TraceReporter';
+import { TraceReporter } from '@netsim/core/reporting/impls/TraceReporter/TraceReporter';
 import {
   Simulation,
   type SimulationConfig,
-} from '@km/core/simulation/Simulation';
-import type { SimulationEvent } from '@km/core/simulation/events/SimulationEvent';
+} from '@netsim/core/simulation/Simulation';
+import type { SimulationEvent } from '@netsim/core/simulation/events/SimulationEvent';
 
 export interface RecordedRun {
   trace: SimulationEvent[];

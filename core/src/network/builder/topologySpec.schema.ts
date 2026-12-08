@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { LINK_MEDIUM } from '@km/core/network/Link';
+import { LINK_MEDIUM } from '@netsim/core/network/Link';
 import {
   TOPOLOGY_BUILDER_ACTION as ACTION,
   type TopologyBuilderAction,
   type TopologySpec,
-} from '@km/core/network/builder/TopologySpec';
+} from '@netsim/core/network/builder/TopologySpec';
 
 const regionSchema = z.string().min(1, 'Pick a region');
 const shareSchema = z.number('Must be a number').min(0, 'Must be within [0, 1]').max(1, 'Must be within [0, 1]');

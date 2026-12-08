@@ -1,14 +1,14 @@
-import { TrafficGeneratorForm } from '@/components/editor/aside/tabs/traffic/TrafficGeneratorForm';
-import type { TrafficGeneratorFormValues } from '@/components/editor/aside/tabs/traffic/trafficGeneratorForm';
+import { TrafficGeneratorForm } from '@netsim/frontend/components/editor/aside/tabs/traffic/TrafficGeneratorForm';
+import type { TrafficGeneratorFormValues } from '@netsim/frontend/components/editor/aside/tabs/traffic/trafficGeneratorForm';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/Dialog';
-import type { Node } from '@km/core/network/node/Node';
-import type { TrafficGeneratorConfig } from '@km/core/traffic/generator/generator.typedefs';
+} from '@netsim/frontend/components/ui/Dialog';
+import type { Node } from '@netsim/core/network/node/Node';
+import type { TrafficGeneratorConfig } from '@netsim/core/traffic/generator/generator.typedefs';
 
 interface TrafficGeneratorDialogProps {
   open: boolean;

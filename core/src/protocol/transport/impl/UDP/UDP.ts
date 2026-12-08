@@ -1,14 +1,14 @@
 import type {
   ApplicationData,
   ApplicationMessage,
-} from '@km/core/protocol/application/ApplicationData';
+} from '@netsim/core/protocol/application/ApplicationData';
 import {
   TRANSPORT_ACTION,
   type TransportAction,
-} from '@km/core/protocol/transport/TransportAction';
-import { TRANSPORT_PROTOCOL } from '@km/core/protocol/transport/TransportData';
-import type { TransportProtocol } from '@km/core/protocol/transport/TransportProtocol';
-import type { StatefulNode } from '@km/core/simulation/state/StatefulNode';
+} from '@netsim/core/protocol/transport/TransportAction';
+import { TRANSPORT_PROTOCOL } from '@netsim/core/protocol/transport/TransportData';
+import type { TransportProtocol } from '@netsim/core/protocol/transport/TransportProtocol';
+import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 
 export interface UdpConfig {
   mtu: number;

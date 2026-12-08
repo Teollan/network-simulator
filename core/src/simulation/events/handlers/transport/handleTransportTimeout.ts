@@ -1,9 +1,9 @@
-import { dispatchTransportActions } from '@km/core/simulation/events/handlers/transport/dispatchTransportActions';
+import { dispatchTransportActions } from '@netsim/core/simulation/events/handlers/transport/dispatchTransportActions';
 import type {
   SIMULATION_EVENT,
   SimulationEvent,
-} from '@km/core/simulation/events/SimulationEvent';
-import type { Simulation } from '@km/core/simulation/Simulation';
+} from '@netsim/core/simulation/events/SimulationEvent';
+import type { Simulation } from '@netsim/core/simulation/Simulation';
 
 export function handleTransportTimeout(
   event: SimulationEvent<typeof SIMULATION_EVENT.TRANSPORT_TIMEOUT>,

@@ -1,5 +1,5 @@
-import type { StatefulNetwork } from '@km/core/simulation/state/StatefulNetwork';
-import type { StatefulNode } from '@km/core/simulation/state/StatefulNode';
+import type { StatefulNetwork } from '@netsim/core/simulation/state/StatefulNetwork';
+import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 
 export interface RoutingOptions {
   topology: StatefulNetwork,

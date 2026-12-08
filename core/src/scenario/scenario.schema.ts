@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { topologySpecSchema } from '@km/core/network/builder/topologySpec.schema';
-import { simulationConfigSchema } from '@km/core/simulation/simulationConfig.schema';
-import { trafficGeneratorSchema } from '@km/core/traffic/generator/trafficGenerator.schema';
+import { topologySpecSchema } from '@netsim/core/network/builder/topologySpec.schema';
+import { simulationConfigSchema } from '@netsim/core/simulation/simulationConfig.schema';
+import { trafficGeneratorSchema } from '@netsim/core/traffic/generator/trafficGenerator.schema';
 
 export const scenarioSchema = z.object({
   seed: z.int('Must be a whole number').nonnegative('Must not be negative'),

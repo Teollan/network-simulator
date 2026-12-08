@@ -7,26 +7,26 @@ import {
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { AsideSection } from '@/components/editor/aside/AsideSection';
-import { FieldError } from '@/components/ui/form/FieldError';
-import { toOptionalNumber } from '@/components/editor/aside/toOptionalNumber';
-import { keyOf } from '@/components/editor/aside/tabs/topology/keyOf';
-import { TopologyRuleCard } from '@/components/editor/aside/tabs/topology/TopologyRuleCard';
-import { TopologyRuleDialog } from '@/components/editor/aside/tabs/topology/TopologyRuleDialog';
+import { AsideSection } from '@netsim/frontend/components/editor/aside/AsideSection';
+import { FieldError } from '@netsim/frontend/components/ui/form/FieldError';
+import { toOptionalNumber } from '@netsim/frontend/components/editor/aside/toOptionalNumber';
+import { keyOf } from '@netsim/frontend/components/editor/aside/tabs/topology/keyOf';
+import { TopologyRuleCard } from '@netsim/frontend/components/editor/aside/tabs/topology/TopologyRuleCard';
+import { TopologyRuleDialog } from '@netsim/frontend/components/editor/aside/tabs/topology/TopologyRuleDialog';
 import {
   makeDefaultFormValues,
   toFormValues,
-} from '@/components/editor/aside/tabs/topology/topologyRuleForm';
-import { Accordion } from '@/components/ui/Accordion';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { Label } from '@/components/ui/Label';
+} from '@netsim/frontend/components/editor/aside/tabs/topology/topologyRuleForm';
+import { Accordion } from '@netsim/frontend/components/ui/Accordion';
+import { Button } from '@netsim/frontend/components/ui/Button';
+import { Input } from '@netsim/frontend/components/ui/Input';
+import { Label } from '@netsim/frontend/components/ui/Label';
 import {
   TOPOLOGY_BUILDER_ACTION as ACTION,
   type TopologyBuilderAction,
-} from '@km/core/network/builder/TopologySpec';
-import { NODE_TYPE } from '@km/core/network/node/Node.constants';
-import { useNetworkStore } from '@/stores/useNetworkStore';
+} from '@netsim/core/network/builder/TopologySpec';
+import { NODE_TYPE } from '@netsim/core/network/node/Node.constants';
+import { useNetworkStore } from '@netsim/frontend/stores/useNetworkStore';
 
 const networkFormSchema = z.object({
   seed: z.int('Must be a whole number').nonnegative('Must not be negative').optional(),

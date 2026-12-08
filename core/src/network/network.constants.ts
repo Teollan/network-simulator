@@ -1,8 +1,8 @@
-import { LINK_MEDIUM } from '@km/core/network/Link';
+import { LINK_MEDIUM } from '@netsim/core/network/Link';
 import {
   TOPOLOGY_BUILDER_ACTION as ACTION,
   type TopologySpec,
-} from '@km/core/network/builder/TopologySpec';
+} from '@netsim/core/network/builder/TopologySpec';
 
 export const DEFAULT_WEIGHT_POOL = [3, 5, 7, 8, 11, 12, 15, 18, 21, 25];
 export const DEFAULT_ROUTERS_PER_REGION = 9;

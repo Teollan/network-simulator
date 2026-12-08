@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { TrafficGeneratorConfig } from '@km/core/traffic/generator/generator.typedefs';
+import type { TrafficGeneratorConfig } from '@netsim/core/traffic/generator/generator.typedefs';
 
 const nodeIdSchema = z.int('Pick a workstation');
 const messageSizeSchema = z.int('Must be a whole number').positive('Must be at least 1');

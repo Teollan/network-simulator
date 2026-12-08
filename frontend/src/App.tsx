@@ -1,5 +1,5 @@
-import { Editor } from '@/components/editor/Editor';
-import { Toaster } from '@/components/ui/Toaster';
+import { Editor } from '@netsim/frontend/components/editor/Editor';
+import { Toaster } from '@netsim/frontend/components/ui/Toaster';
 
 function App() {
   return (

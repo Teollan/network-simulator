@@ -1,13 +1,13 @@
-import { runScenario } from '@km/core/scenario/runScenario';
+import { runScenario } from '@netsim/core/scenario/runScenario';
 import {
   CliError,
   EXIT_CODE,
-} from '../errors.ts';
+} from '@netsim/cli/errors';
 import {
   readScenario,
   writeJson,
   type WriteOptions,
-} from '../io.ts';
+} from '@netsim/cli/io';
 
 export const REPORT_NAMES = ['traffic', 'messages', 'drops'] as const;
 

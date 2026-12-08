@@ -1,9 +1,9 @@
-import { buildScenarioNetwork } from '@km/core/scenario/runScenario';
+import { buildScenarioNetwork } from '@netsim/core/scenario/runScenario';
 import {
   readScenario,
   writeJson,
   type WriteOptions,
-} from '../io.ts';
+} from '@netsim/cli/io';
 
 export function topology(path: string, output: WriteOptions) {
   const network = buildScenarioNetwork(readScenario(path));

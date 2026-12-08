@@ -1,6 +1,6 @@
-import type { ApplicationMessage } from '@km/core/protocol/application/ApplicationData';
-import type { TransportAction } from '@km/core/protocol/transport/TransportAction';
-import type { TransportData } from '@km/core/protocol/transport/TransportData';
+import type { ApplicationMessage } from '@netsim/core/protocol/application/ApplicationData';
+import type { TransportAction } from '@netsim/core/protocol/transport/TransportAction';
+import type { TransportData } from '@netsim/core/protocol/transport/TransportData';
 
 export interface TransportProtocol {
   onSend(message: ApplicationMessage): TransportAction[];

@@ -1,11 +1,11 @@
 import {
   NETWORK_ACTION,
   type NetworkAction,
-} from '@km/core/protocol/network/NetworkAction';
-import { SIMULATION_EVENT } from '@km/core/simulation/events/SimulationEvent';
-import type { Simulation } from '@km/core/simulation/Simulation';
-import { ROUTING_DELAY } from '@km/core/simulation/simulation.constants';
-import type { StatefulNode } from '@km/core/simulation/state/StatefulNode';
+} from '@netsim/core/protocol/network/NetworkAction';
+import { SIMULATION_EVENT } from '@netsim/core/simulation/events/SimulationEvent';
+import type { Simulation } from '@netsim/core/simulation/Simulation';
+import { ROUTING_DELAY } from '@netsim/core/simulation/simulation.constants';
+import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 
 export function dispatchNetworkActions(
   actions: NetworkAction[],

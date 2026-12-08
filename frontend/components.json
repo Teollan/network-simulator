@@ -13,11 +13,11 @@
   "iconLibrary": "lucide",
   "rtl": false,
   "aliases": {
-    "components": "@/components",
-    "utils": "@/lib/utils",
-    "ui": "@/components/ui",
-    "lib": "@/lib",
-    "hooks": "@/hooks"
+    "components": "@netsim/frontend/components",
+    "utils": "@netsim/frontend/lib/utils",
+    "ui": "@netsim/frontend/components/ui",
+    "lib": "@netsim/frontend/lib",
+    "hooks": "@netsim/frontend/hooks"
   },
   "menuColor": "default",
   "menuAccent": "subtle",

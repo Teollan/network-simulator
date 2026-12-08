@@ -19,16 +19,16 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react';
-import type { NetworkData } from '@km/core/protocol/network/NetworkData';
+import type { NetworkData } from '@netsim/core/protocol/network/NetworkData';
 import {
   TRANSPORT_PROTOCOL,
   type TransportData,
   type TransportProtocolKind,
-} from '@km/core/protocol/transport/TransportData';
+} from '@netsim/core/protocol/transport/TransportData';
 import {
   SIMULATION_EVENT,
   type SimulationEvent,
-} from '@km/core/simulation/events/SimulationEvent';
+} from '@netsim/core/simulation/events/SimulationEvent';
 
 export interface EventDescription {
   icon: LucideIcon;

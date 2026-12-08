@@ -1,12 +1,12 @@
-import { Aside } from '@/components/editor/aside/Aside';
-import { Canvas } from '@/components/editor/canvas/Canvas';
-import { Timeline } from '@/components/editor/timeline/Timeline';
-import { Toolbar } from '@/components/editor/toolbar/Toolbar';
+import { Aside } from '@netsim/frontend/components/editor/aside/Aside';
+import { Canvas } from '@netsim/frontend/components/editor/canvas/Canvas';
+import { Timeline } from '@netsim/frontend/components/editor/timeline/Timeline';
+import { Toolbar } from '@netsim/frontend/components/editor/toolbar/Toolbar';
 import {
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
-} from '@/components/ui/Resizable';
+} from '@netsim/frontend/components/ui/Resizable';
 
 export const Editor = () => (
   <ResizablePanelGroup

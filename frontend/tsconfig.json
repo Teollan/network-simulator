@@ -2,7 +2,7 @@
   "files": [],
   "compilerOptions": {
     "paths": {
-      "@/*": ["./src/*"]
+      "@netsim/frontend/*": ["./src/*"]
     }
   },
   "references": [

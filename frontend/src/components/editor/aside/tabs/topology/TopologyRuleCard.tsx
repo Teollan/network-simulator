@@ -7,15 +7,15 @@ import {
 import {
   describeTopologyRule,
   summarizeTopologyRule,
-} from '@/components/editor/aside/tabs/topology/describeTopologyRule';
+} from '@netsim/frontend/components/editor/aside/tabs/topology/describeTopologyRule';
 import {
   AccordionContent,
   AccordionHeader,
   AccordionItem,
   AccordionTrigger,
-} from '@/components/ui/Accordion';
-import { Button } from '@/components/ui/Button';
-import type { TopologyBuilderAction } from '@km/core/network/builder/TopologySpec';
+} from '@netsim/frontend/components/ui/Accordion';
+import { Button } from '@netsim/frontend/components/ui/Button';
+import type { TopologyBuilderAction } from '@netsim/core/network/builder/TopologySpec';
 
 interface TopologyRuleCardProps {
   value: string;

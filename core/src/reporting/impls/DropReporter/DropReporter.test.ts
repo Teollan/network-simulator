@@ -3,10 +3,10 @@ import {
   expect,
   it,
 } from 'vitest';
-import { TRANSPORT_PROTOCOL } from '@km/core/protocol/transport/TransportData';
-import { DropReporter } from '@km/core/reporting/impls/DropReporter/DropReporter';
-import { runSingleLink } from '@km/core/testing/runSingleLink';
-import { PACKET_DROP_REASON } from '@km/core/simulation/events/SimulationEvent';
+import { TRANSPORT_PROTOCOL } from '@netsim/core/protocol/transport/TransportData';
+import { DropReporter } from '@netsim/core/reporting/impls/DropReporter/DropReporter';
+import { runSingleLink } from '@netsim/core/testing/runSingleLink';
+import { PACKET_DROP_REASON } from '@netsim/core/simulation/events/SimulationEvent';
 
 describe('DropReporter', () => {
   describe('with TCP over a lossy line', () => {

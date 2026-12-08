@@ -3,7 +3,7 @@ import {
   expect,
   it,
 } from 'vitest';
-import { PriorityQueue } from '@km/core/util/PriorityQueue/PriorityQueue';
+import { PriorityQueue } from '@netsim/core/util/PriorityQueue/PriorityQueue';
 
 const drain = <T>(queue: PriorityQueue<T>): T[] => {
   const result: T[] = [];

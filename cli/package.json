@@ -1,10 +1,13 @@
 {
-  "name": "@km/cli",
+  "name": "@netsim/cli",
   "private": true,
   "version": "0.0.0",
   "type": "module",
   "bin": {
     "km-sim": "./src/main.ts"
+  },
+  "exports": {
+    "./*": "./src/*.ts"
   },
   "scripts": {
     "start": "node src/main.ts",
@@ -12,7 +15,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@km/core": "*"
+    "@netsim/core": "*"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

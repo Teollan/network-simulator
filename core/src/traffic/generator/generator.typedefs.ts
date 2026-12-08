@@ -1,4 +1,4 @@
-import type { Transmission } from '@km/core/traffic/Transmission';
+import type { Transmission } from '@netsim/core/traffic/Transmission';
 
 export interface TrafficConfig {
   generators: TrafficGeneratorConfig[];

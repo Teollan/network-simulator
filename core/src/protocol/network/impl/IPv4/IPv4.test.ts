@@ -7,25 +7,25 @@ import {
 import {
   NETWORK_ACTION,
   type NetworkAction,
-} from '@km/core/protocol/network/NetworkAction';
-import type { NetworkData } from '@km/core/protocol/network/NetworkData';
+} from '@netsim/core/protocol/network/NetworkAction';
+import type { NetworkData } from '@netsim/core/protocol/network/NetworkData';
 import {
   IPv4,
   IPV4_HEADER_LENGTH,
-} from '@km/core/protocol/network/impl/IPv4/IPv4';
+} from '@netsim/core/protocol/network/impl/IPv4/IPv4';
 import {
   type TransportData,
   TRANSPORT_PROTOCOL,
-} from '@km/core/protocol/transport/TransportData';
-import type { TcpSegment } from '@km/core/protocol/transport/impl/TCP/TCP';
+} from '@netsim/core/protocol/transport/TransportData';
+import type { TcpSegment } from '@netsim/core/protocol/transport/impl/TCP/TCP';
 import {
   UDP_HEADER_LENGTH,
   type UdpDatagram,
-} from '@km/core/protocol/transport/impl/UDP/UDP';
-import type { RoutingPolicy } from '@km/core/routing/RoutingPolicy';
-import { PACKET_DROP_REASON } from '@km/core/simulation/events/SimulationEvent';
-import type { StatefulNetwork } from '@km/core/simulation/state/StatefulNetwork';
-import type { StatefulNode } from '@km/core/simulation/state/StatefulNode';
+} from '@netsim/core/protocol/transport/impl/UDP/UDP';
+import type { RoutingPolicy } from '@netsim/core/routing/RoutingPolicy';
+import { PACKET_DROP_REASON } from '@netsim/core/simulation/events/SimulationEvent';
+import type { StatefulNetwork } from '@netsim/core/simulation/state/StatefulNetwork';
+import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 
 // Spec for the IPv4-like protocol (RFC 791, forwarding rules from RFC 1812):
 // - the source sends without touching TTL; every router decrements it by one before forwarding

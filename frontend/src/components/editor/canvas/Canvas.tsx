@@ -17,13 +17,13 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { LoaderCircle } from 'lucide-react';
-import FloatingEdge from '@/components/editor/canvas/edge/FloatingEdge';
-import { networkNodeToFlowNode } from '@/modules/graph/model/networkNodeToFlowNode';
-import { networkLinkToFlowEdge } from '@/modules/graph/model/networkLinkToFlowEdge';
-import { EDGE_TYPE } from '@/components/editor/canvas/edge/edge.constants';
-import { useNetworkStore } from '@/stores/useNetworkStore';
-import { NODE_TYPES } from '@/components/editor/canvas/node/node.constants';
-import { PacketsSync } from '@/components/editor/canvas/PacketsSync';
+import FloatingEdge from '@netsim/frontend/components/editor/canvas/edge/FloatingEdge';
+import { networkNodeToFlowNode } from '@netsim/frontend/modules/graph/model/networkNodeToFlowNode';
+import { networkLinkToFlowEdge } from '@netsim/frontend/modules/graph/model/networkLinkToFlowEdge';
+import { EDGE_TYPE } from '@netsim/frontend/components/editor/canvas/edge/edge.constants';
+import { useNetworkStore } from '@netsim/frontend/stores/useNetworkStore';
+import { NODE_TYPES } from '@netsim/frontend/components/editor/canvas/node/node.constants';
+import { PacketsSync } from '@netsim/frontend/components/editor/canvas/PacketsSync';
 
 const EDGE_TYPES = {
   [EDGE_TYPE.GROUND_CONNECTION]: FloatingEdge,

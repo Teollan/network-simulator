@@ -1,5 +1,5 @@
-import type { NetworkData } from '@km/core/protocol/network/NetworkData';
-import type { StatefulNode } from '@km/core/simulation/state/StatefulNode';
+import type { NetworkData } from '@netsim/core/protocol/network/NetworkData';
+import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 
 export interface Frame {
   data: NetworkData;

@@ -3,8 +3,8 @@ import {
   type Link,
   type LinkMedium,
   type LinkType,
-} from '@km/core/network/Link';
-import type { StatefulNode } from '@km/core/simulation/state/StatefulNode';
+} from '@netsim/core/network/Link';
+import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 
 export type IsBusy = boolean | {
   direct: boolean,

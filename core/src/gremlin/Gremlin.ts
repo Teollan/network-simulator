@@ -1,5 +1,5 @@
-import type { Frame } from '@km/core/traffic/Frame';
-import { countBits } from '@km/core/traffic/traffic.helpers';
+import type { Frame } from '@netsim/core/traffic/Frame';
+import { countBits } from '@netsim/core/traffic/traffic.helpers';
 import { Random } from 'random';
 
 export class Gremlin {

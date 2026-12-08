@@ -1,14 +1,14 @@
-import type { Node } from '@km/core/network/node/Node';
+import type { Node } from '@netsim/core/network/node/Node';
 import type {
   BufferSize,
   NodeType,
-} from '@km/core/network/node/Node.typedefs';
-import type { NetworkProtocol } from '@km/core/protocol/network/NetworkProtocol';
-import type { TransportProtocol } from '@km/core/protocol/transport/TransportProtocol';
-import type { StatefulLink } from '@km/core/simulation/state/StatefulLink';
-import type { StatefulNetwork } from '@km/core/simulation/state/StatefulNetwork';
-import type { Frame } from '@km/core/traffic/Frame';
-import { Queue } from '@km/core/util/Queue';
+} from '@netsim/core/network/node/Node.typedefs';
+import type { NetworkProtocol } from '@netsim/core/protocol/network/NetworkProtocol';
+import type { TransportProtocol } from '@netsim/core/protocol/transport/TransportProtocol';
+import type { StatefulLink } from '@netsim/core/simulation/state/StatefulLink';
+import type { StatefulNetwork } from '@netsim/core/simulation/state/StatefulNetwork';
+import type { Frame } from '@netsim/core/traffic/Frame';
+import { Queue } from '@netsim/core/util/Queue';
 
 export interface Stack {
   transport: () => TransportProtocol;

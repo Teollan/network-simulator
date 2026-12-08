@@ -1,13 +1,13 @@
 import {
   SIMULATION_EVENT,
   type SimulationEvent,
-} from '@km/core/simulation/events/SimulationEvent';
-import type { Simulation } from '@km/core/simulation/Simulation';
+} from '@netsim/core/simulation/events/SimulationEvent';
+import type { Simulation } from '@netsim/core/simulation/Simulation';
 import {
   BANDWIDTH_FACTOR,
   PROPAGATION_DELAY_BY_MEDIUM,
-} from '@km/core/simulation/simulation.constants';
-import { countBits } from '@km/core/traffic/traffic.helpers';
+} from '@netsim/core/simulation/simulation.constants';
+import { countBits } from '@netsim/core/traffic/traffic.helpers';
 
 export function handlePhysicalTxStart(
   event: SimulationEvent<typeof SIMULATION_EVENT.PHYSICAL_TX_START>,

@@ -6,35 +6,35 @@ import {
   type Control,
 } from 'react-hook-form';
 import { z } from 'zod';
-import { FieldError } from '@/components/ui/form/FieldError';
-import { NumberField } from '@/components/ui/form/NumberField';
+import { FieldError } from '@netsim/frontend/components/ui/form/FieldError';
+import { NumberField } from '@netsim/frontend/components/ui/form/NumberField';
 import {
   ALL_MEDIA,
   TOPOLOGY_RULE_KIND_LABEL,
   toAction,
   type TopologyRuleFormValues,
-} from '@/components/editor/aside/tabs/topology/topologyRuleForm';
-import { Button } from '@/components/ui/Button';
+} from '@netsim/frontend/components/editor/aside/tabs/topology/topologyRuleForm';
+import { Button } from '@netsim/frontend/components/ui/Button';
 import {
   DialogClose,
   DialogFooter,
-} from '@/components/ui/Dialog';
-import { Input } from '@/components/ui/Input';
-import { Label } from '@/components/ui/Label';
+} from '@netsim/frontend/components/ui/Dialog';
+import { Input } from '@netsim/frontend/components/ui/Input';
+import { Label } from '@netsim/frontend/components/ui/Label';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/Select';
-import { LINK_MEDIUM } from '@km/core/network/Link';
+} from '@netsim/frontend/components/ui/Select';
+import { LINK_MEDIUM } from '@netsim/core/network/Link';
 import {
   TOPOLOGY_BUILDER_ACTION as ACTION,
   type TopologyBuilderAction,
   type TopologyBuilderActionKind,
-} from '@km/core/network/builder/TopologySpec';
-import { topologyBuilderActionSchema } from '@km/core/network/builder/topologySpec.schema';
+} from '@netsim/core/network/builder/TopologySpec';
+import { topologyBuilderActionSchema } from '@netsim/core/network/builder/topologySpec.schema';
 
 const RULE_KINDS = Object.values(ACTION) as TopologyBuilderActionKind[];
 

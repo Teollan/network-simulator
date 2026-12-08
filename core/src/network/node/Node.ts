@@ -1,7 +1,7 @@
 import type {
   BufferSize,
   NodeType,
-} from '@km/core/network/node/Node.typedefs';
+} from '@netsim/core/network/node/Node.typedefs';
 
 export interface Node {
   id: number;

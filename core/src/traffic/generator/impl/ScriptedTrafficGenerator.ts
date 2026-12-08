@@ -1,5 +1,5 @@
-import type { TrafficGenerator } from '@km/core/traffic/generator/TrafficGenerator';
-import type { Transmission } from '@km/core/traffic/Transmission';
+import type { TrafficGenerator } from '@netsim/core/traffic/generator/TrafficGenerator';
+import type { Transmission } from '@netsim/core/traffic/Transmission';
 
 export interface ScriptedTrafficGeneratorConfig {
   sourceId: number;

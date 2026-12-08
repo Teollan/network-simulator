@@ -2,8 +2,8 @@ import {
   PACKET_DROP_REASON,
   SIMULATION_EVENT,
   type SimulationEvent,
-} from '@km/core/simulation/events/SimulationEvent';
-import type { Simulation } from '@km/core/simulation/Simulation';
+} from '@netsim/core/simulation/events/SimulationEvent';
+import type { Simulation } from '@netsim/core/simulation/Simulation';
 
 export function handleDataLinkForward(
   event: SimulationEvent<typeof SIMULATION_EVENT.DATA_LINK_FORWARD>,

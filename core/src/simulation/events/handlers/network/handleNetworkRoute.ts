@@ -1,9 +1,9 @@
 import {
   SIMULATION_EVENT,
   type SimulationEvent,
-} from '@km/core/simulation/events/SimulationEvent';
-import type { Simulation } from '@km/core/simulation/Simulation';
-import { dispatchNetworkActions } from '@km/core/simulation/events/handlers/network/dispatchNetworkActions';
+} from '@netsim/core/simulation/events/SimulationEvent';
+import type { Simulation } from '@netsim/core/simulation/Simulation';
+import { dispatchNetworkActions } from '@netsim/core/simulation/events/handlers/network/dispatchNetworkActions';
 
 export function handleNetworkRoute(
   event: SimulationEvent<typeof SIMULATION_EVENT.NETWORK_ROUTE>,

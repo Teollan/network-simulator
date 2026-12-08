@@ -4,35 +4,35 @@ import {
   Controller,
   useForm,
 } from 'react-hook-form';
-import { AsideSection } from '@/components/editor/aside/AsideSection';
-import { FieldError } from '@/components/ui/form/FieldError';
-import { toOptionalNumber } from '@/components/editor/aside/toOptionalNumber';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { Label } from '@/components/ui/Label';
+import { AsideSection } from '@netsim/frontend/components/editor/aside/AsideSection';
+import { FieldError } from '@netsim/frontend/components/ui/form/FieldError';
+import { toOptionalNumber } from '@netsim/frontend/components/editor/aside/toOptionalNumber';
+import { Button } from '@netsim/frontend/components/ui/Button';
+import { Input } from '@netsim/frontend/components/ui/Input';
+import { Label } from '@netsim/frontend/components/ui/Label';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/Select';
+} from '@netsim/frontend/components/ui/Select';
 import {
   TRANSPORT_PROTOCOL,
   TRANSPORT_PROTOCOL_LABEL,
   type TransportProtocolKind,
-} from '@km/core/protocol/transport/TransportData';
+} from '@netsim/core/protocol/transport/TransportData';
 import {
   ROUTING_POLICY,
   ROUTING_POLICY_LABEL,
   type RoutingPolicyKind,
-} from '@km/core/routing/routing.constants';
+} from '@netsim/core/routing/routing.constants';
 import {
   simulationConfigSchema,
   type SimulationConfig,
-} from '@km/core/simulation/simulationConfig.schema';
-import { useNetworkStore } from '@/stores/useNetworkStore';
-import { useSimulationStore } from '@/stores/useSimulationStore';
+} from '@netsim/core/simulation/simulationConfig.schema';
+import { useNetworkStore } from '@netsim/frontend/stores/useNetworkStore';
+import { useSimulationStore } from '@netsim/frontend/stores/useSimulationStore';
 
 const TRANSPORT_PROTOCOL_IDS = Object.values(TRANSPORT_PROTOCOL) as TransportProtocolKind[];
 const ROUTING_POLICY_IDS = Object.values(ROUTING_POLICY) as RoutingPolicyKind[];

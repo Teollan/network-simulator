@@ -1,5 +1,5 @@
-import { RouterNode } from '@/components/editor/canvas/node/RouterNode';
-import { WorkstationNode } from '@/components/editor/canvas/node/WorkstationNode';
+import { RouterNode } from '@netsim/frontend/components/editor/canvas/node/RouterNode';
+import { WorkstationNode } from '@netsim/frontend/components/editor/canvas/node/WorkstationNode';
 
 export const NODE_TYPE = {
   ROUTER: 'router',

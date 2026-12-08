@@ -6,15 +6,15 @@ import {
   describeTrafficGenerator,
   summarizeTrafficGenerator,
   type NodeLabelFn,
-} from '@/components/editor/aside/tabs/traffic/describeTrafficGenerator';
+} from '@netsim/frontend/components/editor/aside/tabs/traffic/describeTrafficGenerator';
 import {
   AccordionContent,
   AccordionHeader,
   AccordionItem,
   AccordionTrigger,
-} from '@/components/ui/Accordion';
-import { Button } from '@/components/ui/Button';
-import type { TrafficGeneratorEntry } from '@/stores/useTrafficStore';
+} from '@netsim/frontend/components/ui/Accordion';
+import { Button } from '@netsim/frontend/components/ui/Button';
+import type { TrafficGeneratorEntry } from '@netsim/frontend/stores/useTrafficStore';
 
 interface TrafficGeneratorCardProps {
   entry: TrafficGeneratorEntry;

@@ -3,18 +3,18 @@ import {
   expect,
   it,
 } from 'vitest';
-import { TRANSPORT_PROTOCOL } from '@km/core/protocol/transport/TransportData';
-import { DEFAULT_TOPOLOGY_SPEC } from '@km/core/network/network.constants';
-import { NODE_TYPE } from '@km/core/network/node/Node.constants';
-import { ROUTING_POLICY } from '@km/core/routing/routing.constants';
+import { TRANSPORT_PROTOCOL } from '@netsim/core/protocol/transport/TransportData';
+import { DEFAULT_TOPOLOGY_SPEC } from '@netsim/core/network/network.constants';
+import { NODE_TYPE } from '@netsim/core/network/node/Node.constants';
+import { ROUTING_POLICY } from '@netsim/core/routing/routing.constants';
 import {
   buildScenarioNetwork,
   runScenario,
-} from '@km/core/scenario/runScenario';
+} from '@netsim/core/scenario/runScenario';
 import {
   scenarioSchema,
   type Scenario,
-} from '@km/core/scenario/scenario.schema';
+} from '@netsim/core/scenario/scenario.schema';
 
 // The variant's network with Poisson traffic from every workstation, cut short so the tests stay fast
 const makeScenario = (overrides: Partial<Scenario['simulation']> = {}): Scenario => {

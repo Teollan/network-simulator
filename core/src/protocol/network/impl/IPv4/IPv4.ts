@@ -1,18 +1,18 @@
 import {
   NETWORK_ACTION,
   type NetworkAction,
-} from '@km/core/protocol/network/NetworkAction';
-import type { NetworkData } from '@km/core/protocol/network/NetworkData';
+} from '@netsim/core/protocol/network/NetworkAction';
+import type { NetworkData } from '@netsim/core/protocol/network/NetworkData';
 import type {
   NetworkProtocol,
   NetworkReceptionContext,
   NetworkRoutingContext,
-} from '@km/core/protocol/network/NetworkProtocol';
-import type { TransportData } from '@km/core/protocol/transport/TransportData';
-import type { RoutingPolicy } from '@km/core/routing/RoutingPolicy';
-import { PACKET_DROP_REASON } from '@km/core/simulation/events/SimulationEvent';
-import type { StatefulNode } from '@km/core/simulation/state/StatefulNode';
-import { Serial } from '@km/core/util/Serial';
+} from '@netsim/core/protocol/network/NetworkProtocol';
+import type { TransportData } from '@netsim/core/protocol/transport/TransportData';
+import type { RoutingPolicy } from '@netsim/core/routing/RoutingPolicy';
+import { PACKET_DROP_REASON } from '@netsim/core/simulation/events/SimulationEvent';
+import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
+import { Serial } from '@netsim/core/util/Serial';
 
 export const IPV4_HEADER_LENGTH = 20; // bytes, without options
 

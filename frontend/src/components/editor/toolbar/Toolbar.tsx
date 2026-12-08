@@ -8,19 +8,19 @@ import {
   StepForward,
   Zap,
 } from 'lucide-react';
-import { PLAYBACK_SPEEDS } from '@/components/editor/toolbar/toolbar.constants';
-import { Button } from '@/components/ui/Button';
+import { PLAYBACK_SPEEDS } from '@netsim/frontend/components/editor/toolbar/toolbar.constants';
+import { Button } from '@netsim/frontend/components/ui/Button';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/Select';
-import { Separator } from '@/components/ui/Separator';
-import { useNetworkStore } from '@/stores/useNetworkStore';
-import { usePlaybackStore } from '@/stores/usePlaybackStore';
-import { useSimulationStore } from '@/stores/useSimulationStore';
+} from '@netsim/frontend/components/ui/Select';
+import { Separator } from '@netsim/frontend/components/ui/Separator';
+import { useNetworkStore } from '@netsim/frontend/stores/useNetworkStore';
+import { usePlaybackStore } from '@netsim/frontend/stores/usePlaybackStore';
+import { useSimulationStore } from '@netsim/frontend/stores/useSimulationStore';
 
 export const Toolbar = () => {
   const {

@@ -1,40 +1,40 @@
-import type { Network } from '@km/core/network/Network';
+import type { Network } from '@netsim/core/network/Network';
 import {
   byTimeAndSerial,
   SIMULATION_EVENT,
   type RelativeSimulationEvent,
   type SimulationEvent,
   type SimulationEventKind,
-} from '@km/core/simulation/events/SimulationEvent';
-import { PriorityQueue } from '@km/core/util/PriorityQueue/PriorityQueue';
-import { StatefulNetwork } from '@km/core/simulation/state/StatefulNetwork';
-import { handleApplicationSend } from '@km/core/simulation/events/handlers/application/handleApplicationSend';
-import { pollTrafficGenerator } from '@km/core/simulation/events/handlers/application/pollTrafficGenerator';
-import { handleApplicationReceive } from '@km/core/simulation/events/handlers/application/handleApplicationReceive';
-import { handleNetworkSend } from '@km/core/simulation/events/handlers/network/handleNetworkSend';
-import { handleNetworkReceive } from '@km/core/simulation/events/handlers/network/handleNetworkReceive';
-import { handleNetworkDrop } from '@km/core/simulation/events/handlers/network/handleNetworkDrop';
-import { handleDataLinkForward } from '@km/core/simulation/events/handlers/data-link/handleDataLinkForward';
-import { handleDataLinkReceive } from '@km/core/simulation/events/handlers/data-link/handleDataLinkReceive';
-import { Serial } from '@km/core/util/Serial';
-import type { SimulationEventHandler } from '@km/core/simulation/events/handlers/handlers.typedef';
-import { MessageFactory } from '@km/core/traffic/MessageFactory';
+} from '@netsim/core/simulation/events/SimulationEvent';
+import { PriorityQueue } from '@netsim/core/util/PriorityQueue/PriorityQueue';
+import { StatefulNetwork } from '@netsim/core/simulation/state/StatefulNetwork';
+import { handleApplicationSend } from '@netsim/core/simulation/events/handlers/application/handleApplicationSend';
+import { pollTrafficGenerator } from '@netsim/core/simulation/events/handlers/application/pollTrafficGenerator';
+import { handleApplicationReceive } from '@netsim/core/simulation/events/handlers/application/handleApplicationReceive';
+import { handleNetworkSend } from '@netsim/core/simulation/events/handlers/network/handleNetworkSend';
+import { handleNetworkReceive } from '@netsim/core/simulation/events/handlers/network/handleNetworkReceive';
+import { handleNetworkDrop } from '@netsim/core/simulation/events/handlers/network/handleNetworkDrop';
+import { handleDataLinkForward } from '@netsim/core/simulation/events/handlers/data-link/handleDataLinkForward';
+import { handleDataLinkReceive } from '@netsim/core/simulation/events/handlers/data-link/handleDataLinkReceive';
+import { Serial } from '@netsim/core/util/Serial';
+import type { SimulationEventHandler } from '@netsim/core/simulation/events/handlers/handlers.typedef';
+import { MessageFactory } from '@netsim/core/traffic/MessageFactory';
 import { Random } from 'random';
-import type { TrafficConfig } from '@km/core/traffic/generator/generator.typedefs';
-import type { TrafficGenerator } from '@km/core/traffic/generator/TrafficGenerator';
-import { makeTrafficGenerator } from '@km/core/traffic/generator/makeTrafficGenerator';
-import { Gremlin } from '@km/core/gremlin/Gremlin';
-import { handlePhysicalCorruption } from '@km/core/simulation/events/handlers/physical/handlePhysicalCorruption';
-import { handlePhysicalTxStart } from '@km/core/simulation/events/handlers/physical/handlePhysicalTxStart';
-import { handlePhysicalTxEnd } from '@km/core/simulation/events/handlers/physical/handlePhysicalTxEnd';
-import { handlePhysicalRxEnd } from '@km/core/simulation/events/handlers/physical/handlePhysicalRxEnd';
-import { handleDataLinkPump } from '@km/core/simulation/events/handlers/data-link/handleDataLinkPump';
-import { handleNetworkRoute } from '@km/core/simulation/events/handlers/network/handleNetworkRoute';
-import { handleTransportSend } from '@km/core/simulation/events/handlers/transport/handleTransportSend';
-import { handleTransportReceive } from '@km/core/simulation/events/handlers/transport/handleTransportReceive';
-import { handleTransportTimeout } from '@km/core/simulation/events/handlers/transport/handleTransportTimeout';
-import type { Stack } from '@km/core/simulation/state/StatefulNode';
-import type { SimulationObserver } from '@km/core/simulation/SimulationObserver';
+import type { TrafficConfig } from '@netsim/core/traffic/generator/generator.typedefs';
+import type { TrafficGenerator } from '@netsim/core/traffic/generator/TrafficGenerator';
+import { makeTrafficGenerator } from '@netsim/core/traffic/generator/makeTrafficGenerator';
+import { Gremlin } from '@netsim/core/gremlin/Gremlin';
+import { handlePhysicalCorruption } from '@netsim/core/simulation/events/handlers/physical/handlePhysicalCorruption';
+import { handlePhysicalTxStart } from '@netsim/core/simulation/events/handlers/physical/handlePhysicalTxStart';
+import { handlePhysicalTxEnd } from '@netsim/core/simulation/events/handlers/physical/handlePhysicalTxEnd';
+import { handlePhysicalRxEnd } from '@netsim/core/simulation/events/handlers/physical/handlePhysicalRxEnd';
+import { handleDataLinkPump } from '@netsim/core/simulation/events/handlers/data-link/handleDataLinkPump';
+import { handleNetworkRoute } from '@netsim/core/simulation/events/handlers/network/handleNetworkRoute';
+import { handleTransportSend } from '@netsim/core/simulation/events/handlers/transport/handleTransportSend';
+import { handleTransportReceive } from '@netsim/core/simulation/events/handlers/transport/handleTransportReceive';
+import { handleTransportTimeout } from '@netsim/core/simulation/events/handlers/transport/handleTransportTimeout';
+import type { Stack } from '@netsim/core/simulation/state/StatefulNode';
+import type { SimulationObserver } from '@netsim/core/simulation/SimulationObserver';
 
 export interface SimulationConfig {
   seed: number;

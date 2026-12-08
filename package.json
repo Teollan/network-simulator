@@ -1,5 +1,5 @@
 {
-  "name": "km-curs",
+  "name": "network-simulator",
   "private": true,
   "workspaces": [
     "core",
@@ -7,7 +7,7 @@
     "cli"
   ],
   "scripts": {
-    "test": "npm run test -w @km/core",
+    "test": "npm run test -w @netsim/core",
     "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "sim": "node cli/src/main.ts"

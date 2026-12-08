@@ -3,9 +3,9 @@ import {
   expect,
   it,
 } from 'vitest';
-import { TRANSPORT_PROTOCOL } from '@km/core/protocol/transport/TransportData';
-import { TraceReporter } from '@km/core/reporting/impls/TraceReporter/TraceReporter';
-import { runSingleLink } from '@km/core/testing/runSingleLink';
+import { TRANSPORT_PROTOCOL } from '@netsim/core/protocol/transport/TransportData';
+import { TraceReporter } from '@netsim/core/reporting/impls/TraceReporter/TraceReporter';
+import { runSingleLink } from '@netsim/core/testing/runSingleLink';
 
 describe('TraceReporter', () => {
   it('should record every event that happened, in order', () => {

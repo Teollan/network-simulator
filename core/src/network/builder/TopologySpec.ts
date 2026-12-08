@@ -1,4 +1,4 @@
-import type { LinkMedium } from '@km/core/network/Link';
+import type { LinkMedium } from '@netsim/core/network/Link';
 
 export const TOPOLOGY_BUILDER_ACTION = {
   CREATE_REGION: 'create-region',

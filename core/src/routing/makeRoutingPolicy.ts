@@ -1,9 +1,9 @@
-import { HotPotatoRP } from '@km/core/routing/HotPotatoRP';
+import { HotPotatoRP } from '@netsim/core/routing/HotPotatoRP';
 import {
   LocalAdaptiveRP,
   type LocalAdaptiveRPConfig,
-} from '@km/core/routing/LocalAdaptiveRP/LocalAdaptiveRP';
-import { ROUTING_POLICY } from '@km/core/routing/routing.constants';
+} from '@netsim/core/routing/LocalAdaptiveRP/LocalAdaptiveRP';
+import { ROUTING_POLICY } from '@netsim/core/routing/routing.constants';
 import { Random } from 'random';
 
 // policy-specific options are optional, each policy falls back to its own defaults

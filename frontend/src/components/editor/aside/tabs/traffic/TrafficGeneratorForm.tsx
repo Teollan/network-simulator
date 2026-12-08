@@ -10,33 +10,33 @@ import {
   useWatch,
 } from 'react-hook-form';
 import { z } from 'zod';
-import { FieldError } from '@/components/ui/form/FieldError';
-import { NumberField } from '@/components/ui/form/NumberField';
+import { FieldError } from '@netsim/frontend/components/ui/form/FieldError';
+import { NumberField } from '@netsim/frontend/components/ui/form/NumberField';
 import {
   DEFAULT_MESSAGE_SIZE,
   TRAFFIC_GENERATOR_KIND_LABEL,
   type TrafficGeneratorFormValues,
-} from '@/components/editor/aside/tabs/traffic/trafficGeneratorForm';
-import { Button } from '@/components/ui/Button';
+} from '@netsim/frontend/components/editor/aside/tabs/traffic/trafficGeneratorForm';
+import { Button } from '@netsim/frontend/components/ui/Button';
 import {
   DialogClose,
   DialogFooter,
-} from '@/components/ui/Dialog';
-import { Input } from '@/components/ui/Input';
-import { Label } from '@/components/ui/Label';
+} from '@netsim/frontend/components/ui/Dialog';
+import { Input } from '@netsim/frontend/components/ui/Input';
+import { Label } from '@netsim/frontend/components/ui/Label';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/Select';
-import type { Node } from '@km/core/network/node/Node';
+} from '@netsim/frontend/components/ui/Select';
+import type { Node } from '@netsim/core/network/node/Node';
 import type {
   TrafficGeneratorConfig,
   TrafficGeneratorKind,
-} from '@km/core/traffic/generator/generator.typedefs';
-import { trafficGeneratorSchema } from '@km/core/traffic/generator/trafficGenerator.schema';
+} from '@netsim/core/traffic/generator/generator.typedefs';
+import { trafficGeneratorSchema } from '@netsim/core/traffic/generator/trafficGenerator.schema';
 
 // The form holds every kind's fields at once (see TrafficGeneratorFormValues), a superset
 // of the schema's input; the schema picks the chosen kind's fields and strips the rest

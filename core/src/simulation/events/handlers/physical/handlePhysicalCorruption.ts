@@ -1,8 +1,8 @@
 import type {
   SIMULATION_EVENT,
   SimulationEvent,
-} from '@km/core/simulation/events/SimulationEvent';
-import type { Simulation } from '@km/core/simulation/Simulation';
+} from '@netsim/core/simulation/events/SimulationEvent';
+import type { Simulation } from '@netsim/core/simulation/Simulation';
 
 export function handlePhysicalCorruption(
   event: SimulationEvent<typeof SIMULATION_EVENT.PHYSICAL_CORRUPTION>,
