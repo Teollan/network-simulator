@@ -1,4 +1,4 @@
-import type { Frame } from '@netsim/core/traffic/Frame';
+import type { DataLinkData } from '@netsim/core/protocol/data-link/DataLinkData';
 import { countBits } from '@netsim/core/traffic/traffic.helpers';
 import { Random } from 'random';
 
@@ -9,7 +9,7 @@ export class Gremlin {
     this.random = new Random(`${seed}/gremlin`);
   }
 
-  public rollForCorruption(frame: Frame) {
+  public rollForCorruption(frame: DataLinkData) {
     const link = frame.source.getLinkTo(frame.destination);
     const ber = link.bitErrorRate;
     const bits = countBits(frame);

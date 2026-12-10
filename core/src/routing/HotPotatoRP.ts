@@ -29,9 +29,9 @@ export class HotPotatoRP implements RoutingPolicy {
 
     const getBufferLength = (candidate: StatefulNode) => {
       const link = host.getLinkTo(candidate);
-      const buffer = host.getBufferTo(candidate);
+      const queueLength = host.dataLinkProtocol.getQueueLength(candidate);
 
-      return buffer.length + (link.isBusy ? 1 : 0);
+      return queueLength + (link.isBusy ? 1 : 0);
     };
 
     const bestCandidate = this.random.shuffle(candidates).sort((a, b) => (

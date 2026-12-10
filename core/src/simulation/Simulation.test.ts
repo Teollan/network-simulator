@@ -20,6 +20,7 @@ import {
   TRANSPORT_PROTOCOL,
   type TransportProtocolKind,
 } from '@netsim/core/protocol/transport/TransportData';
+import { getEthernet2FrameLength } from '@netsim/core/protocol/data-link/impl/Ethernet2/Ethernet2';
 import { IPV4_HEADER_LENGTH } from '@netsim/core/protocol/network/impl/IPv4/IPv4';
 import type { IPv4Packet } from '@netsim/core/protocol/network/impl/IPv4/IPv4Packet';
 import { UDP_HEADER_LENGTH } from '@netsim/core/protocol/transport/impl/UDP/UDP';
@@ -36,7 +37,7 @@ import {
   ROUTING_DELAY,
   TURNAROUND_DELAY,
 } from '@netsim/core/simulation/simulation.constants';
-import type { Frame } from '@netsim/core/traffic/Frame';
+import type { DataLinkData } from '@netsim/core/protocol/data-link/DataLinkData';
 import type { TrafficGeneratorConfig } from '@netsim/core/traffic/generator/generator.typedefs';
 
 const MTU = 128; // bytes
@@ -635,8 +636,8 @@ describe('Simulation: poisson traffic', () => {
 describe('Simulation: link timing', () => {
   const WEIGHT = 5;
 
-  // every test message is one packet of the same size
-  const TRANSMISSION_TIME = (PACKET_SIZE * 8 * WEIGHT) / BANDWIDTH_FACTOR;
+  // every test message is one packet of the same size, sent in one Ethernet II frame
+  const TRANSMISSION_TIME = (getEthernet2FrameLength(PACKET_SIZE) * 8 * WEIGHT) / BANDWIDTH_FACTOR;
 
   interface LinkOptions {
     type?: LinkType;
@@ -699,7 +700,7 @@ describe('Simulation: link timing', () => {
   // physical-layer milestones of every frame, in transmission order
   const getFrameTimings = (trace: SimulationEvent[]): FrameTiming[] => {
     const timeByFrame = (kind: typeof SIMULATION_EVENT.PHYSICAL_TX_END | typeof SIMULATION_EVENT.PHYSICAL_RX_END) => (
-      new Map<Frame, number>(ofKind(trace, kind).map((event) => [event.data.frame, event.time]))
+      new Map<DataLinkData, number>(ofKind(trace, kind).map((event) => [event.data.frame, event.time]))
     );
 
     const txEndByFrame = timeByFrame(SIMULATION_EVENT.PHYSICAL_TX_END);

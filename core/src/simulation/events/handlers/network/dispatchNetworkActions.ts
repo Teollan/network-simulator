@@ -18,12 +18,9 @@ export function dispatchNetworkActions(
         simulation.schedule({
           kind: SIMULATION_EVENT.DATA_LINK_FORWARD,
           data: {
-            frame: {
-              data: action.data,
-              source: host,
-              destination: action.next,
-              isCorrupted: false,
-            },
+            host,
+            next: action.next,
+            data: action.data,
           },
           eta: ROUTING_DELAY,
         });

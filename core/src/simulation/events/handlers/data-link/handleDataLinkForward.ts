@@ -1,7 +1,7 @@
-import {
-  PACKET_DROP_REASON,
+import { dispatchDataLinkActions } from '@netsim/core/simulation/events/handlers/data-link/dispatchDataLinkActions';
+import type {
   SIMULATION_EVENT,
-  type SimulationEvent,
+  SimulationEvent,
 } from '@netsim/core/simulation/events/SimulationEvent';
 import type { Simulation } from '@netsim/core/simulation/Simulation';
 
@@ -9,34 +9,9 @@ export function handleDataLinkForward(
   event: SimulationEvent<typeof SIMULATION_EVENT.DATA_LINK_FORWARD>,
   simulation: Simulation,
 ) {
-  const { frame } = event.data;
-  const { source, destination } = frame;
+  const { host, next, data } = event.data;
 
-  const buffer = source.getBufferTo(destination);
+  const actions = host.dataLinkProtocol.onSend(data, next);
 
-  if (buffer.isFull()) {
-    simulation.schedule({
-      kind: SIMULATION_EVENT.NETWORK_DROP,
-      data: {
-        data: frame.data,
-        host: source,
-        reason: PACKET_DROP_REASON.BUFFER_OVERFLOW,
-      },
-      eta: 0,
-    });
-
-    return;
-  }
-
-  buffer.push(frame);
-
-  simulation.schedule({
-    kind: SIMULATION_EVENT.DATA_LINK_PUMP,
-    data: {
-      source,
-      destination,
-      listenBeforeTalk: true,
-    },
-    eta: 0,
-  });
+  dispatchDataLinkActions(actions, host, simulation);
 }

@@ -1,7 +1,7 @@
-import {
-  PACKET_DROP_REASON,
+import { dispatchDataLinkActions } from '@netsim/core/simulation/events/handlers/data-link/dispatchDataLinkActions';
+import type {
   SIMULATION_EVENT,
-  type SimulationEvent,
+  SimulationEvent,
 } from '@netsim/core/simulation/events/SimulationEvent';
 import type { Simulation } from '@netsim/core/simulation/Simulation';
 
@@ -10,28 +10,9 @@ export function handleDataLinkReceive(
   simulation: Simulation,
 ) {
   const { frame } = event.data;
+  const host = frame.destination;
 
-  if (frame.isCorrupted) {
-    simulation.schedule({
-      kind: SIMULATION_EVENT.NETWORK_DROP,
-      data: {
-        host: frame.destination,
-        data: frame.data,
-        reason: PACKET_DROP_REASON.CORRUPTED,
-      },
-      eta: 0,
-    });
+  const actions = host.dataLinkProtocol.onReceive(frame);
 
-    return;
-  }
-
-  simulation.schedule({
-    kind: SIMULATION_EVENT.NETWORK_RECEIVE,
-    data: {
-      host: frame.destination,
-      previous: frame.source,
-      data: frame.data,
-    },
-    eta: 0,
-  });
+  dispatchDataLinkActions(actions, host, simulation);
 }

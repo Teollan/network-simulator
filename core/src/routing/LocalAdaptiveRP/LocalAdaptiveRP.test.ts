@@ -34,7 +34,8 @@ import {
   type SimulationEvent,
 } from '@netsim/core/simulation/events/SimulationEvent';
 import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
-import type { Frame } from '@netsim/core/traffic/Frame';
+import type { DataLinkData } from '@netsim/core/protocol/data-link/DataLinkData';
+import type { NetworkData } from '@netsim/core/protocol/network/NetworkData';
 import type { TrafficGeneratorConfig } from '@netsim/core/traffic/generator/generator.typedefs';
 import { constantly } from '@netsim/core/util/functional';
 
@@ -147,10 +148,8 @@ const makeDiamond = ({
 
 // only the queue length matters to the policy, so the frames can be placeholders
 const fillQueue = (from: StatefulNode, to: StatefulNode, frames: number) => {
-  const buffer = from.getBufferTo(to);
-
   for (let idx = 0; idx < frames; idx++) {
-    buffer.push({} as Frame);
+    from.dataLinkProtocol.onSend({ length: 0 } as NetworkData, to);
   }
 };
 
@@ -427,7 +426,7 @@ describe('LocalAdaptiveRP: on the default topology', () => {
 
   // frames that arrived, grouped by the packet they carried, in arrival order
   const getHopsByPacket = (trace: SimulationEvent[]) => {
-    const hopsByPacket = new Map<string, Frame[]>();
+    const hopsByPacket = new Map<string, DataLinkData[]>();
 
     for (const { data } of ofKind(trace, SIMULATION_EVENT.PHYSICAL_RX_END)) {
       const key = packetKey(data.frame.data as IPv4Packet);

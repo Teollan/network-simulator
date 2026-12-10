@@ -189,10 +189,10 @@ export class LocalAdaptiveRP implements RoutingPolicy {
 
   private estimateDelay(source: StatefulNode, destination: StatefulNode) {
     const link = source.getLinkTo(destination);
-    const buffer = source.getBufferTo(destination);
+    const queueLength = source.dataLinkProtocol.getQueueLength(destination);
 
     const linkTypeFactor = LINK_TYPE_FACTOR[link.type];
-    const bufferSizeFactor = buffer.length + (link.isBusy ? 1 : 0);
+    const bufferSizeFactor = queueLength + (link.isBusy ? 1 : 0);
 
     return this.congestionAvoidanceFactor * linkTypeFactor * bufferSizeFactor;
   }

@@ -3,11 +3,11 @@ import {
   SIMULATION_EVENT,
   type SimulationEvent,
 } from '@netsim/core/simulation/events/SimulationEvent';
-import type { Frame } from '@netsim/core/traffic/Frame';
+import type { DataLinkData } from '@netsim/core/protocol/data-link/DataLinkData';
 import { notNull } from '@netsim/core/util/functional';
 
 export interface FrameInFlight {
-  frame: Frame;
+  frame: DataLinkData;
   progress: number; // 0 to 1
   isCorrupted: boolean;
 }
@@ -24,7 +24,7 @@ type FrameEventPair = readonly [
 export class Timeline {
   private trace: SimulationEvent[];
   private frameEventPairs: FrameEventPair[];
-  private corruptionTimeByFrame: Map<Frame, number>;
+  private corruptionTimeByFrame: Map<DataLinkData, number>;
 
   constructor(trace: SimulationEvent[]) {
     this.trace = trace;

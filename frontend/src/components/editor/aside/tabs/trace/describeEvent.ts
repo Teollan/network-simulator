@@ -150,11 +150,11 @@ export const describeEvent = (
     }
 
     case SIMULATION_EVENT.DATA_LINK_FORWARD: {
-      const { data, source, destination } = event.data.frame;
+      const { data, host, next } = event.data;
 
       return {
         icon: ListPlus,
-        title: `${packet(data)} queued ${getLabel(source.id)} → ${getLabel(destination.id)}`,
+        title: `${packet(data)} queued ${getLabel(host.id)} → ${getLabel(next.id)}`,
       };
     }
 

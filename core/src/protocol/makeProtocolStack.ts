@@ -1,3 +1,4 @@
+import { Ethernet2 } from '@netsim/core/protocol/data-link/impl/Ethernet2/Ethernet2';
 import {
   IPv4,
   IPV4_HEADER_LENGTH,
@@ -47,5 +48,6 @@ export const makeProtocolStack = ({
     ttl,
     routing,
   }),
+  dataLink: (host) => new Ethernet2(host),
   init: (topology) => routing.init?.(topology),
 });
