@@ -17,7 +17,12 @@
     /* Linting */
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+
+    /* Path aliases: mirrors package.json exports, so auto-imports use the package name */
+    "paths": {
+      "@netsim/core/*": ["./src/*"]
+    }
   },
   "include": [ "src" ]
 }

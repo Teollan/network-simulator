@@ -1,8 +1,8 @@
+import type { IPv4Packet } from '@netsim/core/protocol/network/impl/IPv4/IPv4Packet';
 import {
   NETWORK_ACTION,
   type NetworkAction,
 } from '@netsim/core/protocol/network/NetworkAction';
-import type { NetworkData } from '@netsim/core/protocol/network/NetworkData';
 import type {
   NetworkProtocol,
   NetworkReceptionContext,
@@ -44,7 +44,7 @@ export class IPv4 implements NetworkProtocol {
     }];
   }
 
-  onRoute(packet: NetworkData, ctx: NetworkRoutingContext): NetworkAction[] {
+  onRoute(packet: IPv4Packet, ctx: NetworkRoutingContext): NetworkAction[] {
     const destinations: StatefulNode[] = this.routing.route({
       ...ctx,
       host: this.host,
@@ -66,7 +66,7 @@ export class IPv4 implements NetworkProtocol {
     }));
   }
 
-  onReceive(packet: NetworkData, ctx: NetworkReceptionContext): NetworkAction[] {
+  onReceive(packet: IPv4Packet, ctx: NetworkReceptionContext): NetworkAction[] {
     if (packet.destination === this.host) {
       return [{
         kind: NETWORK_ACTION.RECEIVE,
@@ -94,7 +94,7 @@ export class IPv4 implements NetworkProtocol {
     }];
   }
 
-  private encapsulate(data: TransportData): NetworkData {
+  private encapsulate(data: TransportData): IPv4Packet {
     return {
       id: this.serial.next(),
       source: data.source,

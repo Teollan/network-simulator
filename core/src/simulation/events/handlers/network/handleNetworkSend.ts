@@ -11,7 +11,7 @@ export function handleNetworkSend(
 ) {
   const { host, data } = event.data;
 
-  const actions = host.networkProtocol.onSend(data);
+  const actions = host.networkProtocol.onSend(data, { topology: simulation.network });
 
   dispatchNetworkActions(actions, host, simulation);
 }

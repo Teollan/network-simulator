@@ -17,7 +17,7 @@ import {
   TRANSPORT_PROTOCOL,
   type TransportProtocolKind,
 } from '@netsim/core/protocol/transport/TransportData';
-import type { NetworkData } from '@netsim/core/protocol/network/NetworkData';
+import type { IPv4Packet } from '@netsim/core/protocol/network/impl/IPv4/IPv4Packet';
 import { IPV4_HEADER_LENGTH } from '@netsim/core/protocol/network/impl/IPv4/IPv4';
 import { UDP_HEADER_LENGTH } from '@netsim/core/protocol/transport/impl/UDP/UDP';
 import { LocalAdaptiveRP } from '@netsim/core/routing/LocalAdaptiveRP/LocalAdaptiveRP';
@@ -423,14 +423,14 @@ describe('LocalAdaptiveRP: on the default topology', () => {
   };
 
   // IPv4 numbers packets per source, so a packet is its source and identification
-  const packetKey = ({ source, id }: NetworkData) => `${source.id}/${id}`;
+  const packetKey = ({ source, id }: IPv4Packet) => `${source.id}/${id}`;
 
   // frames that arrived, grouped by the packet they carried, in arrival order
   const getHopsByPacket = (trace: SimulationEvent[]) => {
     const hopsByPacket = new Map<string, Frame[]>();
 
     for (const { data } of ofKind(trace, SIMULATION_EVENT.PHYSICAL_RX_END)) {
-      const key = packetKey(data.frame.data);
+      const key = packetKey(data.frame.data as IPv4Packet);
       const hops = hopsByPacket.get(key) ?? [];
 
       hops.push(data.frame);
@@ -442,8 +442,12 @@ describe('LocalAdaptiveRP: on the default topology', () => {
 
   const getDelivered = (trace: SimulationEvent[]) => (
     ofKind(trace, SIMULATION_EVENT.NETWORK_RECEIVE)
-      .filter(({ data }) => data.data.destination === data.host)
-      .map(({ data }) => data.data)
+      .map(({ data }) => ({
+        host: data.host,
+        packet: data.data as IPv4Packet,
+      }))
+      .filter(({ host, packet }) => packet.destination === host)
+      .map(({ packet }) => packet)
   );
 
   it('should follow a shortest path on an idle network when the factor is 0', () => {
@@ -469,7 +473,7 @@ describe('LocalAdaptiveRP: on the default topology', () => {
     for (const hops of getHopsByPacket(trace).values()) {
       for (const frame of hops) {
         if (frame.destination.type === NODE_TYPE.WORKSTATION) {
-          expect(frame.destination).toBe(frame.data.destination);
+          expect(frame.destination).toBe((frame.data as IPv4Packet).destination);
         }
       }
     }

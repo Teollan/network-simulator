@@ -32,16 +32,18 @@ Time & traffic model (all params configurable in UI + scenario config, with defa
 [x]: per-hop delay: t_hop = (header + payload)/bandwidth + propagation + queueing + processing
 [x]: half-duplex links: one direction at a time, other side waits in queue
 [x]: bandwidth derived from weight (e.g. bandwidth = K/weight) to keep weight monotonic with latency; propagation per link type (ground ~ms, satellite ~250 ms)
-[]: packet formats (bytes): data header, ACK, VC setup/confirm/teardown; payload size sweep range (e.g. 64 B .. 4 KB)
-[x]: control packets (ACK, VC setup/confirm/teardown...) occupy links and queues like data packets
+[x]: packet formats (bytes), IP mode: IPv4 + TCP/UDP headers, TCP ACK
+[]: packet formats (bytes), X.25 mode: data packet header, RR/RNR, Call Request/Accepted (addresses, facilities), LAPB frame overhead
+[]: payload size sweep 64 B .. 4 KB (powers of two in X.25 mode)
+[x]: control packets (ACK, VC setup/confirm...) occupy links and queues like data packets
 [x]: error model: per-bit error prob -> P_packet = 1 - (1 - p_bit)^bits
-[]: ACK policy: hop-by-hop | end-to-end (selectable per transmission mode)
+[]: acknowledgements follow the transmission mode: end-to-end in TCP; hop-by-hop in X.25 (LAPB on every line, plus the packet layer's per-circuit window)
 []: retransmission timeout: fixed value, configurable (UI + scenario config) so it can be swept
 [x]: processing delay per node (constant)
 
 Transmission modes:
-[]: virtual circuit: setup (request/confirm) -> data over fixed path -> teardown
-[]: VC state: per-node circuit table (VC id -> outgoing line), created on setup, removed on teardown/timeout
+[]: virtual circuit: setup (request/confirm) -> data over fixed path; a virtual call is set up on first use and never cleared
+[x]: VC state: per-node circuit table (incoming line, LCN) -> (outgoing line, LCN); logical channel numbers are local to each line and rewritten at every hop; entries created on call setup
 []: VC setup request is routed by the local adaptive rule (see Routing); the path it takes is then fixed for the circuit
 [x]: datagram: each packet routed independently, may arrive out of order
 [x]: message fragmentation into packets of configurable size (packet size independent of message size)

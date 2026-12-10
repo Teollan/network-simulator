@@ -21,6 +21,7 @@ import {
   type TransportProtocolKind,
 } from '@netsim/core/protocol/transport/TransportData';
 import { IPV4_HEADER_LENGTH } from '@netsim/core/protocol/network/impl/IPv4/IPv4';
+import type { IPv4Packet } from '@netsim/core/protocol/network/impl/IPv4/IPv4Packet';
 import { UDP_HEADER_LENGTH } from '@netsim/core/protocol/transport/impl/UDP/UDP';
 import type { RoutingPolicy } from '@netsim/core/routing/RoutingPolicy';
 import type { SimulationConfig } from '@netsim/core/simulation/Simulation';
@@ -167,12 +168,12 @@ const getTransmissions = (
     const arrival = received.find((event) => event.data.frame === frame);
 
     if (!arrival) {
-      throw Error(`Frame with packet #${frame.data.id} has no ${endKind} event!`);
+      throw Error(`Frame with packet #${(frame.data as IPv4Packet).id} has no ${endKind} event!`);
     }
 
     return {
       direction: `${frame.source.label}->${frame.destination.label}`,
-      packetId: frame.data.id,
+      packetId: (frame.data as IPv4Packet).id,
       start: time,
       end: arrival.time,
     };
@@ -206,7 +207,7 @@ describe('Simulation: A <-> B exchange', () => {
       const { trace } = runExchange(linkType);
 
       const delivered = ofKind(trace, SIMULATION_EVENT.NETWORK_RECEIVE).filter(({ data }) => (
-        data.data.destination === data.host
+        (data.data as IPv4Packet).destination === data.host
       ));
 
       expect(delivered).toHaveLength(2 * MESSAGES_PER_SIDE);
@@ -340,7 +341,7 @@ describe('Simulation: buffer overflow', () => {
     const { trace } = runOverflow();
 
     const delivered = ofKind(trace, SIMULATION_EVENT.NETWORK_RECEIVE).filter(({ data }) => (
-      data.data.destination === data.host
+      (data.data as IPv4Packet).destination === data.host
     ));
     const dropped = ofKind(trace, SIMULATION_EVENT.NETWORK_DROP);
 
@@ -751,7 +752,7 @@ describe('Simulation: link timing', () => {
 
       const [sent] = ofKind(trace, SIMULATION_EVENT.APPLICATION_SEND);
       const [firstDelivery] = ofKind(trace, SIMULATION_EVENT.NETWORK_RECEIVE)
-        .filter(({ data }) => data.data.destination === data.host);
+        .filter(({ data }) => (data.data as IPv4Packet).destination === data.host);
 
       const hopTime = ROUTING_DELAY + TRANSMISSION_TIME + PROPAGATION_DELAY_BY_MEDIUM[medium];
 

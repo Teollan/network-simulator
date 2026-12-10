@@ -1,0 +1,27 @@
+import { Established } from '@netsim/core/protocol/network/impl/X.25/state/Established';
+import {
+  X25ChannelState,
+  type X25Context,
+} from '@netsim/core/protocol/network/impl/X.25/state/X25ChannelState';
+import type { X25Channel } from '@netsim/core/protocol/network/impl/X.25/X25Channel';
+import type { X25Packet } from '@netsim/core/protocol/network/impl/X.25/X25Packet';
+
+export class CallRequestSent extends X25ChannelState {
+  constructor(channel: X25Channel) {
+    super(channel, 'CALL_REQUEST_SENT');
+  }
+
+  onDataOut({ address: _, ...packet }: X25Packet): void {
+    this.channel.hold(packet);
+  }
+
+  onCallAcceptedIn(packet: X25Packet, ctx: X25Context): void {
+    if (ctx.isDte) {
+      this.channel.talk();
+    } else {
+      this.channel.switch(packet);
+    }
+
+    this.channel.become(Established);
+  }
+}

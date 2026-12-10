@@ -8,15 +8,22 @@
       "node"
     ],
     "skipLibCheck": true,
-    "module": "nodenext",
-    "moduleResolution": "nodenext",
+    "module": "esnext",
+    // like the core: every import goes through a package's exports map, which Node resolves at runtime,
+    // so imports stay extensionless (nodenext would demand .ts on each of them)
+    "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true,
     "noEmit": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+    "paths": {
+      "@netsim/cli/*": [
+        "./src/*"
+      ]
+    }
   },
   "include": [
     "src"

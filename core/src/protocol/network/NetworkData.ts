@@ -1,15 +1,4 @@
-import type {
-  TransportData,
-  TransportProtocolKind,
-} from '@netsim/core/protocol/transport/TransportData';
-import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
+import type { IPv4Packet } from '@netsim/core/protocol/network/impl/IPv4/IPv4Packet';
+import type { X25Packet } from '@netsim/core/protocol/network/impl/X.25/X25Packet';
 
-export interface NetworkData {
-  source: StatefulNode,
-  destination: StatefulNode,
-  id: number;
-  ttl: number; // hops
-  length: number; // bytes
-  protocol: TransportProtocolKind;
-  data: TransportData;
-}
+export type NetworkData = IPv4Packet | X25Packet;

@@ -8,7 +8,7 @@ import {
   NETWORK_ACTION,
   type NetworkAction,
 } from '@netsim/core/protocol/network/NetworkAction';
-import type { NetworkData } from '@netsim/core/protocol/network/NetworkData';
+import type { IPv4Packet } from '@netsim/core/protocol/network/impl/IPv4/IPv4Packet';
 import {
   IPv4,
   IPV4_HEADER_LENGTH,
@@ -79,17 +79,17 @@ function makeSegment(): TcpSegment {
 }
 
 // The packet A's IPv4 builds for the given transport data
-function originate(data: TransportData, sender = makeIPv4(data.source)): NetworkData {
+function originate(data: TransportData, sender = makeIPv4(data.source)): IPv4Packet {
   const [action] = sender.onSend(data);
 
   if (action.kind !== NETWORK_ACTION.ROUTE) {
     throw Error('Expected the source to route its packet');
   }
 
-  return action.data;
+  return action.data as IPv4Packet;
 }
 
-function receiveAll(ip: IPv4, packets: NetworkData[], previous: StatefulNode | null = R): NetworkAction[] {
+function receiveAll(ip: IPv4, packets: IPv4Packet[], previous: StatefulNode = R): NetworkAction[] {
   return packets.flatMap((packet) => ip.onReceive(packet, { previous }));
 }
 
@@ -334,16 +334,16 @@ describe('IPv4', () => {
       const datagram = makeDatagram(1);
 
       const [sent] = source.onSend(datagram);
-      const [toRouter] = source.onRoute(sent.data as NetworkData, {
+      const [toRouter] = source.onRoute(sent.data as IPv4Packet, {
         previous: null,
         topology: TOPOLOGY,
       });
-      const [routed] = router.onReceive(toRouter.data as NetworkData, { previous: A });
-      const [toDestination] = router.onRoute(routed.data as NetworkData, {
+      const [routed] = router.onReceive(toRouter.data as IPv4Packet, { previous: A });
+      const [toDestination] = router.onRoute(routed.data as IPv4Packet, {
         previous: A,
         topology: TOPOLOGY,
       });
-      const delivered = destination.onReceive(toDestination.data as NetworkData, { previous: R });
+      const delivered = destination.onReceive(toDestination.data as IPv4Packet, { previous: R });
 
       expect(toRouter).toMatchObject({ next: R });
       expect(toDestination).toMatchObject({
