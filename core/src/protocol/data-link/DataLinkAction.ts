@@ -8,6 +8,8 @@ export const DATA_LINK_ACTION = {
   TRANSMIT: 'data_link::transmit',
   RECEIVE: 'data_link::receive',
   DROP: 'data_link::drop',
+  TIMER_START: 'data_link::timer_start',
+  TIMER_CANCEL: 'data_link::timer_cancel',
 } as const;
 
 export type DataLinkActionKind = typeof DATA_LINK_ACTION[keyof typeof DATA_LINK_ACTION];
@@ -31,6 +33,19 @@ export type DataLinkActionData<K extends DataLinkActionKind> = {
   [DATA_LINK_ACTION.DROP]: {
     data: NetworkData;
     reason: PacketDropReason;
+  };
+
+  // Timers name the node that runs them: on a half-duplex handover one end builds the other end's frame,
+  // which may start the other end's timer
+  [DATA_LINK_ACTION.TIMER_START]: {
+    host: StatefulNode;
+    timerId: number;
+    time: number;
+  };
+
+  [DATA_LINK_ACTION.TIMER_CANCEL]: {
+    host: StatefulNode;
+    timerId: number;
   };
 }[K];
 

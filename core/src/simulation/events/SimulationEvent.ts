@@ -24,6 +24,7 @@ export const SIMULATION_EVENT = {
   DATA_LINK_FORWARD: 'data_link::forward',
   DATA_LINK_PUMP: 'data_link::pump',
   DATA_LINK_RECEIVE: 'data_link::receive',
+  DATA_LINK_TIMEOUT: 'data_link::timeout',
 
   PHYSICAL_TX_START: 'physical::tx_start',
   PHYSICAL_TX_END: 'physical::tx_end',
@@ -99,6 +100,10 @@ export type SimulationEventData<K extends SimulationEventKind> = {
   };
   [SIMULATION_EVENT.DATA_LINK_RECEIVE]: {
     frame: DataLinkData;
+  };
+  [SIMULATION_EVENT.DATA_LINK_TIMEOUT]: {
+    host: StatefulNode;
+    timerId: number;
   };
 
   [SIMULATION_EVENT.PHYSICAL_TX_START]: {

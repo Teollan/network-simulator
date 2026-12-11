@@ -117,7 +117,7 @@ function sendAll(from: Node, to: Node, ...packets: NetworkData[]) {
 function frameOf(from: Node, to: Node, packet: NetworkData): Ethernet2Frame {
   const [transmission] = sendAll(from, to, packet);
 
-  return transmission.frame;
+  return transmission.frame as Ethernet2Frame;
 }
 
 describe('Ethernet II', () => {

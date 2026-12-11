@@ -108,6 +108,10 @@ export class Ethernet2 implements DataLinkProtocol {
     }];
   }
 
+  onTimeout(): DataLinkAction[] {
+    throw new Error('[Ethernet II] Runs no timers: nothing is acknowledged or retransmitted');
+  }
+
   getQueueLength(peer: StatefulNode): number {
     return this.bufferTo(peer).length;
   }

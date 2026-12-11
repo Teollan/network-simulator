@@ -45,6 +45,23 @@ export function dispatchDataLinkActions(
         });
         break;
 
+      case DATA_LINK_ACTION.TIMER_START:
+        simulation.schedule({
+          kind: SIMULATION_EVENT.DATA_LINK_TIMEOUT,
+          data: {
+            host: action.host,
+            timerId: action.timerId,
+          },
+          eta: action.time,
+        });
+        break;
+
+      case DATA_LINK_ACTION.TIMER_CANCEL:
+        simulation.cancel(SIMULATION_EVENT.DATA_LINK_TIMEOUT, ({ data }) => (
+          data.host === action.host && data.timerId === action.timerId
+        ));
+        break;
+
       case DATA_LINK_ACTION.DROP:
         simulation.schedule({
           kind: SIMULATION_EVENT.NETWORK_DROP,

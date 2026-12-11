@@ -9,6 +9,8 @@ export interface DataLinkProtocol {
   onPump(peer: StatefulNode, listenBeforeTalk: boolean): DataLinkAction[];
 
   onReceive(frame: DataLinkData): DataLinkAction[];
+  // a timer this node started ran out
+  onTimeout(timerId: number): DataLinkAction[];
 
   getQueueLength(peer: StatefulNode): number;
 }

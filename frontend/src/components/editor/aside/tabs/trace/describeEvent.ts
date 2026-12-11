@@ -176,6 +176,15 @@ export const describeEvent = (
       };
     }
 
+    case SIMULATION_EVENT.DATA_LINK_TIMEOUT: {
+      const { host, timerId } = event.data;
+
+      return {
+        icon: Timer,
+        title: `link timer #${timerId} fired at ${getLabel(host.id)}`,
+      };
+    }
+
     case SIMULATION_EVENT.PHYSICAL_TX_START: {
       const { data, source, destination } = event.data.frame;
 

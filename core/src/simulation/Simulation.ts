@@ -16,6 +16,7 @@ import { handleNetworkReceive } from '@netsim/core/simulation/events/handlers/ne
 import { handleNetworkDrop } from '@netsim/core/simulation/events/handlers/network/handleNetworkDrop';
 import { handleDataLinkForward } from '@netsim/core/simulation/events/handlers/data-link/handleDataLinkForward';
 import { handleDataLinkReceive } from '@netsim/core/simulation/events/handlers/data-link/handleDataLinkReceive';
+import { handleDataLinkTimeout } from '@netsim/core/simulation/events/handlers/data-link/handleDataLinkTimeout';
 import { Serial } from '@netsim/core/util/Serial';
 import type { SimulationEventHandler } from '@netsim/core/simulation/events/handlers/handlers.typedef';
 import { MessageFactory } from '@netsim/core/traffic/MessageFactory';
@@ -81,6 +82,7 @@ export class Simulation {
     [SIMULATION_EVENT.DATA_LINK_FORWARD]: [handleDataLinkForward],
     [SIMULATION_EVENT.DATA_LINK_PUMP]: [handleDataLinkPump],
     [SIMULATION_EVENT.DATA_LINK_RECEIVE]: [handleDataLinkReceive],
+    [SIMULATION_EVENT.DATA_LINK_TIMEOUT]: [handleDataLinkTimeout],
 
     [SIMULATION_EVENT.PHYSICAL_TX_START]: [handlePhysicalTxStart],
     [SIMULATION_EVENT.PHYSICAL_TX_END]: [handlePhysicalTxEnd],
