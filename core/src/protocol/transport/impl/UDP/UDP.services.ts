@@ -12,6 +12,8 @@ export interface UdpUpperBoundary {
   indication: Operation<ApplicationData, {
     previous: StatefulNode;
   }>;
+  response: never;
+  confirm: never;
 }
 
 export interface UdpLowerBoundary {
@@ -23,4 +25,6 @@ export interface UdpLowerBoundary {
   indication: Operation<UdpDatagram<ApplicationData>, {
     previous: StatefulNode;
   }>;
+  response: never;
+  confirm: never;
 }

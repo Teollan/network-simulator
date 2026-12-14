@@ -54,6 +54,48 @@ export function makeIndicationEvent<Lower extends Service>(
   };
 }
 
+export interface ResponseEventData {
+  protocol: Protocol<Service, Service>;
+  response: Operation;
+  readonly [checked]: true;
+}
+
+export function makeResponseEvent<Upper extends Service>(
+  protocol: Protocol<Upper, Service>,
+  response: NoInfer<Upper['response']>,
+  eta = 0,
+): RelativeSimulationEvent<typeof SIMULATION_EVENT.RESPONSE> {
+  return {
+    kind: SIMULATION_EVENT.RESPONSE,
+    data: {
+      protocol,
+      response,
+    } as ResponseEventData,
+    eta,
+  };
+}
+
+export interface ConfirmEventData {
+  protocol: Protocol<Service, Service>;
+  confirm: Operation;
+  readonly [checked]: true;
+}
+
+export function makeConfirmEvent<Lower extends Service>(
+  protocol: Protocol<Service, Lower>,
+  confirm: NoInfer<Lower['confirm']>,
+  eta = 0,
+): RelativeSimulationEvent<typeof SIMULATION_EVENT.CONFIRM> {
+  return {
+    kind: SIMULATION_EVENT.CONFIRM,
+    data: {
+      protocol,
+      confirm,
+    } as ConfirmEventData,
+    eta,
+  };
+}
+
 export interface TimerEventData {
   protocol: Protocol<Service, Service>;
   timerId: number;

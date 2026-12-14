@@ -11,6 +11,8 @@ export interface IPv4UpperBoundary {
   indication: Operation<unknown, {
     previous: StatefulNode;
   }>;
+  response: never;
+  confirm: never;
 }
 
 export interface IPv4LowerBoundary {
@@ -21,4 +23,6 @@ export interface IPv4LowerBoundary {
   indication: Operation<IPv4Packet, {
     previous: StatefulNode;
   }>;
+  response: never;
+  confirm: never;
 }

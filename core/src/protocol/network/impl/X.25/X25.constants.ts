@@ -1,5 +1,3 @@
-import type { TransportData } from '@netsim/core/protocol/transport/TransportData';
-
 // Packet Type Identifiers for modulo 8, ITU-T X.25 (10/96) Table 5-2.
 // Both directions of an exchange share a code: the name is the DTE -> DCE one, the DCE -> DTE one is in the comment.
 // DATA, RR, RNR and REJ are type bits only: the rest of their octet carries P(R) (and P(S) and M for DATA),
@@ -44,24 +42,5 @@ export const X25_HEADER_LENGTH = 3; // bytes
 // General Format Identifier for modulo 8 sequence numbering, Q, D and A bits clear (Table 5-1)
 export const GFI_MODULO_8 = 0x1;
 
-// Address block of call set-up packets (§5.2.1, Figure 5-4); real X.25 carries the addresses as BCD digits
-// after an octet holding both their lengths
-export interface X25AddressBlock {
-  called: number; // called DTE address (8 bits)
-  calling: number; // calling DTE address (8 bits)
-}
-
-export interface X25Packet {
-  gfi: number; // General Format Indicator (4 bits)
-  lcgn: number; // Logical Channel Group Number (4 bits)
-  lcn: number; // Logical Channel Number (8 bits)
-  pti: number; // Packet Type Identifier (8 bits)
-
-  // Ephemeral field: real X.25 has no length field, the data link frame delimits the packet.
-  // Header and address block count towards it.
-  // TODO: remove once the packet length is derived instead of carried
-  length: number; // bytes
-
-  address?: X25AddressBlock; // only present in call set-up packets
-  data?: TransportData;
-}
+// Logical channels are numbered by LCGN and LCN together, 12 bits; channel 0 is reserved (Annex A)
+export const MAX_CHANNEL = 0xFFF;

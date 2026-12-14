@@ -12,6 +12,8 @@ export type ContextOf<T extends Operation> = T extends Operation<unknown, infer 
 export interface Service {
   request: Operation;
   indication: Operation;
+  response: Operation;
+  confirm: Operation;
 }
 
 export interface Protocol<
@@ -26,6 +28,8 @@ export interface Protocol<
 
   onRequest(request: UpperBoundary['request']): RelativeSimulationEvent[];
   onIndication(indication: LowerBoundary['indication']): RelativeSimulationEvent[];
+  onResponse?(response: UpperBoundary['response']): RelativeSimulationEvent[];
+  onConfirm?(confirm: LowerBoundary['confirm']): RelativeSimulationEvent[];
 
   onTimer?(timerId: number): RelativeSimulationEvent[];
 }

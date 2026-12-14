@@ -1,31 +1,33 @@
-import { X25Channel } from '@netsim/core/protocol/network/impl/X.25/X25Channel';
+import { LAYER } from '@netsim/core/protocol/Layer';
 import {
   GFI_MODULO_8,
+  MAX_CHANNEL,
   PTI,
   X25_HEADER_LENGTH,
-  type X25Packet,
-} from '@netsim/core/protocol/network/impl/X.25/X25Packet';
-import {
-  NETWORK_ACTION,
-  type NetworkAction,
-} from '@netsim/core/protocol/network/NetworkAction';
+} from '@netsim/core/protocol/network/impl/X.25/X25.constants';
+import type { X25Packet } from '@netsim/core/protocol/network/impl/X.25/X25.packet';
 import type {
-  NetworkProtocol,
-  NetworkReceptionContext,
-  NetworkRoutingContext,
-  NetworkSendContext,
-} from '@netsim/core/protocol/network/NetworkProtocol';
-import type { TransportData } from '@netsim/core/protocol/transport/TransportData';
+  X25LowerBoundary,
+  X25UpperBoundary,
+} from '@netsim/core/protocol/network/impl/X.25/X25.services';
+import { X25Channel } from '@netsim/core/protocol/network/impl/X.25/X25Channel';
+import type {
+  Protocol,
+  Service,
+} from '@netsim/core/protocol/Protocol';
 import type { RoutingPolicy } from '@netsim/core/routing/RoutingPolicy';
-import { PACKET_DROP_REASON } from '@netsim/core/simulation/events/SimulationEvent';
+import {
+  PACKET_DROP_REASON,
+  type RelativeSimulationEvent,
+} from '@netsim/core/simulation/events/SimulationEvent';
+import { makeDropEvent } from '@netsim/core/simulation/events/SimulationEvent.helpers';
+import type { StatefulNetwork } from '@netsim/core/simulation/state/StatefulNetwork';
 import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 
 export interface X25Config {
   routing: RoutingPolicy;
+  topology: StatefulNetwork;
 }
-
-// Logical channels are numbered by LCGN and LCN together, 12 bits; channel 0 is reserved (Annex A)
-const MAX_CHANNEL = 0xFFF;
 
 // X.25 packet layer (ITU-T X.25 (10/96)). Workstation links are DTE/DCE access interfaces; router-to-router links
 // run the same procedures as equal peers, with a fixed tie-break (lower node id takes channels from the top)
@@ -33,9 +35,16 @@ const MAX_CHANNEL = 0xFFF;
 //
 // TODO: add circuit teardown (Clear Request / Clear Confirmation, removing the circuit-table entries on every node).
 // Not needed for the assignment: a virtual call is set up on first use and kept open for the rest of the run
-export class X25 implements NetworkProtocol {
+export class X25 implements Protocol<X25UpperBoundary, X25LowerBoundary> {
+  readonly id = 'network::x25';
+  readonly layer = LAYER.NETWORK;
+
+  above: Protocol<Service, X25UpperBoundary> | null = null;
+  below: Protocol<X25LowerBoundary, Service> | null = null;
+
   private readonly host: StatefulNode;
   private readonly routing: RoutingPolicy;
+  private readonly topology: StatefulNetwork;
 
   private channels = new Map<string, X25Channel>(); // by peerId + LCI
   private circuits = new Map<X25Channel, X25Channel>();
@@ -44,10 +53,11 @@ export class X25 implements NetworkProtocol {
   constructor(host: StatefulNode, config: X25Config) {
     this.host = host;
     this.routing = config.routing;
+    this.topology = config.topology;
   }
 
-  onSend(data: TransportData, ctx: NetworkSendContext): NetworkAction[] {
-    const egress = this.ensureCallChannel(data, ctx);
+  onRequest({ data, context }: X25UpperBoundary['request']): RelativeSimulationEvent[] {
+    const egress = this.ensureCallChannel(context.destination);
 
     // TODO: add packet split
     const packet: X25Packet = {
@@ -56,34 +66,21 @@ export class X25 implements NetworkProtocol {
       lcn: egress?.lcn ?? 0x00,
       pti: PTI.DATA,
       address: {
-        called: data.destination.id,
+        called: context.destination.id,
         calling: this.host.id,
       },
-      length: X25_HEADER_LENGTH + data.length,
       data,
     };
 
     if (!egress) {
-      return [{
-        kind: NETWORK_ACTION.DROP,
-        data: packet,
-        reason: PACKET_DROP_REASON.NO_ROUTE,
-      }];
+      return [makeDropEvent(this, packet, PACKET_DROP_REASON.NO_ROUTE)];
     }
 
-    return egress.onPacketOut(packet);
+    return egress.onPacketOut(packet, X25_HEADER_LENGTH + context.length);
   }
 
-  onRoute(packet: X25Packet, ctx: NetworkRoutingContext): NetworkAction[] {
-    if (packet.pti === PTI.CALL_REQUEST) {
-      return this.onRouteCallRequest(packet, ctx);
-    } else {
-      return this.onSwitchPacket(packet, ctx);
-    }
-  }
-
-  onReceive(packet: X25Packet, ctx: NetworkReceptionContext): NetworkAction[] {
-    const ingress = this.ensureIngressChannel(packet, ctx.previous);
+  onIndication({ data: packet, context }: X25LowerBoundary['indication']): RelativeSimulationEvent[] {
+    const ingress = this.ensureIngressChannel(packet, context.previous);
 
     const isDte = this.isDteFor(packet, ingress);
 
@@ -93,73 +90,45 @@ export class X25 implements NetworkProtocol {
       this.calls.set(packet.address!.calling, ingress);
     }
 
-    return ingress.onPacketIn(packet, { isDte });
+    return ingress.onPacketIn(packet, {
+      isDte,
+      length: context.length,
+    });
   }
 
-  private onRouteCallRequest(packet: X25Packet, ctx: NetworkRoutingContext): NetworkAction[] {
-    if (ctx.previous) {
-      return this.routeCallRequestAsDce(packet, ctx);
-    } else {
-      // the caller's channel is routed in onSend, so only switched Call Requests get here
-      throw new Error('[X.25] Call request routing attempted at DTE');
+  routeCallRequest(ingress: X25Channel, packet: X25Packet, length: number): RelativeSimulationEvent[] {
+    const destination = this.topology.getNode(packet.address!.called);
+
+    const next = this.routing.route({
+      host: this.host,
+      previous: ingress.peer,
+      destination,
+      topology: this.topology,
+    }).at(0);
+
+    if (!next) {
+      return [makeDropEvent(this, packet, PACKET_DROP_REASON.NO_ROUTE)];
     }
+
+    const egress = this.openChannel(next);
+
+    this.circuits.set(ingress, egress);
+    this.circuits.set(egress, ingress);
+
+    return egress.onPacketOut(packet, length);
   }
 
-  private onSwitchPacket(packet: X25Packet, ctx: NetworkRoutingContext): NetworkAction[] {
-    if (ctx.previous) {
-      return this.switchPacketAsDce(packet, ctx.previous);
-    } else {
-      throw new Error('[X.25] Packet switch attempted at DTE');
-    }
-  }
-
-  private switchPacketAsDce(packet: X25Packet, previous: StatefulNode): NetworkAction[] {
-    const ingress = this.ensureIngressChannel(packet, previous);
+  switchPacket(ingress: X25Channel, packet: X25Packet, length: number): RelativeSimulationEvent[] {
     const egress = this.circuits.get(ingress);
 
     if (!egress) {
       throw new Error('[X.25] VC is broken!');
     }
 
-    return egress.onPacketOut(packet);
+    return egress.onPacketOut(packet, length);
   }
 
-  private routeCallRequestAsDce(
-    packet: X25Packet,
-    ctx: NetworkRoutingContext,
-  ) {
-    const previous = ctx.previous!;
-    const destination = ctx.topology.getNode(packet.address!.called);
-
-    const ingress = this.ensureIngressChannel(packet, previous);
-
-    const next = this.routing.route({
-      host: this.host,
-      previous: ctx.previous!,
-      destination,
-      topology: ctx.topology,
-    }).at(0);
-
-    if (!next) {
-      return [{
-        kind: NETWORK_ACTION.DROP,
-        data: packet,
-        reason: PACKET_DROP_REASON.NO_ROUTE,
-      }];
-    }
-
-    const egress = this.openChannel(next);
-
-    this.channels.set(`${previous.id}/${ingress.lcgn}:${ingress.lcn}`, ingress);
-    this.circuits.set(ingress, egress);
-    this.circuits.set(egress, ingress);
-
-    return egress.onPacketOut(packet);
-  }
-
-  private ensureCallChannel(data: TransportData, ctx: NetworkSendContext): X25Channel | null {
-    const { destination } = data;
-
+  private ensureCallChannel(destination: StatefulNode): X25Channel | null {
     if (this.calls.has(destination.id)) {
       return this.calls.get(destination.id)!;
     }
@@ -168,7 +137,7 @@ export class X25 implements NetworkProtocol {
       host: this.host,
       previous: null,
       destination,
-      topology: ctx.topology,
+      topology: this.topology,
     }).at(0); // No multicast
 
     if (!next) {
@@ -196,6 +165,7 @@ export class X25 implements NetworkProtocol {
 
       if (!this.channels.has(key)) {
         const channel = new X25Channel({
+          x25: this,
           host: this.host,
           peer,
           lcgn,
@@ -217,6 +187,7 @@ export class X25 implements NetworkProtocol {
 
     if (!ingress) {
       ingress = new X25Channel({
+        x25: this,
         host: this.host,
         peer: previous,
         lcgn: packet.lcgn,

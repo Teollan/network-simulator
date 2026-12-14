@@ -1,8 +1,9 @@
 import type { X25Channel } from '@netsim/core/protocol/network/impl/X.25/X25Channel';
-import type { X25Packet } from '@netsim/core/protocol/network/impl/X.25/X25Packet';
+import type { X25Packet } from '@netsim/core/protocol/network/impl/X.25/X25.packet';
 
 export interface X25Context {
-  isDte: boolean
+  isDte: boolean;
+  length: number; // bytes, the whole packet's
 }
 
 export abstract class X25ChannelState {
@@ -14,7 +15,7 @@ export abstract class X25ChannelState {
     this.name = name;
   }
 
-  onCallRequestOut(_: X25Packet): void {
+  onCallRequestOut(_: X25Packet, __: number): void {
     // ignored
   }
 
@@ -22,7 +23,7 @@ export abstract class X25ChannelState {
     // ignored
   }
 
-  onCallAcceptedOut(_: X25Packet): void {
+  onCallAcceptedOut(_: X25Packet, __: number): void {
     // ignored
   }
 
@@ -30,7 +31,7 @@ export abstract class X25ChannelState {
     // ignored
   }
 
-  onDataOut(_: X25Packet): void {
+  onDataOut(_: X25Packet, __: number): void {
     // ignored
   }
 

@@ -12,6 +12,8 @@ export interface TcpUpperBoundary {
   indication: Operation<ApplicationData, {
     previous: StatefulNode;
   }>;
+  response: never;
+  confirm: never;
 }
 
 export interface TcpLowerBoundary {
@@ -23,4 +25,6 @@ export interface TcpLowerBoundary {
   indication: Operation<TcpSegment, {
     previous: StatefulNode;
   }>;
+  response: never;
+  confirm: never;
 }

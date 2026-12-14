@@ -10,25 +10,28 @@ import {
   PTI,
   PTI_MASK,
   X25_HEADER_LENGTH,
-  type X25Packet,
-} from '@netsim/core/protocol/network/impl/X.25/X25Packet';
-import {
-  NETWORK_ACTION,
-  type NetworkAction,
-} from '@netsim/core/protocol/network/NetworkAction';
-import {
-  type TransportData,
-  TRANSPORT_PROTOCOL,
-} from '@netsim/core/protocol/transport/TransportData';
-import {
-  UDP_HEADER_LENGTH,
-  type UdpDatagram,
-} from '@netsim/core/protocol/transport/impl/UDP/UDP';
+} from '@netsim/core/protocol/network/impl/X.25/X25.constants';
+import type { X25Packet } from '@netsim/core/protocol/network/impl/X.25/X25.packet';
+import type {
+  X25LowerBoundary,
+  X25UpperBoundary,
+} from '@netsim/core/protocol/network/impl/X.25/X25.services';
+import type {
+  Protocol,
+  Service,
+} from '@netsim/core/protocol/Protocol';
+import { UDP_HEADER_LENGTH } from '@netsim/core/protocol/transport/impl/UDP/UDP.constants';
+import type { UdpDatagram } from '@netsim/core/protocol/transport/impl/UDP/UDP.datagram';
 import type {
   RoutingOptions,
   RoutingPolicy,
 } from '@netsim/core/routing/RoutingPolicy';
-import { PACKET_DROP_REASON } from '@netsim/core/simulation/events/SimulationEvent';
+import {
+  PACKET_DROP_REASON,
+  type RelativeSimulationEvent,
+  SIMULATION_EVENT,
+} from '@netsim/core/simulation/events/SimulationEvent';
+import { ROUTING_DELAY } from '@netsim/core/simulation/simulation.constants';
 import type { StatefulNetwork } from '@netsim/core/simulation/state/StatefulNetwork';
 import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 
@@ -89,61 +92,85 @@ function makeRouting(next: StatefulNode | null) {
   } satisfies RoutingPolicy;
 }
 
+// X.25 only puts its neighbours into the events it returns, it never calls into them
+const TRANSPORT = { id: 'transport' } as unknown as Protocol<Service, X25UpperBoundary>;
+const DATA_LINK = { id: 'data_link' } as unknown as Protocol<X25LowerBoundary, Service>;
+
 function makeX25(host: StatefulNode, routing: RoutingPolicy = makeRouting(R)): X25 {
-  return new X25(host, { routing });
+  const x25 = new X25(host, {
+    routing,
+    topology: TOPOLOGY,
+  });
+
+  x25.above = TRANSPORT;
+  x25.below = DATA_LINK;
+
+  return x25;
 }
 
-// ROUTE is the node handing a packet to its own routing step, so resolve it the way the simulation would
-function settle(x25: X25, actions: NetworkAction[]): NetworkAction[] {
-  return actions.flatMap((action) => {
-    if (action.kind !== NETWORK_ACTION.ROUTE) {
-      return [action];
-    }
-
-    return settle(x25, x25.onRoute(action.data as X25Packet, {
-      previous: action.previous,
-      topology: TOPOLOGY,
-    }));
+function send(x25: X25, data: UdpDatagram): RelativeSimulationEvent[] {
+  return x25.onRequest({
+    data,
+    context: {
+      source: data.source,
+      destination: data.destination,
+      length: data.length,
+    },
   });
 }
 
-function send(x25: X25, data: TransportData): NetworkAction[] {
-  return settle(x25, x25.onSend(data, { topology: TOPOLOGY }));
+// X.25 has no length field, so the data link reports how long the packet it delimited was
+function lengthOf(packet: X25Packet): number {
+  const address = packet.address ? 3 : 0; // address lengths octet and the two 8-bit addresses
+  const data = packet.data ? (packet.data as UdpDatagram).length : 0;
+
+  return X25_HEADER_LENGTH + address + data;
 }
 
-function receive(x25: X25, packet: X25Packet, from: StatefulNode): NetworkAction[] {
-  return settle(x25, x25.onReceive(packet, { previous: from }));
+function receive(x25: X25, packet: X25Packet, from: StatefulNode): RelativeSimulationEvent[] {
+  return x25.onIndication({
+    data: packet,
+    context: {
+      previous: from,
+      length: lengthOf(packet),
+    },
+  });
 }
 
 interface Sent {
   to: StatefulNode;
   packet: X25Packet;
+  length: number; // what X.25 told the data link the packet is
 }
 
-function sent(actions: NetworkAction[]): Sent[] {
-  return actions.flatMap((action) => {
-    if (action.kind !== NETWORK_ACTION.FORWARD) {
+// the packets X.25 asks the data link to carry, and to whom
+function sent(events: RelativeSimulationEvent[]): Sent[] {
+  return events.flatMap((event) => {
+    if (event.kind !== SIMULATION_EVENT.REQUEST) {
       return [];
     }
 
+    const { data, context } = event.data.request as X25LowerBoundary['request'];
+
     return [{
-      to: action.next,
-      packet: action.data as X25Packet,
+      to: context.next,
+      packet: data,
+      length: context.length,
     }];
   });
 }
 
-function packets(actions: NetworkAction[]): X25Packet[] {
-  return sent(actions).map(({ packet }) => packet);
+function packets(events: RelativeSimulationEvent[]): X25Packet[] {
+  return sent(events).map(({ packet }) => packet);
 }
 
-function delivered(actions: NetworkAction[]): TransportData[] {
-  return actions.flatMap((action) => (action.kind === NETWORK_ACTION.RECEIVE ? [action.data] : []));
+// what X.25 hands up to its transport
+function delivered(events: RelativeSimulationEvent[]): unknown[] {
+  return events.flatMap((event) => (event.kind === SIMULATION_EVENT.INDICATION ? [event.data.indication.data] : []));
 }
 
 function makeDatagram(source: StatefulNode, destination: StatefulNode, id: number, length = 64): UdpDatagram {
   return {
-    protocol: TRANSPORT_PROTOCOL.UDP,
     source,
     destination,
     length: UDP_HEADER_LENGTH + length,
@@ -180,7 +207,6 @@ function callRequest(on: Lci, called: StatefulNode, calling: StatefulNode): X25P
       called: called.id,
       calling: calling.id,
     },
-    length: X25_HEADER_LENGTH + 3, // address lengths octet and the two 8-bit addresses
   };
 }
 
@@ -190,17 +216,15 @@ function callAccepted(on: Lci): X25Packet {
     lcgn: on.lcgn,
     lcn: on.lcn,
     pti: PTI.CALL_ACCEPTED,
-    length: X25_HEADER_LENGTH,
   };
 }
 
-function dataPacket(on: Lci, data: TransportData): X25Packet {
+function dataPacket(on: Lci, data: UdpDatagram): X25Packet {
   return {
     gfi: 0x1,
     lcgn: on.lcgn,
     lcn: on.lcn,
     pti: PTI.DATA,
-    length: X25_HEADER_LENGTH + data.length,
     data,
   };
 }
@@ -218,7 +242,7 @@ function isCallAccepted(packet: X25Packet): boolean {
 }
 
 // The Call Request a node sends when its transport first sends to someone
-function placeCall(x25: X25, data: TransportData): X25Packet {
+function placeCall(x25: X25, data: UdpDatagram): X25Packet {
   const [request] = packets(send(x25, data));
 
   return request;
@@ -365,8 +389,8 @@ describe('X.25 packet layer', () => {
 
       expect(actions).toHaveLength(1);
       expect(actions[0]).toMatchObject({
-        kind: NETWORK_ACTION.DROP,
-        reason: PACKET_DROP_REASON.NO_ROUTE,
+        kind: SIMULATION_EVENT.DROP,
+        data: { reason: PACKET_DROP_REASON.NO_ROUTE },
       });
     });
   });
@@ -504,6 +528,18 @@ describe('X.25 packet layer', () => {
       expect(actions[0].packet.data).toBe(datagram);
     });
 
+    it('should pass switched data on with the length it arrived with', () => {
+      const r = makeX25(R, makeRouting(B));
+      const datagram = makeDatagram(A, B, 1, 100);
+      const packet = dataPacket(channel(1), datagram);
+
+      switchCall(r);
+
+      const [switched] = sent(receive(r, packet, A));
+
+      expect(switched.length).toBe(lengthOf(packet));
+    });
+
     it('should not deliver switched data to its own transport', () => {
       const r = makeX25(R, makeRouting(B));
 
@@ -582,8 +618,8 @@ describe('X.25 packet layer', () => {
 
       expect(actions).toHaveLength(1);
       expect(actions[0]).toMatchObject({
-        kind: NETWORK_ACTION.DROP,
-        reason: PACKET_DROP_REASON.NO_ROUTE,
+        kind: SIMULATION_EVENT.DROP,
+        data: { reason: PACKET_DROP_REASON.NO_ROUTE },
       });
     });
   });
@@ -671,22 +707,99 @@ describe('X.25 packet layer', () => {
       const datagram = makeDatagram(A, B, 1, 100);
 
       const request = placeCall(a, datagram);
-      const [data] = packets(receive(a, callAccepted(request), R));
+      const [data] = sent(receive(a, callAccepted(request), R));
 
       expect(X25_HEADER_LENGTH).toBe(3);
       expect(data.length).toBe(X25_HEADER_LENGTH + datagram.length);
     });
 
     it('should count the address block in a Call Request\'s length', () => {
-      const request = placeCall(makeX25(A), makeDatagram(A, B, 1));
+      const [request] = sent(send(makeX25(A), makeDatagram(A, B, 1)));
 
       expect(request.length).toBeGreaterThan(X25_HEADER_LENGTH);
     });
 
     it('should count at least the header in a Call Accepted\'s length', () => {
-      const [accepted] = packets(receive(makeX25(B), callRequest(channel(1), B, A), R));
+      const [accepted] = sent(receive(makeX25(B), callRequest(channel(1), B, A), R));
 
       expect(accepted.length).toBeGreaterThanOrEqual(X25_HEADER_LENGTH);
+    });
+  });
+
+  describe('boundaries', () => {
+    it('should ask the data link to carry every packet to the neighbour, after the routing delay', () => {
+      const events = send(makeX25(A), makeDatagram(A, B, 1));
+      const [{ packet, length }] = sent(events);
+
+      expect(events).toEqual([{
+        kind: SIMULATION_EVENT.REQUEST,
+        data: expect.objectContaining({
+          protocol: DATA_LINK,
+          request: {
+            data: packet,
+            context: {
+              next: R,
+              length,
+            },
+          },
+        }),
+        eta: ROUTING_DELAY,
+      }]);
+    });
+
+    it('should hand delivered data up to the transport, with the neighbour it came from', () => {
+      const b = makeX25(B);
+      const datagram = makeDatagram(A, B, 1);
+
+      receive(b, callRequest(channel(1), B, A), R);
+
+      expect(receive(b, dataPacket(channel(1), datagram), R)).toEqual([{
+        kind: SIMULATION_EVENT.INDICATION,
+        data: expect.objectContaining({
+          protocol: TRANSPORT,
+          indication: {
+            data: datagram,
+            context: { previous: R },
+          },
+        }),
+        eta: 0,
+      }]);
+    });
+
+    it('should report a call it cannot route as its own drop', () => {
+      const a = makeX25(A, makeRouting(null));
+
+      expect(send(a, makeDatagram(A, B, 1))).toEqual([{
+        kind: SIMULATION_EVENT.DROP,
+        data: {
+          protocol: a,
+          data: expect.objectContaining({
+            address: {
+              called: B.id,
+              calling: A.id,
+            },
+          }),
+          reason: PACKET_DROP_REASON.NO_ROUTE,
+        },
+        eta: 0,
+      }]);
+    });
+
+    it('should refuse to send without a data link below', () => {
+      const a = makeX25(A);
+
+      a.below = null;
+
+      expect(() => send(a, makeDatagram(A, B, 1))).toThrow();
+    });
+
+    it('should refuse to deliver without a transport above', () => {
+      const b = makeX25(B);
+
+      receive(b, callRequest(channel(1), B, A), R);
+      b.above = null;
+
+      expect(() => receive(b, dataPacket(channel(1), makeDatagram(A, B, 1)), R)).toThrow();
     });
   });
 
