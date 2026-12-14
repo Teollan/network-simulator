@@ -26,4 +26,6 @@ export interface Protocol<
 
   onRequest(request: UpperBoundary['request']): RelativeSimulationEvent[];
   onIndication(indication: LowerBoundary['indication']): RelativeSimulationEvent[];
+
+  onTimer?(timerId: number): RelativeSimulationEvent[];
 }

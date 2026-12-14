@@ -1,40 +1,10 @@
 import type { ApplicationData } from '@netsim/core/protocol/application/ApplicationData';
-import { TRANSPORT_PROTOCOL } from '@netsim/core/protocol/transport/TransportData';
+import {
+  SEGMENT_KIND,
+  type SegmentKind,
+} from '@netsim/core/protocol/transport/impl/TCP/TCP.constants';
+import type { TcpSegment } from '@netsim/core/protocol/transport/impl/TCP/TCP.segment';
 import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
-
-export const TCP_HEADER_LENGTH = 20; // bytes, without options
-
-export interface TcpSegment {
-  // Ephemeral fields: real TCP does not include these fields
-  // either deriving them or not needing them at all.
-  // They are mostly for convenience and are not counted for header length
-  protocol: typeof TRANSPORT_PROTOCOL.TCP;
-  // derived from IP's Total Length (like the checksum pseudo-header does)
-  length: number; // bytes
-
-  // Real fields
-  source: StatefulNode;
-  destination: StatefulNode;
-  sequence: number;
-  acknowledgement: number;
-  flags: {
-    syn: boolean,
-    ack: boolean,
-    fin: boolean,
-  }
-  // the payload: the application's slice of its message,
-  // with its own framing (which message, whether it is the last slice) inside
-  data?: ApplicationData;
-}
-
-export const SEGMENT_KIND = {
-  SYN: 'syn',
-  SYN_ACK: 'syn-ack',
-  ACK: 'ack',
-  DATA: 'data',
-} as const;
-
-export type SegmentKind = typeof SEGMENT_KIND[keyof typeof SEGMENT_KIND];
 
 export function classifySegment({ flags }: TcpSegment): SegmentKind {
   if (flags.syn) {
@@ -55,8 +25,6 @@ function makeControl(
   { syn = false, ack = false }: ControlFlags,
 ): TcpSegment {
   return {
-    protocol: TRANSPORT_PROTOCOL.TCP,
-    length: TCP_HEADER_LENGTH,
     source,
     destination,
     sequence: 0,
@@ -96,7 +64,6 @@ export const makeData = (
   data: ApplicationData,
 ): TcpSegment => ({
   ...makeControl(source, destination, {}),
-  length: TCP_HEADER_LENGTH + data.length,
   sequence,
   data,
 });

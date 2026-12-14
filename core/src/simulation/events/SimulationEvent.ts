@@ -10,11 +10,14 @@ import type { NetworkData } from '@netsim/core/protocol/network/NetworkData';
 import type {
   IndicationEventData,
   RequestEventData,
+  TimerEventData,
 } from '@netsim/core/simulation/events/SimulationEvent.helpers';
 
 export const SIMULATION_EVENT = {
   REQUEST: 'sim::request',
   INDICATION: 'sim::indication',
+  TIMER: 'sim::timer',
+  TIMER_CANCEL: 'sim::timer_cancel',
 
   APPLICATION_SEND: 'application::send',
   APPLICATION_RECEIVE: 'application::receive',
@@ -54,6 +57,8 @@ export type PacketDropReason = typeof PACKET_DROP_REASON[keyof typeof PACKET_DRO
 export type SimulationEventData<K extends SimulationEventKind> = {
   [SIMULATION_EVENT.REQUEST]: RequestEventData;
   [SIMULATION_EVENT.INDICATION]: IndicationEventData;
+  [SIMULATION_EVENT.TIMER]: TimerEventData;
+  [SIMULATION_EVENT.TIMER_CANCEL]: TimerEventData;
 
   [SIMULATION_EVENT.APPLICATION_SEND]: {
     message: ApplicationMessage;

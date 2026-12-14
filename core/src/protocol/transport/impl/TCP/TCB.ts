@@ -1,4 +1,11 @@
-import type { ApplicationMessage } from '@netsim/core/protocol/application/ApplicationData';
+import type {
+  ApplicationData,
+  ApplicationMessage,
+} from '@netsim/core/protocol/application/ApplicationData';
+import {
+  SEGMENT_KIND,
+  TCP_HEADER_LENGTH,
+} from '@netsim/core/protocol/transport/impl/TCP/TCP.constants';
 import {
   classifySegment,
   getSegmentEnd,
@@ -6,16 +13,20 @@ import {
   makeData,
   makeSyn,
   makeSynAck,
-  SEGMENT_KIND,
-  type TcpSegment,
-} from '@netsim/core/protocol/transport/impl/TCP/TcpSegment';
+} from '@netsim/core/protocol/transport/impl/TCP/TCP.helpers';
+import type { TcpSegment } from '@netsim/core/protocol/transport/impl/TCP/TCP.segment';
 import { CLOSED } from '@netsim/core/protocol/transport/impl/TCP/states/Closed';
 import { ESTABLISHED } from '@netsim/core/protocol/transport/impl/TCP/states/Established';
 import type { TcpState } from '@netsim/core/protocol/transport/impl/TCP/states/TcpState';
+import type { TCP } from '@netsim/core/protocol/transport/impl/TCP/TCP';
+import type { TcpLowerBoundary } from '@netsim/core/protocol/transport/impl/TCP/TCP.services';
+import type { RelativeSimulationEvent } from '@netsim/core/simulation/events/SimulationEvent';
 import {
-  TRANSPORT_ACTION,
-  type TransportAction,
-} from '@netsim/core/protocol/transport/TransportAction';
+  makeIndicationEvent,
+  makeRequestEvent,
+  makeTimerCancelEvent,
+  makeTimerEvent,
+} from '@netsim/core/simulation/events/SimulationEvent.helpers';
 import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 import type { Serial } from '@netsim/core/util/Serial';
 
@@ -28,6 +39,8 @@ export interface TcbConfig {
 export class TCB {
   readonly host: StatefulNode;
   readonly peer: StatefulNode;
+
+  private readonly tcp: TCP;
   private readonly config: TcbConfig;
 
   state: TcpState = CLOSED;
@@ -44,21 +57,22 @@ export class TCB {
   // the bytes of the inbound message consumed so far
   private inboundLength = 0;
 
-  private actions: TransportAction[] = [];
+  private events: RelativeSimulationEvent[] = [];
 
-  constructor(host: StatefulNode, peer: StatefulNode, config: TcbConfig) {
+  constructor(tcp: TCP, host: StatefulNode, peer: StatefulNode, config: TcbConfig) {
+    this.tcp = tcp;
     this.host = host;
     this.peer = peer;
     this.config = config;
   }
 
-  send(message: ApplicationMessage): TransportAction[] {
+  send(message: ApplicationMessage): RelativeSimulationEvent[] {
     this.state.onSend(this, message);
 
     return this.drain();
   }
 
-  receive(segment: TcpSegment): TransportAction[] {
+  receive(segment: TcpSegment, context: TcpLowerBoundary['indication']['context']): RelativeSimulationEvent[] {
     switch (classifySegment(segment)) {
       case SEGMENT_KIND.SYN:
         this.state.onSyn(this);
@@ -73,14 +87,14 @@ export class TCB {
         break;
 
       case SEGMENT_KIND.DATA:
-        this.state.onData(this, segment);
+        this.state.onData(this, segment, context);
         break;
     }
 
     return this.drain();
   }
 
-  timeout(timerId: number): TransportAction[] {
+  timeout(timerId: number): RelativeSimulationEvent[] {
     const segment = this.retransmits.get(timerId);
 
     if (segment) {
@@ -120,7 +134,6 @@ export class TCB {
     this.sendOnce(makeAck(this.host, this.peer));
   }
 
-  // slices the message into the stream; the last slice tells the receiver where the message ends
   transmit({ data }: ApplicationMessage) {
     const { mss } = this.config;
 
@@ -139,7 +152,7 @@ export class TCB {
 
   // consumes the stream in order and ACKs every segment cumulatively;
   // a message is delivered once its last slice is consumed, so a gap holds back every message behind it
-  acceptData(segment: TcpSegment) {
+  acceptData(segment: TcpSegment, context: TcpLowerBoundary['indication']['context']) {
     // anything below receiveNext was consumed already: a duplicate, only ACKed again
     if (segment.sequence >= this.receiveNext) {
       this.outOfOrder.set(segment.sequence, segment);
@@ -149,7 +162,7 @@ export class TCB {
       const next = this.outOfOrder.get(this.receiveNext)!;
 
       this.outOfOrder.delete(this.receiveNext);
-      this.consume(next);
+      this.consume(next, context);
     }
 
     this.sendOnce(makeAck(this.host, this.peer, this.receiveNext));
@@ -162,7 +175,7 @@ export class TCB {
     ));
   }
 
-  private consume({ data }: TcpSegment) {
+  private consume({ data }: TcpSegment, context: TcpLowerBoundary['indication']['context']) {
     if (!data) {
       return;
     }
@@ -171,23 +184,17 @@ export class TCB {
     this.inboundLength += data.length;
 
     if (data.isLast) {
-      this.actions.push({
-        kind: TRANSPORT_ACTION.RECEIVE,
-        data: {
-          id: data.id,
-          length: this.inboundLength,
-        },
-      });
+      this.events.push(this.indicateAbove({
+        id: data.id,
+        length: this.inboundLength,
+      }, context));
 
       this.inboundLength = 0;
     }
   }
 
   private sendOnce(segment: TcpSegment) {
-    this.actions.push({
-      kind: TRANSPORT_ACTION.SEND,
-      data: segment,
-    });
+    this.events.push(this.requestBelow(segment));
   }
 
   private sendTracked(segment: TcpSegment) {
@@ -196,11 +203,7 @@ export class TCB {
     this.sendOnce(segment);
     this.retransmits.set(timerId, segment);
 
-    this.actions.push({
-      kind: TRANSPORT_ACTION.TIMER_START,
-      timerId,
-      time: this.config.timeout,
-    });
+    this.events.push(makeTimerEvent(this.tcp, timerId, this.config.timeout));
   }
 
   private cancelTimers(isCovered: (segment: TcpSegment) => boolean) {
@@ -208,15 +211,41 @@ export class TCB {
       if (isCovered(segment)) {
         this.retransmits.delete(timerId);
 
-        this.actions.push({
-          kind: TRANSPORT_ACTION.TIMER_CANCEL,
-          timerId,
-        });
+        this.events.push(makeTimerCancelEvent(this.tcp, timerId));
       }
     }
   }
 
-  private drain(): TransportAction[] {
-    return this.actions.splice(0);
+  private requestBelow(segment: TcpSegment): RelativeSimulationEvent {
+    if (!this.tcp.below) {
+      throw Error('TCP protocol is not connected to a network layer!');
+    }
+
+    return makeRequestEvent(this.tcp.below, {
+      data: segment,
+      context: {
+        source: segment.source,
+        destination: segment.destination,
+        length: TCP_HEADER_LENGTH + (segment.data?.length ?? 0),
+      },
+    });
+  }
+
+  private indicateAbove(
+    data: ApplicationData,
+    context: TcpLowerBoundary['indication']['context'],
+  ): RelativeSimulationEvent {
+    if (!this.tcp.above) {
+      throw Error('TCP protocol is not connected to an application!');
+    }
+
+    return makeIndicationEvent(this.tcp.above, {
+      data,
+      context,
+    });
+  }
+
+  private drain(): RelativeSimulationEvent[] {
+    return this.events.splice(0);
   }
 }

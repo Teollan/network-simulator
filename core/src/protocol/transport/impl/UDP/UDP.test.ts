@@ -120,13 +120,17 @@ describe('UDP', () => {
       expect(datagramOf(udp.onRequest(request)).data).toBe(request.data);
     });
 
-    it('should pass the request\'s addressing on to the network layer', () => {
+    it('should ask the network layer for the request\'s addressing and the whole datagram\'s length', () => {
       const udp = makeUdp();
       const request = makeRequest(1, 64);
 
       const [{ request: forwarded }] = requests(udp.onRequest(request));
 
-      expect(forwarded.context).toEqual(request.context);
+      expect(forwarded.context).toEqual({
+        source: A,
+        destination: B,
+        length: 64 + UDP_HEADER_LENGTH,
+      });
     });
 
     it('should accept a message whose datagram exactly fills the MTU', () => {

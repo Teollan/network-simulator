@@ -38,6 +38,8 @@ import type { Stack } from '@netsim/core/simulation/state/StatefulNode';
 import type { SimulationObserver } from '@netsim/core/simulation/SimulationObserver';
 import { handleRequest } from '@netsim/core/simulation/events/handlers/handleRequest';
 import { handleIndication } from '@netsim/core/simulation/events/handlers/handleIndication';
+import { handleTimer } from '@netsim/core/simulation/events/handlers/handleTimer';
+import { handleTimerCancel } from '@netsim/core/simulation/events/handlers/handleTimerCancel';
 
 export interface SimulationConfig {
   seed: number;
@@ -72,6 +74,8 @@ export class Simulation {
     // Stack agnostic events
     [SIMULATION_EVENT.REQUEST]: [handleRequest],
     [SIMULATION_EVENT.INDICATION]: [handleIndication],
+    [SIMULATION_EVENT.TIMER]: [handleTimer],
+    [SIMULATION_EVENT.TIMER_CANCEL]: [handleTimerCancel],
 
     // Stack specific events
     [SIMULATION_EVENT.APPLICATION_SEND]: [handleApplicationSend, pollTrafficGenerator],

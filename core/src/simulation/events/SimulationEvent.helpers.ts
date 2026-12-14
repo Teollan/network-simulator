@@ -52,3 +52,37 @@ export function makeIndicationEvent<Lower extends Service>(
     eta,
   };
 }
+
+export interface TimerEventData {
+  protocol: Protocol<Service, Service>;
+  timerId: number;
+}
+
+export function makeTimerEvent(
+  protocol: Protocol<Service, Service>,
+  timerId: number,
+  delay: number,
+): RelativeSimulationEvent<typeof SIMULATION_EVENT.TIMER> {
+  return {
+    kind: SIMULATION_EVENT.TIMER,
+    data: {
+      protocol,
+      timerId,
+    },
+    eta: delay,
+  };
+}
+
+export function makeTimerCancelEvent(
+  protocol: Protocol<Service, Service>,
+  timerId: number,
+): RelativeSimulationEvent<typeof SIMULATION_EVENT.TIMER_CANCEL> {
+  return {
+    kind: SIMULATION_EVENT.TIMER_CANCEL,
+    data: {
+      protocol,
+      timerId,
+    },
+    eta: 0,
+  };
+}

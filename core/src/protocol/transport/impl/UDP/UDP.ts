@@ -47,7 +47,10 @@ export class UDP implements Protocol<UdpUpperBoundary, UdpLowerBoundary> {
         length: UDP_HEADER_LENGTH + context.length,
         data,
       },
-      context,
+      context: {
+        ...context,
+        length: UDP_HEADER_LENGTH + context.length,
+      },
     })];
   }
 

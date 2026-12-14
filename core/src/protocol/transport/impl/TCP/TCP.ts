@@ -1,18 +1,19 @@
-import type { ApplicationMessage } from '@netsim/core/protocol/application/ApplicationData';
+import { LAYER } from '@netsim/core/protocol/Layer';
+import type {
+  Protocol,
+  Service,
+} from '@netsim/core/protocol/Protocol';
 import { TCB } from '@netsim/core/protocol/transport/impl/TCP/TCB';
-import type { TcpSegment } from '@netsim/core/protocol/transport/impl/TCP/TcpSegment';
+import type {
+  TcpLowerBoundary,
+  TcpUpperBoundary,
+} from '@netsim/core/protocol/transport/impl/TCP/TCP.services';
 import {
-  TRANSPORT_ACTION,
-  type TransportAction,
-} from '@netsim/core/protocol/transport/TransportAction';
-import type { TransportProtocol } from '@netsim/core/protocol/transport/TransportProtocol';
+  type RelativeSimulationEvent,
+  SIMULATION_EVENT,
+} from '@netsim/core/simulation/events/SimulationEvent';
 import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 import { Serial } from '@netsim/core/util/Serial';
-
-export {
-  TCP_HEADER_LENGTH,
-  type TcpSegment,
-} from '@netsim/core/protocol/transport/impl/TCP/TcpSegment';
 
 export interface TcpConfig {
   mss: number; // bytes
@@ -22,7 +23,13 @@ export interface TcpConfig {
 // TODO: add a send window (a fixed number of unacknowledged segments in flight).
 // Without one a whole message enters the output queue at once, and the burst makes
 // local adaptive routing detour into loops; real TCP caps it with flow and congestion control
-export class TCP implements TransportProtocol {
+export class TCP implements Protocol<TcpUpperBoundary, TcpLowerBoundary> {
+  readonly id = 'transport::tcp';
+  readonly layer = LAYER.TRANSPORT;
+
+  above: Protocol<Service, TcpUpperBoundary> | null = null;
+  below: Protocol<TcpLowerBoundary, Service> | null = null;
+
   private readonly config: TcpConfig;
   private readonly timers = new Serial();
 
@@ -33,19 +40,23 @@ export class TCP implements TransportProtocol {
     this.config = config;
   }
 
-  onSend(message: ApplicationMessage): TransportAction[] {
-    const tcb = this.getTcb(message.source, message.destination);
+  onRequest({ data, context }: TcpUpperBoundary['request']): RelativeSimulationEvent[] {
+    const tcb = this.getTcb(context.source, context.destination);
 
-    return this.track(tcb, tcb.send(message));
+    return this.track(tcb, tcb.send({
+      source: context.source,
+      destination: context.destination,
+      data,
+    }));
   }
 
-  onReceive(segment: TcpSegment): TransportAction[] {
-    const tcb = this.getTcb(segment.destination, segment.source);
+  onIndication({ data, context }: TcpLowerBoundary['indication']): RelativeSimulationEvent[] {
+    const tcb = this.getTcb(data.destination, data.source);
 
-    return this.track(tcb, tcb.receive(segment));
+    return this.track(tcb, tcb.receive(data, context));
   }
 
-  onTimeout(timerId: number): TransportAction[] {
+  onTimer(timerId: number): RelativeSimulationEvent[] {
     const tcb = this.tcbsByTimerId.get(timerId);
 
     if (!tcb) {
@@ -61,7 +72,7 @@ export class TCP implements TransportProtocol {
     let tcb = this.tcbsByPeer.get(peer);
 
     if (!tcb) {
-      tcb = new TCB(host, peer, {
+      tcb = new TCB(this, host, peer, {
         ...this.config,
         timers: this.timers,
       });
@@ -72,19 +83,19 @@ export class TCP implements TransportProtocol {
     return tcb;
   }
 
-  private track(tcb: TCB, actions: TransportAction[]): TransportAction[] {
-    for (const action of actions) {
-      switch (action.kind) {
-        case TRANSPORT_ACTION.TIMER_START:
-          this.tcbsByTimerId.set(action.timerId, tcb);
+  private track(tcb: TCB, events: RelativeSimulationEvent[]): RelativeSimulationEvent[] {
+    for (const event of events) {
+      switch (event.kind) {
+        case SIMULATION_EVENT.TIMER:
+          this.tcbsByTimerId.set(event.data.timerId, tcb);
           break;
 
-        case TRANSPORT_ACTION.TIMER_CANCEL:
-          this.tcbsByTimerId.delete(action.timerId);
+        case SIMULATION_EVENT.TIMER_CANCEL:
+          this.tcbsByTimerId.delete(event.data.timerId);
           break;
       }
     }
 
-    return actions;
+    return events;
   }
 }
