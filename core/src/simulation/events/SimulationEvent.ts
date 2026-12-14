@@ -8,6 +8,7 @@ import type {
 import type { TransportData } from '@netsim/core/protocol/transport/TransportData';
 import type { NetworkData } from '@netsim/core/protocol/network/NetworkData';
 import type {
+  DropEventData,
   IndicationEventData,
   RequestEventData,
   TimerEventData,
@@ -18,6 +19,7 @@ export const SIMULATION_EVENT = {
   INDICATION: 'sim::indication',
   TIMER: 'sim::timer',
   TIMER_CANCEL: 'sim::timer_cancel',
+  DROP: 'sim::drop',
 
   APPLICATION_SEND: 'application::send',
   APPLICATION_RECEIVE: 'application::receive',
@@ -59,6 +61,7 @@ export type SimulationEventData<K extends SimulationEventKind> = {
   [SIMULATION_EVENT.INDICATION]: IndicationEventData;
   [SIMULATION_EVENT.TIMER]: TimerEventData;
   [SIMULATION_EVENT.TIMER_CANCEL]: TimerEventData;
+  [SIMULATION_EVENT.DROP]: DropEventData;
 
   [SIMULATION_EVENT.APPLICATION_SEND]: {
     message: ApplicationMessage;

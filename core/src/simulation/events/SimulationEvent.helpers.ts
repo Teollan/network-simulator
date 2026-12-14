@@ -4,6 +4,7 @@ import type {
   Service,
 } from '@netsim/core/protocol/Protocol';
 import {
+  type PacketDropReason,
   SIMULATION_EVENT,
   type RelativeSimulationEvent,
 } from '@netsim/core/simulation/events/SimulationEvent';
@@ -82,6 +83,28 @@ export function makeTimerCancelEvent(
     data: {
       protocol,
       timerId,
+    },
+    eta: 0,
+  };
+}
+
+export interface DropEventData {
+  protocol: Protocol<Service, Service>;
+  data: unknown;
+  reason: PacketDropReason;
+}
+
+export function makeDropEvent(
+  protocol: Protocol<Service, Service>,
+  data: unknown,
+  reason: PacketDropReason,
+): RelativeSimulationEvent<typeof SIMULATION_EVENT.DROP> {
+  return {
+    kind: SIMULATION_EVENT.DROP,
+    data: {
+      protocol,
+      data,
+      reason,
     },
     eta: 0,
   };

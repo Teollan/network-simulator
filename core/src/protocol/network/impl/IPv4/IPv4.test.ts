@@ -4,26 +4,26 @@ import {
   it,
   vi,
 } from 'vitest';
-import {
-  NETWORK_ACTION,
-  type NetworkAction,
-} from '@netsim/core/protocol/network/NetworkAction';
-import type { IPv4Packet } from '@netsim/core/protocol/network/impl/IPv4/IPv4Packet';
-import {
-  IPv4,
-  IPV4_HEADER_LENGTH,
-} from '@netsim/core/protocol/network/impl/IPv4/IPv4';
-import {
-  type TransportData,
-  TRANSPORT_PROTOCOL,
-} from '@netsim/core/protocol/transport/TransportData';
-import type { TcpSegment } from '@netsim/core/protocol/transport/impl/TCP/TCP';
-import {
-  UDP_HEADER_LENGTH,
-  type UdpDatagram,
-} from '@netsim/core/protocol/transport/impl/UDP/UDP';
+import { IPv4 } from '@netsim/core/protocol/network/impl/IPv4/IPv4';
+import { IPV4_HEADER_LENGTH } from '@netsim/core/protocol/network/impl/IPv4/IPv4.constants';
+import type { IPv4Packet } from '@netsim/core/protocol/network/impl/IPv4/IPv4.packet';
+import type {
+  IPv4LowerBoundary,
+  IPv4UpperBoundary,
+} from '@netsim/core/protocol/network/impl/IPv4/IPv4.services';
+import type {
+  Protocol,
+  Service,
+} from '@netsim/core/protocol/Protocol';
+import { UDP_HEADER_LENGTH } from '@netsim/core/protocol/transport/impl/UDP/UDP.constants';
+import type { UdpDatagram } from '@netsim/core/protocol/transport/impl/UDP/UDP.datagram';
 import type { RoutingPolicy } from '@netsim/core/routing/RoutingPolicy';
-import { PACKET_DROP_REASON } from '@netsim/core/simulation/events/SimulationEvent';
+import {
+  PACKET_DROP_REASON,
+  type RelativeSimulationEvent,
+  SIMULATION_EVENT,
+} from '@netsim/core/simulation/events/SimulationEvent';
+import { ROUTING_DELAY } from '@netsim/core/simulation/simulation.constants';
 import type { StatefulNetwork } from '@netsim/core/simulation/state/StatefulNetwork';
 import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 
@@ -44,20 +44,30 @@ const B = { id: 'B' } as unknown as StatefulNode; // destination
 
 const TOPOLOGY = {} as StatefulNetwork;
 
+// IPv4 only puts its neighbours into the events it returns, it never calls into them either
+const UDP = { id: 'transport::udp' } as unknown as Protocol<Service, IPv4UpperBoundary>;
+const TCP = { id: 'transport::tcp' } as unknown as Protocol<Service, IPv4UpperBoundary>;
+const DATA_LINK = { id: 'data_link' } as unknown as Protocol<IPv4LowerBoundary, Service>;
+
 function makeRouting(...nextHops: StatefulNode[]): RoutingPolicy {
   return { route: vi.fn(() => nextHops) };
 }
 
-function makeIPv4(host: StatefulNode, routing: RoutingPolicy = makeRouting(B)): IPv4 {
-  return new IPv4(host, {
+function makeIPv4(host: StatefulNode, routing: RoutingPolicy = makeRouting(B), transport = UDP): IPv4 {
+  const ip = new IPv4(host, {
     ttl: TTL,
     routing,
+    topology: TOPOLOGY,
   });
+
+  ip.above = transport;
+  ip.below = DATA_LINK;
+
+  return ip;
 }
 
 function makeDatagram(id: number, length = 64, source = A): UdpDatagram {
   return {
-    protocol: TRANSPORT_PROTOCOL.UDP,
     source,
     destination: B,
     length: UDP_HEADER_LENGTH + length,
@@ -68,47 +78,61 @@ function makeDatagram(id: number, length = 64, source = A): UdpDatagram {
   };
 }
 
-// Only the fields IPv4 reads: addressing, protocol and length
-function makeSegment(): TcpSegment {
+// what the transport above asks IPv4 to carry
+function makeRequest(datagram: UdpDatagram): IPv4UpperBoundary['request'] {
   return {
-    protocol: TRANSPORT_PROTOCOL.TCP,
-    source: A,
-    destination: B,
-    length: 20,
-  } as TcpSegment;
+    data: datagram,
+    context: {
+      source: datagram.source,
+      destination: datagram.destination,
+      length: datagram.length,
+    },
+  };
+}
+
+// the packets IPv4 asks the data link to carry
+function forwards(events: RelativeSimulationEvent[]): IPv4Packet[] {
+  return events.flatMap((event) => (
+    event.kind === SIMULATION_EVENT.REQUEST ? [event.data.request.data as IPv4Packet] : []
+  ));
 }
 
 // The packet A's IPv4 builds for the given transport data
-function originate(data: TransportData, sender = makeIPv4(data.source)): IPv4Packet {
-  const [action] = sender.onSend(data);
+function originate(datagram: UdpDatagram, sender = makeIPv4(datagram.source)): IPv4Packet {
+  const [packet] = forwards(sender.onRequest(makeRequest(datagram)));
 
-  if (action.kind !== NETWORK_ACTION.ROUTE) {
-    throw Error('Expected the source to route its packet');
+  if (!packet) {
+    throw Error('Expected the source to send its packet');
   }
 
-  return action.data as IPv4Packet;
+  return packet;
 }
 
-function receiveAll(ip: IPv4, packets: IPv4Packet[], previous: StatefulNode = R): NetworkAction[] {
-  return packets.flatMap((packet) => ip.onReceive(packet, { previous }));
+function receive(ip: IPv4, packet: IPv4Packet, previous: StatefulNode = R): RelativeSimulationEvent[] {
+  return ip.onIndication({
+    data: packet,
+    context: { previous },
+  });
 }
 
-function kinds(actions: NetworkAction[]) {
-  return actions.map((action) => action.kind);
+function receiveAll(ip: IPv4, packets: IPv4Packet[], previous: StatefulNode = R): RelativeSimulationEvent[] {
+  return packets.flatMap((packet) => receive(ip, packet, previous));
+}
+
+function kinds(events: RelativeSimulationEvent[]) {
+  return events.map((event) => event.kind);
 }
 
 describe('IPv4', () => {
-  describe('onSend', () => {
-    it('should hand the packet to routing without an incoming neighbour', () => {
-      const ip = makeIPv4(A);
+  describe('requests from the transport', () => {
+    it('should route the packet right away, without an incoming neighbour', () => {
+      const routing = makeRouting(R);
+      const ip = makeIPv4(A, routing);
 
-      const actions = ip.onSend(makeDatagram(1));
+      const events = ip.onRequest(makeRequest(makeDatagram(1)));
 
-      expect(actions).toHaveLength(1);
-      expect(actions[0]).toMatchObject({
-        kind: NETWORK_ACTION.ROUTE,
-        previous: null,
-      });
+      expect(kinds(events)).toEqual([SIMULATION_EVENT.REQUEST]);
+      expect(routing.route).toHaveBeenCalledWith(expect.objectContaining({ previous: null }));
     });
 
     it('should address the packet like the transport data', () => {
@@ -133,16 +157,16 @@ describe('IPv4', () => {
       expect(packet.length).toBe(IPV4_HEADER_LENGTH + datagram.length);
     });
 
-    it('should name UDP as the protocol of a datagram', () => {
-      const packet = originate(makeDatagram(1));
+    it('should name UDP as the protocol when UDP is above', () => {
+      const packet = originate(makeDatagram(1), makeIPv4(A, makeRouting(B), UDP));
 
-      expect(packet.protocol).toBe(TRANSPORT_PROTOCOL.UDP);
+      expect(packet.protocol).toBe(UDP.id);
     });
 
-    it('should name TCP as the protocol of a segment', () => {
-      const packet = originate(makeSegment());
+    it('should name TCP as the protocol when TCP is above', () => {
+      const packet = originate(makeDatagram(1), makeIPv4(A, makeRouting(B), TCP));
 
-      expect(packet.protocol).toBe(TRANSPORT_PROTOCOL.TCP);
+      expect(packet.protocol).toBe(TCP.id);
     });
 
     it('should carry the transport data as is', () => {
@@ -160,89 +184,112 @@ describe('IPv4', () => {
 
       expect(new Set(ids).size).toBe(3);
     });
+
+    it('should refuse to send without a data link below', () => {
+      const ip = makeIPv4(A);
+
+      ip.below = null;
+
+      expect(() => ip.onRequest(makeRequest(makeDatagram(1)))).toThrow();
+    });
   });
 
-  describe('onRoute', () => {
-    it('should forward the packet to the next hop the policy picks', () => {
+  describe('routing', () => {
+    it('should ask the data link to carry the packet to the next hop the policy picks, after the routing delay', () => {
       const ip = makeIPv4(R, makeRouting(B));
       const packet = originate(makeDatagram(1));
 
-      const actions = ip.onRoute(packet, {
-        previous: A,
-        topology: TOPOLOGY,
-      });
+      const events = receive(ip, packet, A);
+      const [forwarded] = forwards(events);
 
-      expect(actions).toEqual([{
-        kind: NETWORK_ACTION.FORWARD,
-        next: B,
-        data: packet,
+      expect(events).toEqual([{
+        kind: SIMULATION_EVENT.REQUEST,
+        data: expect.objectContaining({
+          protocol: DATA_LINK,
+          request: {
+            data: forwarded,
+            context: {
+              next: B,
+              length: packet.length,
+            },
+          },
+        }),
+        eta: ROUTING_DELAY,
       }]);
     });
 
-    it('should ask the policy with this host, the incoming neighbour and the destination', () => {
+    it('should ask the policy with this host, the incoming neighbour, the destination and the topology', () => {
       const routing = makeRouting(B);
       const ip = makeIPv4(R, routing);
 
-      ip.onRoute(originate(makeDatagram(1)), {
-        previous: A,
-        topology: TOPOLOGY,
-      });
+      receive(ip, originate(makeDatagram(1)), A);
 
-      expect(routing.route).toHaveBeenCalledWith(expect.objectContaining({
+      expect(routing.route).toHaveBeenCalledWith({
         host: R,
         previous: A,
         destination: B,
         topology: TOPOLOGY,
-      }));
+      });
+    });
+
+    it('should send a copy to every next hop the policy picks', () => {
+      const ip = makeIPv4(R, makeRouting(A, B));
+
+      const events = receive(ip, originate(makeDatagram(1)), A);
+
+      expect(events.map((event) => (
+        event.kind === SIMULATION_EVENT.REQUEST ? event.data.request.context : null
+      ))).toEqual([
+        expect.objectContaining({ next: A }),
+        expect.objectContaining({ next: B }),
+      ]);
     });
 
     it('should drop the packet when the policy finds no route', () => {
-      const ip = makeIPv4(R, makeRouting());
-      const packet = originate(makeDatagram(1));
+      const ip = makeIPv4(A, makeRouting());
+      const datagram = makeDatagram(1);
 
-      const actions = ip.onRoute(packet, {
-        previous: A,
-        topology: TOPOLOGY,
-      });
+      const events = ip.onRequest(makeRequest(datagram));
 
-      expect(actions).toEqual([{
-        kind: NETWORK_ACTION.DROP,
-        data: packet,
-        reason: PACKET_DROP_REASON.NO_ROUTE,
+      expect(events).toEqual([{
+        kind: SIMULATION_EVENT.DROP,
+        data: {
+          protocol: ip,
+          data: expect.objectContaining({ data: datagram }),
+          reason: PACKET_DROP_REASON.NO_ROUTE,
+        },
+        eta: 0,
       }]);
     });
   });
 
-  describe('onReceive in transit', () => {
+  describe('indications in transit', () => {
     it('should decrement TTL by one and route the packet on', () => {
       const ip = makeIPv4(R);
       const packet = originate(makeDatagram(1));
 
-      const actions = ip.onReceive(packet, { previous: A });
+      const [forwarded] = forwards(receive(ip, packet, A));
 
-      expect(actions).toEqual([{
-        kind: NETWORK_ACTION.ROUTE,
-        previous: A,
-        data: {
-          ...packet,
-          ttl: TTL - 1,
-        },
-      }]);
+      expect(forwarded).toEqual({
+        ...packet,
+        ttl: TTL - 1,
+      });
     });
 
     it('should route away from the neighbour the packet came from', () => {
-      const ip = makeIPv4(R);
+      const routing = makeRouting(B);
+      const ip = makeIPv4(R, routing);
 
-      const [action] = ip.onReceive(originate(makeDatagram(1)), { previous: A });
+      receive(ip, originate(makeDatagram(1)), A);
 
-      expect(action).toMatchObject({ previous: A });
+      expect(routing.route).toHaveBeenCalledWith(expect.objectContaining({ previous: A }));
     });
 
     it('should not mutate the incoming packet', () => {
       const ip = makeIPv4(R);
       const packet = originate(makeDatagram(1));
 
-      ip.onReceive(packet, { previous: A });
+      receive(ip, packet, A);
 
       expect(packet.ttl).toBe(TTL);
     });
@@ -254,12 +301,9 @@ describe('IPv4', () => {
         ttl: 2,
       };
 
-      const [action] = ip.onReceive(packet, { previous: A });
+      const [forwarded] = forwards(receive(ip, packet, A));
 
-      expect(action).toMatchObject({
-        kind: NETWORK_ACTION.ROUTE,
-        data: { ttl: 1 },
-      });
+      expect(forwarded).toMatchObject({ ttl: 1 });
     });
 
     it('should drop a packet whose TTL runs out', () => {
@@ -269,26 +313,37 @@ describe('IPv4', () => {
         ttl: 1,
       };
 
-      const actions = ip.onReceive(packet, { previous: A });
+      const events = receive(ip, packet, A);
 
-      expect(actions).toEqual([{
-        kind: NETWORK_ACTION.DROP,
-        data: packet,
-        reason: PACKET_DROP_REASON.HOP_LIMIT,
+      expect(events).toEqual([{
+        kind: SIMULATION_EVENT.DROP,
+        data: {
+          protocol: ip,
+          data: packet,
+          reason: PACKET_DROP_REASON.HOP_LIMIT,
+        },
+        eta: 0,
       }]);
     });
   });
 
-  describe('onReceive at the destination', () => {
-    it('should deliver the transport data', () => {
+  describe('indications at the destination', () => {
+    it('should hand the transport data up, with the neighbour it came from', () => {
       const ip = makeIPv4(B);
       const datagram = makeDatagram(1);
 
-      const actions = ip.onReceive(originate(datagram), { previous: R });
+      const events = receive(ip, originate(datagram), R);
 
-      expect(actions).toEqual([{
-        kind: NETWORK_ACTION.RECEIVE,
-        data: datagram,
+      expect(events).toEqual([{
+        kind: SIMULATION_EVENT.INDICATION,
+        data: expect.objectContaining({
+          protocol: UDP,
+          indication: {
+            data: datagram,
+            context: { previous: R },
+          },
+        }),
+        eta: 0,
       }]);
     });
 
@@ -299,9 +354,7 @@ describe('IPv4', () => {
         ttl: 1,
       };
 
-      const actions = ip.onReceive(packet, { previous: R });
-
-      expect(kinds(actions)).toEqual([NETWORK_ACTION.RECEIVE]);
+      expect(kinds(receive(ip, packet))).toEqual([SIMULATION_EVENT.INDICATION]);
     });
 
     it('should deliver every datagram from the same source', () => {
@@ -311,18 +364,25 @@ describe('IPv4', () => {
       // same length on purpose: they only differ by identification
       const packets = [1, 2, 3].map((id) => originate(makeDatagram(id), sender));
 
-      const actions = receiveAll(ip, packets);
-
-      expect(kinds(actions)).toEqual(Array(3).fill(NETWORK_ACTION.RECEIVE));
+      expect(kinds(receiveAll(ip, packets))).toEqual(Array(3).fill(SIMULATION_EVENT.INDICATION));
     });
 
     it('should deliver a duplicate datagram again, leaving deduplication to the transport', () => {
       const ip = makeIPv4(B);
       const packet = originate(makeDatagram(1));
 
-      const actions = receiveAll(ip, [packet, packet]);
+      expect(kinds(receiveAll(ip, [packet, packet]))).toEqual([
+        SIMULATION_EVENT.INDICATION,
+        SIMULATION_EVENT.INDICATION,
+      ]);
+    });
 
-      expect(kinds(actions)).toEqual([NETWORK_ACTION.RECEIVE, NETWORK_ACTION.RECEIVE]);
+    it('should refuse to deliver without a transport above', () => {
+      const ip = makeIPv4(B);
+
+      ip.above = null;
+
+      expect(() => receive(ip, originate(makeDatagram(1)))).toThrow();
     });
   });
 
@@ -333,27 +393,23 @@ describe('IPv4', () => {
       const destination = makeIPv4(B);
       const datagram = makeDatagram(1);
 
-      const [sent] = source.onSend(datagram);
-      const [toRouter] = source.onRoute(sent.data as IPv4Packet, {
-        previous: null,
-        topology: TOPOLOGY,
-      });
-      const [routed] = router.onReceive(toRouter.data as IPv4Packet, { previous: A });
-      const [toDestination] = router.onRoute(routed.data as IPv4Packet, {
-        previous: A,
-        topology: TOPOLOGY,
-      });
-      const delivered = destination.onReceive(toDestination.data as IPv4Packet, { previous: R });
+      const toRouter = source.onRequest(makeRequest(datagram));
+      const toDestination = receive(router, forwards(toRouter)[0], A);
+      const delivered = receive(destination, forwards(toDestination)[0], R);
 
-      expect(toRouter).toMatchObject({ next: R });
-      expect(toDestination).toMatchObject({
-        next: B,
-        data: { ttl: TTL - 1 },
+      expect(toRouter[0]).toMatchObject({ data: { request: { context: { next: R } } } });
+      expect(toDestination[0]).toMatchObject({
+        data: {
+          request: {
+            data: { ttl: TTL - 1 },
+            context: { next: B },
+          },
+        },
       });
-      expect(delivered).toEqual([{
-        kind: NETWORK_ACTION.RECEIVE,
-        data: datagram,
-      }]);
+      expect(delivered).toEqual([expect.objectContaining({
+        kind: SIMULATION_EVENT.INDICATION,
+        data: expect.objectContaining({ indication: expect.objectContaining({ data: datagram }) }),
+      })]);
     });
   });
 });

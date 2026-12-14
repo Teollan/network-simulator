@@ -1,108 +1,120 @@
-import type { IPv4Packet } from '@netsim/core/protocol/network/impl/IPv4/IPv4Packet';
-import {
-  NETWORK_ACTION,
-  type NetworkAction,
-} from '@netsim/core/protocol/network/NetworkAction';
+import { LAYER } from '@netsim/core/protocol/Layer';
+import { IPV4_HEADER_LENGTH } from '@netsim/core/protocol/network/impl/IPv4/IPv4.constants';
+import type { IPv4Packet } from '@netsim/core/protocol/network/impl/IPv4/IPv4.packet';
 import type {
-  NetworkProtocol,
-  NetworkReceptionContext,
-  NetworkRoutingContext,
-} from '@netsim/core/protocol/network/NetworkProtocol';
-import type { TransportData } from '@netsim/core/protocol/transport/TransportData';
+  IPv4LowerBoundary,
+  IPv4UpperBoundary,
+} from '@netsim/core/protocol/network/impl/IPv4/IPv4.services';
+import type {
+  Protocol,
+  Service,
+} from '@netsim/core/protocol/Protocol';
 import type { RoutingPolicy } from '@netsim/core/routing/RoutingPolicy';
-import { PACKET_DROP_REASON } from '@netsim/core/simulation/events/SimulationEvent';
+import {
+  PACKET_DROP_REASON,
+  type RelativeSimulationEvent,
+} from '@netsim/core/simulation/events/SimulationEvent';
+import {
+  makeDropEvent,
+  makeIndicationEvent,
+  makeRequestEvent,
+} from '@netsim/core/simulation/events/SimulationEvent.helpers';
+import { ROUTING_DELAY } from '@netsim/core/simulation/simulation.constants';
+import type { StatefulNetwork } from '@netsim/core/simulation/state/StatefulNetwork';
 import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 import { Serial } from '@netsim/core/util/Serial';
-
-export const IPV4_HEADER_LENGTH = 20; // bytes, without options
 
 export interface IPv4Config {
   ttl: number; // hops
   routing: RoutingPolicy;
+  topology: StatefulNetwork;
 }
 
-export class IPv4 implements NetworkProtocol {
+export class IPv4 implements Protocol<IPv4UpperBoundary, IPv4LowerBoundary> {
+  readonly id = 'network::ipv4';
+  readonly layer = LAYER.NETWORK;
+
+  above: Protocol<Service, IPv4UpperBoundary> | null = null;
+  below: Protocol<IPv4LowerBoundary, Service> | null = null;
+
   private readonly serial = new Serial();
 
   private readonly host: StatefulNode;
   private readonly ttl: number;
   private readonly routing: RoutingPolicy;
+  private readonly topology: StatefulNetwork;
 
   constructor(host: StatefulNode, config: IPv4Config) {
     this.host = host;
     this.ttl = config.ttl;
     this.routing = config.routing;
+    this.topology = config.topology;
   }
 
-  onSend(data: TransportData): NetworkAction[] {
-    const packet = this.encapsulate(data);
-
-    return [{
-      kind: NETWORK_ACTION.ROUTE,
-      previous: null,
-      data: packet,
-    }];
-  }
-
-  onRoute(packet: IPv4Packet, ctx: NetworkRoutingContext): NetworkAction[] {
-    const destinations: StatefulNode[] = this.routing.route({
-      ...ctx,
-      host: this.host,
-      destination: packet.destination,
-    });
-
-    if (destinations.length === 0) {
-      return [{
-        kind: NETWORK_ACTION.DROP,
-        data: packet,
-        reason: PACKET_DROP_REASON.NO_ROUTE,
-      }];
+  onRequest({ data, context }: IPv4UpperBoundary['request']): RelativeSimulationEvent[] {
+    if (!this.above) {
+      throw Error('IPv4 protocol is not connected to a transport layer!');
     }
 
-    return destinations.map((destination) => ({
-      kind: NETWORK_ACTION.FORWARD,
-      data: packet,
-      next: destination,
-    }));
+    return this.route({
+      id: this.serial.next(),
+      source: context.source,
+      destination: context.destination,
+      ttl: this.ttl,
+      length: IPV4_HEADER_LENGTH + context.length,
+      protocol: this.above.id,
+      data,
+    }, null);
   }
 
-  onReceive(packet: IPv4Packet, ctx: NetworkReceptionContext): NetworkAction[] {
+  onIndication({ data: packet, context }: IPv4LowerBoundary['indication']): RelativeSimulationEvent[] {
     if (packet.destination === this.host) {
-      return [{
-        kind: NETWORK_ACTION.RECEIVE,
+      if (!this.above) {
+        throw Error('IPv4 protocol is not connected to a transport layer!');
+      }
+
+      return [makeIndicationEvent(this.above, {
         data: packet.data,
-      }];
+        context,
+      })];
     }
 
     const ttl = packet.ttl - 1;
 
     if (ttl <= 0) {
-      return [{
-        kind: NETWORK_ACTION.DROP,
-        data: packet,
-        reason: PACKET_DROP_REASON.HOP_LIMIT,
-      }];
+      return [makeDropEvent(this, packet, PACKET_DROP_REASON.HOP_LIMIT)];
     }
 
-    return [{
-      kind: NETWORK_ACTION.ROUTE,
-      previous: ctx.previous,
-      data: {
-        ...packet,
-        ttl,
-      },
-    }];
+    return this.route({
+      ...packet,
+      ttl,
+    }, context.previous);
   }
 
-  private encapsulate(data: TransportData): IPv4Packet {
-    return {
-      id: this.serial.next(),
-      source: data.source,
-      destination: data.destination,
-      ttl: this.ttl,
-      length: IPV4_HEADER_LENGTH + data.length,
-      protocol: data.protocol,
-      data,
-    };
+  private route(packet: IPv4Packet, previous: StatefulNode | null): RelativeSimulationEvent[] {
+    const nextHops = this.routing.route({
+      topology: this.topology,
+      host: this.host,
+      previous,
+      destination: packet.destination,
+    });
+
+    if (nextHops.length === 0) {
+      return [makeDropEvent(this, packet, PACKET_DROP_REASON.NO_ROUTE)];
+    }
+
+    const { below } = this;
+
+    if (!below) {
+      throw Error('IPv4 protocol is not connected to a data link layer!');
+    }
+
+    return nextHops.map((next) => makeRequestEvent(below, {
+      data: packet,
+      context: {
+        next,
+        length: packet.length,
+      },
+    }, ROUTING_DELAY));
   }
 }

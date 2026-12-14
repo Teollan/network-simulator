@@ -76,6 +76,7 @@ export class Simulation {
     [SIMULATION_EVENT.INDICATION]: [handleIndication],
     [SIMULATION_EVENT.TIMER]: [handleTimer],
     [SIMULATION_EVENT.TIMER_CANCEL]: [handleTimerCancel],
+    [SIMULATION_EVENT.DROP]: [],
 
     // Stack specific events
     [SIMULATION_EVENT.APPLICATION_SEND]: [handleApplicationSend, pollTrafficGenerator],
