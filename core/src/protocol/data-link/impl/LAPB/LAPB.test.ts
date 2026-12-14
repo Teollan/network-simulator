@@ -9,13 +9,8 @@ import {
   type LinkType,
 } from '@netsim/core/network/Link';
 import type { BufferSize } from '@netsim/core/network/node/Node.typedefs';
+import { LAPB } from '@netsim/core/protocol/data-link/impl/LAPB/LAPB';
 import {
-  DATA_LINK_ACTION,
-  type DataLinkAction,
-} from '@netsim/core/protocol/data-link/DataLinkAction';
-import {
-  getLapbFrameLength,
-  LAPB,
   LAPB_ADDRESS,
   LAPB_ADDRESS_LENGTH,
   LAPB_CONTROL_LENGTH,
@@ -24,13 +19,22 @@ import {
   LAPB_FLAG_LENGTH,
   LAPB_FRAME,
   LAPB_MODULUS,
-} from '@netsim/core/protocol/data-link/impl/LAPB/LAPB';
+  type LapbFrameType,
+} from '@netsim/core/protocol/data-link/impl/LAPB/LAPB.constants';
+import type { LapbFrame } from '@netsim/core/protocol/data-link/impl/LAPB/LAPB.frame';
+import { getLapbFrameLength } from '@netsim/core/protocol/data-link/impl/LAPB/LAPB.helpers';
+import type { LapbUpperBoundary } from '@netsim/core/protocol/data-link/impl/LAPB/LAPB.services';
+import type { Transmission } from '@netsim/core/protocol/physical/Transmission';
 import type {
-  LapbFrame,
-  LapbFrameType,
-} from '@netsim/core/protocol/data-link/impl/LAPB/LapbFrame';
-import type { NetworkData } from '@netsim/core/protocol/network/NetworkData';
-import { PACKET_DROP_REASON } from '@netsim/core/simulation/events/SimulationEvent';
+  Protocol,
+  Service,
+} from '@netsim/core/protocol/Protocol';
+import {
+  PACKET_DROP_REASON,
+  type RelativeSimulationEvent,
+  SIMULATION_EVENT,
+  type SimulationEventKind,
+} from '@netsim/core/simulation/events/SimulationEvent';
 import { TURNAROUND_DELAY } from '@netsim/core/simulation/simulation.constants';
 import { makeStatefulLink } from '@netsim/core/simulation/state/StatefulLink';
 import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
@@ -54,13 +58,22 @@ import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 // Our own choices, not the Recommendation's: frames are built when the line takes them, so N(R) is always current;
 // timer recovery always retransmits rather than polling with RR; after a reset the outstanding I frames are sent
 // again under new numbers, since our packet layer has no recovery of its own
+//
+// The physical layer is simulation events: a frame goes out as a PHYSICAL_TX_START carrying a transmission, comes in
+// at the far end as an indication, and the line frees up when the transmission's line timer fires. The tests log what
+// each end does and run its line by firing those line timers, so they never schedule anything.
 
 const T1 = 100;
 const BUFFER_SIZE = 16;
 
+// LAPB only puts the network layer into the events it returns, it never calls into it
+const NETWORK = { id: 'network' } as unknown as Protocol<Service, LapbUpperBoundary>;
+
 interface End {
   node: StatefulNode;
   lapb: LAPB;
+  other: End; // the end at the other side of the line
+  log: RelativeSimulationEvent[]; // everything this end did since the last flush
 }
 
 // Two nodes on one line, each running LAPB. A has the lower id, so it is the DTE end
@@ -94,23 +107,29 @@ function makeLine({
 
         return link.getProxy(node);
       },
-    } as unknown as StatefulNode & { dataLinkProtocol: LAPB };
+    } as unknown as StatefulNode;
 
     const lapb = new LAPB(node, {
       t1: T1,
       k,
     });
 
-    node.dataLinkProtocol = lapb;
+    lapb.above = NETWORK;
+    // where LAPB finds its peer's instance until nodes hold the new protocols
+    (node as unknown as { dataLinkProtocol: LAPB }).dataLinkProtocol = lapb;
 
     return {
       node,
       lapb,
-    };
+      log: [],
+    } as unknown as End;
   };
 
   const A = makeEnd(1);
   const B = makeEnd(2);
+
+  A.other = B;
+  B.other = A;
 
   return {
     A,
@@ -119,63 +138,122 @@ function makeLine({
   };
 }
 
-// LAPB only reads a packet's length
-function makePacket(length = 100): NetworkData {
-  return { length } as NetworkData;
+// LAPB never looks inside a packet, it only hears its length from the layer above
+interface Packet {
+  length: number;
 }
 
-function makePackets(count: number): NetworkData[] {
+function makePacket(length = 100): Packet {
+  return { length };
+}
+
+function makePackets(count: number): Packet[] {
   return Array.from({ length: count }, () => makePacket());
 }
 
-function ofKind<K extends DataLinkAction['kind']>(actions: DataLinkAction[], kind: K) {
-  return actions.filter((action): action is Extract<DataLinkAction, { kind: K }> => action.kind === kind);
+function ofKind<K extends SimulationEventKind>(
+  events: RelativeSimulationEvent[],
+  kind: K,
+): Extract<RelativeSimulationEvent, { kind: K }>[] {
+  return events.filter((event): event is Extract<RelativeSimulationEvent, { kind: K }> => event.kind === kind);
 }
 
-function framesOf(actions: DataLinkAction[]): LapbFrame[] {
-  return ofKind(actions, DATA_LINK_ACTION.TRANSMIT).map(({ frame }) => frame as LapbFrame);
+function transmissionsOf(events: RelativeSimulationEvent[]): Transmission[] {
+  return ofKind(events, SIMULATION_EVENT.PHYSICAL_TX_START).map(({ data }) => data.transmission);
 }
 
-function delivered(actions: DataLinkAction[]): NetworkData[] {
-  return ofKind(actions, DATA_LINK_ACTION.RECEIVE).map(({ data }) => data);
+function framesOf(events: RelativeSimulationEvent[]): LapbFrame[] {
+  return transmissionsOf(events).map(({ frame }) => frame as LapbFrame);
+}
+
+function delivered(events: RelativeSimulationEvent[]): unknown[] {
+  return ofKind(events, SIMULATION_EVENT.INDICATION).map(({ data }) => data.indication.data);
 }
 
 function types(frames: LapbFrame[]): LapbFrameType[] {
   return frames.map(({ type }) => type);
 }
 
-function sendAll(from: End, to: End, packets: NetworkData[]): DataLinkAction[] {
-  return packets.flatMap((packet) => from.lapb.onSend(packet, to.node));
+// what an end does, also kept in its log for the next flush
+function run(end: End, events: RelativeSimulationEvent[]): RelativeSimulationEvent[] {
+  end.log.push(...events);
+
+  return events;
 }
 
-// Runs a full-duplex line from one end until it has nothing more to send: the first pump listens before talking,
-// the next ones are the line freeing up after each frame
-function flush(from: End, to: End) {
-  const actions: DataLinkAction[] = [];
-  let step = from.lapb.onPump(to.node, true);
+function send(from: End, to: End, packet: Packet): RelativeSimulationEvent[] {
+  return run(from, from.lapb.onRequest({
+    data: packet,
+    context: {
+      next: to.node,
+      length: packet.length,
+    },
+  }));
+}
+
+function sendAll(from: End, to: End, packets: Packet[]): RelativeSimulationEvent[] {
+  return packets.flatMap((packet) => send(from, to, packet));
+}
+
+// How long a frame is on the line, as the physical layer would report it
+function lengthOf(frame: LapbFrame): number {
+  return getLapbFrameLength(frame.data ? (frame.data as Packet).length : 0);
+}
+
+// a frame arriving from the other end of the line
+function receive(to: End, frame: LapbFrame, corrupted = false): RelativeSimulationEvent[] {
+  return run(to, to.lapb.onIndication({
+    data: frame,
+    context: {
+      previous: to.other.node,
+      length: lengthOf(frame),
+      corrupted,
+    },
+  }));
+}
+
+function receiveAll(to: End, frames: LapbFrame[]): RelativeSimulationEvent[] {
+  return frames.flatMap((frame) => receive(to, frame));
+}
+
+function timeout(end: End, timerId: number): RelativeSimulationEvent[] {
+  return run(end, end.lapb.onTimer(timerId));
+}
+
+// the line is free again after the transmission
+function clear(end: End, transmission: Transmission): RelativeSimulationEvent[] {
+  return run(end, end.lapb.onTimer(transmission.lineTimerId));
+}
+
+// Runs a full-duplex line from one end until it has nothing more to send: takes what the end did since the last
+// flush, and frees the line after each frame it put on it
+function flush(from: End, _to: End) {
+  const actions = from.log.splice(0);
+  const transmissions: Transmission[] = [];
+  let [current] = transmissionsOf(actions).filter(({ sender }) => sender === from.lapb);
 
   for (let guard = 0; guard < 100; guard++) {
-    actions.push(...step);
-
-    if (!framesOf(step).length) {
+    if (!current) {
       return {
-        frames: framesOf(actions),
+        transmissions,
+        frames: transmissions.map(({ frame }) => frame as LapbFrame),
         actions,
       };
     }
 
-    step = from.lapb.onPump(to.node, false);
+    transmissions.push(current);
+
+    const step = from.lapb.onTimer(current.lineTimerId);
+
+    actions.push(...step);
+    [current] = transmissionsOf(step).filter(({ sender }) => sender === from.lapb);
   }
 
   throw new Error('The line never went quiet');
 }
 
-function receiveAll(to: End, frames: LapbFrame[]): DataLinkAction[] {
-  return frames.flatMap((frame) => to.lapb.onReceive(frame));
-}
-
 // Sets the link up from A with the packets queued; returns what A sends once it is up
-function open(A: End, B: End, packets: NetworkData[]) {
+function open(A: End, B: End, packets: Packet[]) {
   const queued = sendAll(A, B, packets);
   const setup = flush(A, B);
 
@@ -197,11 +275,11 @@ function open(A: End, B: End, packets: NetworkData[]) {
 // Brings the link up at both ends without any data, as if each end had answered the other's SABM,
 // and takes the UAs off the line
 function connect(A: End, B: End) {
-  A.lapb.onReceive(makeFrame(B, A, 'command', {
+  receive(A, makeFrame(B, A, 'command', {
     type: LAPB_FRAME.SABM,
     pf: true,
   }));
-  B.lapb.onReceive(makeFrame(A, B, 'command', {
+  receive(B, makeFrame(A, B, 'command', {
     type: LAPB_FRAME.SABM,
     pf: true,
   }));
@@ -225,14 +303,10 @@ function makeFrame(
     address: role === 'command' ? addressOf(to) : addressOf(from),
     pf: false,
     ...fields,
-    source: from.node,
-    destination: to.node,
-    length: getLapbFrameLength(fields.data?.length ?? 0),
-    isCorrupted: false,
   };
 }
 
-function iFrame(from: End, to: End, ns: number, nr: number, data: NetworkData, pf = false): LapbFrame {
+function iFrame(from: End, to: End, ns: number, nr: number, data: Packet, pf = false): LapbFrame {
   return makeFrame(from, to, 'command', {
     type: LAPB_FRAME.I,
     ns,
@@ -261,14 +335,14 @@ function rej(from: End, to: End, nr: number, pf = false): LapbFrame {
   });
 }
 
-function timerOf(actions: DataLinkAction[]): number {
-  const [start] = ofKind(actions, DATA_LINK_ACTION.TIMER_START);
+function timerOf(actions: RelativeSimulationEvent[]): number {
+  const [start] = ofKind(actions, SIMULATION_EVENT.TIMER);
 
   if (!start) {
     throw new Error('Expected T1 to start');
   }
 
-  return start.timerId;
+  return start.data.timerId;
 }
 
 describe('LAPB', () => {
@@ -312,34 +386,39 @@ describe('LAPB', () => {
       const { A, B } = makeLine();
       const packet = makePacket(100);
 
-      const [iFrameSent] = open(A, B, [packet]).sent.frames;
+      const [transmission] = open(A, B, [packet]).sent.transmissions;
+      const iFrameSent = transmission.frame as LapbFrame;
 
       expect(iFrameSent.type).toBe(LAPB_FRAME.I);
       expect(iFrameSent.data).toBe(packet);
-      expect(iFrameSent.length).toBe(getLapbFrameLength(100));
+      expect(transmission.length).toBe(getLapbFrameLength(100));
     });
 
     it('should send supervisory and unnumbered frames without an information field', () => {
       const { A, B } = makeLine();
 
       const { setup, answer } = open(A, B, [makePacket()]);
-      const [sabm] = setup.frames;
-      const [ua] = answer.frames;
+      const [sabm] = setup.transmissions;
+      const [ua] = answer.transmissions;
 
-      for (const frame of [sabm, ua]) {
-        expect(frame.data).toBeUndefined();
-        expect(frame.length).toBe(getLapbFrameLength(0));
+      for (const transmission of [sabm, ua]) {
+        expect((transmission.frame as LapbFrame).data).toBeUndefined();
+        expect(transmission.length).toBe(getLapbFrameLength(0));
       }
     });
 
     it('should send intact frames from this end to the next hop', () => {
       const { A, B } = makeLine();
 
-      const [frame] = open(A, B, [makePacket()]).sent.frames;
+      const [transmission] = open(A, B, [makePacket()]).sent.transmissions;
 
-      expect(frame.source).toBe(A.node);
-      expect(frame.destination).toBe(B.node);
-      expect(frame.isCorrupted).toBe(false);
+      expect(transmission).toMatchObject({
+        sender: A.lapb,
+        receiver: B.lapb,
+        source: A.node,
+        destination: B.node,
+        corrupted: false,
+      });
     });
   });
 
@@ -396,12 +475,12 @@ describe('LAPB', () => {
 
       sendAll(A, B, [makePacket()]);
 
-      const starts = ofKind(flush(A, B).actions, DATA_LINK_ACTION.TIMER_START);
+      const starts = ofKind(flush(A, B).actions, SIMULATION_EVENT.TIMER);
 
       expect(starts).toHaveLength(1);
       expect(starts[0]).toMatchObject({
-        host: A.node,
-        time: T1,
+        data: { protocol: A.lapb },
+        eta: T1,
       });
     });
 
@@ -421,16 +500,19 @@ describe('LAPB', () => {
       sendAll(A, B, [makePacket()]);
 
       const first = flush(A, B);
-      const retry = [...A.lapb.onTimeout(timerOf(first.actions)), ...flush(A, B).actions];
+
+      timeout(A, timerOf(first.actions));
+
+      const retry = flush(A, B).actions;
 
       expect(types(framesOf(retry))).toEqual([LAPB_FRAME.SABM]);
-      expect(ofKind(retry, DATA_LINK_ACTION.TIMER_START)).toHaveLength(1);
+      expect(ofKind(retry, SIMULATION_EVENT.TIMER)).toHaveLength(1);
     });
 
     it('should answer a SABM with UA, setting F to the P bit it got', () => {
       const { A, B } = makeLine();
 
-      B.lapb.onReceive(makeFrame(A, B, 'command', {
+      receive(B, makeFrame(A, B, 'command', {
         type: LAPB_FRAME.SABM,
         pf: true,
       }));
@@ -445,7 +527,7 @@ describe('LAPB', () => {
       const { A, B } = makeLine();
       const packet = makePacket();
 
-      B.lapb.onReceive(makeFrame(A, B, 'command', {
+      receive(B, makeFrame(A, B, 'command', {
         type: LAPB_FRAME.SABM,
         pf: true,
       }));
@@ -467,10 +549,13 @@ describe('LAPB', () => {
 
       const { setup, connected, sent } = open(A, B, packets);
 
-      expect(ofKind(connected, DATA_LINK_ACTION.TIMER_CANCEL)).toEqual([{
-        kind: DATA_LINK_ACTION.TIMER_CANCEL,
-        host: A.node,
-        timerId: timerOf(setup.actions),
+      expect(ofKind(connected, SIMULATION_EVENT.TIMER_CANCEL)).toEqual([{
+        kind: SIMULATION_EVENT.TIMER_CANCEL,
+        data: {
+          protocol: A.lapb,
+          timerId: timerOf(setup.actions),
+        },
+        eta: 0,
       }]);
       expect(sent.frames.map(({ ns, nr, data }) => ({
         ns,
@@ -501,7 +586,7 @@ describe('LAPB', () => {
       sendAll(A, B, [makePacket()]);
       flush(A, B);
 
-      const actions = A.lapb.onReceive(iFrame(B, A, 0, 0, makePacket(), true));
+      const actions = receive(A, iFrame(B, A, 0, 0, makePacket(), true));
 
       expect(delivered(actions)).toEqual([]);
       expect(flush(A, B).frames).toEqual([]);
@@ -552,7 +637,7 @@ describe('LAPB', () => {
 
       expect(sent.frames).toHaveLength(LAPB_DEFAULT_WINDOW);
 
-      A.lapb.onReceive(rr(B, A, 1));
+      receive(A, rr(B, A, 1));
 
       expect(flush(A, B).frames.map(({ ns }) => ns)).toEqual([LAPB_DEFAULT_WINDOW]);
     });
@@ -568,21 +653,24 @@ describe('LAPB', () => {
 
       const { sent } = open(A, B, makePackets(3));
 
-      expect(ofKind(sent.actions, DATA_LINK_ACTION.TIMER_START)).toHaveLength(1);
+      expect(ofKind(sent.actions, SIMULATION_EVENT.TIMER)).toHaveLength(1);
     });
 
     it('should restart T1 when an acknowledgement leaves I frames outstanding', () => {
       const { A, B } = makeLine();
 
       const { sent } = open(A, B, makePackets(3));
-      const actions = A.lapb.onReceive(rr(B, A, 1));
+      const actions = receive(A, rr(B, A, 1));
 
-      expect(ofKind(actions, DATA_LINK_ACTION.TIMER_CANCEL)).toEqual([{
-        kind: DATA_LINK_ACTION.TIMER_CANCEL,
-        host: A.node,
-        timerId: timerOf(sent.actions),
+      expect(ofKind(actions, SIMULATION_EVENT.TIMER_CANCEL)).toEqual([{
+        kind: SIMULATION_EVENT.TIMER_CANCEL,
+        data: {
+          protocol: A.lapb,
+          timerId: timerOf(sent.actions),
+        },
+        eta: 0,
       }]);
-      expect(ofKind(actions, DATA_LINK_ACTION.TIMER_START)).toHaveLength(1);
+      expect(ofKind(actions, SIMULATION_EVENT.TIMER)).toHaveLength(1);
     });
 
     it('should stop T1 once every I frame is acknowledged', () => {
@@ -590,22 +678,22 @@ describe('LAPB', () => {
 
       open(A, B, makePackets(3));
 
-      const actions = A.lapb.onReceive(rr(B, A, 3));
+      const actions = receive(A, rr(B, A, 3));
 
-      expect(ofKind(actions, DATA_LINK_ACTION.TIMER_CANCEL)).toHaveLength(1);
-      expect(ofKind(actions, DATA_LINK_ACTION.TIMER_START)).toEqual([]);
+      expect(ofKind(actions, SIMULATION_EVENT.TIMER_CANCEL)).toHaveLength(1);
+      expect(ofKind(actions, SIMULATION_EVENT.TIMER)).toEqual([]);
     });
 
     it('should not restart T1 for an acknowledgement of nothing new', () => {
       const { A, B } = makeLine();
 
       open(A, B, makePackets(3));
-      A.lapb.onReceive(rr(B, A, 1));
+      receive(A, rr(B, A, 1));
 
-      const actions = A.lapb.onReceive(rr(B, A, 1));
+      const actions = receive(A, rr(B, A, 1));
 
-      expect(ofKind(actions, DATA_LINK_ACTION.TIMER_CANCEL)).toEqual([]);
-      expect(ofKind(actions, DATA_LINK_ACTION.TIMER_START)).toEqual([]);
+      expect(ofKind(actions, SIMULATION_EVENT.TIMER_CANCEL)).toEqual([]);
+      expect(ofKind(actions, SIMULATION_EVENT.TIMER)).toEqual([]);
     });
 
     it('should acknowledge received I frames in the N(R) of its own I frames rather than with an RR', () => {
@@ -613,13 +701,14 @@ describe('LAPB', () => {
 
       const { sent } = open(A, B, makePackets(2));
 
-      sendAll(B, A, [makePacket()]);
+      // B's first I frame takes the line, so its second one is built after A's frames are in
+      sendAll(B, A, makePackets(2));
       receiveAll(B, sent.frames);
 
       const { frames } = flush(B, A);
 
-      expect(types(frames)).toEqual([LAPB_FRAME.I]);
-      expect(frames[0].nr).toBe(2);
+      expect(types(frames)).toEqual([LAPB_FRAME.I, LAPB_FRAME.I]);
+      expect(frames[1].nr).toBe(2);
     });
   });
 
@@ -630,12 +719,21 @@ describe('LAPB', () => {
 
       connect(A, B);
 
-      const actions = B.lapb.onReceive(iFrame(A, B, 0, 0, packet));
+      const actions = receive(B, iFrame(A, B, 0, 0, packet));
 
-      expect(ofKind(actions, DATA_LINK_ACTION.RECEIVE)).toEqual([{
-        kind: DATA_LINK_ACTION.RECEIVE,
-        previous: A.node,
-        data: packet,
+      expect(ofKind(actions, SIMULATION_EVENT.INDICATION)).toEqual([{
+        kind: SIMULATION_EVENT.INDICATION,
+        data: expect.objectContaining({
+          protocol: NETWORK,
+          indication: {
+            data: packet,
+            context: {
+              previous: A.node,
+              length: packet.length,
+            },
+          },
+        }),
+        eta: 0,
       }]);
     });
 
@@ -643,30 +741,55 @@ describe('LAPB', () => {
       const { A, B } = makeLine();
 
       connect(A, B);
-      receiveAll(B, [iFrame(A, B, 0, 0, makePacket()), iFrame(A, B, 1, 0, makePacket())]);
+      receive(B, iFrame(A, B, 0, 0, makePacket()));
 
       const { frames } = flush(B, A);
 
       expect(frames).toHaveLength(1);
       expect(frames[0]).toMatchObject({
         type: LAPB_FRAME.RR,
-        nr: 2,
+        nr: 1,
         pf: false,
         address: LAPB_ADDRESS.B,
       });
     });
 
-    it('should ask for the line once it owes an acknowledgement', () => {
+    it('should acknowledge everything that came in while the line was busy with one RR', () => {
+      const { A, B } = makeLine();
+
+      connect(A, B);
+      receiveAll(B, [
+        iFrame(A, B, 0, 0, makePacket()),
+        iFrame(A, B, 1, 0, makePacket()),
+        iFrame(A, B, 2, 0, makePacket()),
+      ]);
+
+      // the first RR takes the line, the other two I frames are acknowledged by the next one
+      expect(flush(B, A).frames.map(({ type, nr }) => ({
+        type,
+        nr,
+      }))).toEqual([
+        {
+          type: LAPB_FRAME.RR,
+          nr: 1,
+        },
+        {
+          type: LAPB_FRAME.RR,
+          nr: 3,
+        },
+      ]);
+    });
+
+    it('should put an owed acknowledgement on an idle line right away', () => {
       const { A, B } = makeLine();
 
       connect(A, B);
 
-      const actions = B.lapb.onReceive(iFrame(A, B, 0, 0, makePacket()));
+      const actions = receive(B, iFrame(A, B, 0, 0, makePacket()));
 
-      expect(ofKind(actions, DATA_LINK_ACTION.PUMP)).toEqual([{
-        kind: DATA_LINK_ACTION.PUMP,
-        peer: A.node,
-        listenBeforeTalk: true,
+      expect(framesOf(actions)).toMatchObject([{
+        type: LAPB_FRAME.RR,
+        nr: 1,
       }]);
     });
 
@@ -682,12 +805,9 @@ describe('LAPB', () => {
       ]);
       const { frames } = flush(B, A);
 
+      // the RR for the first I frame took the line before the gap showed
       expect(delivered(actions)).toHaveLength(1);
-      expect(frames).toHaveLength(1);
-      expect(frames[0]).toMatchObject({
-        type: LAPB_FRAME.REJ,
-        nr: 1,
-      });
+      expect(frames.filter(({ type }) => type === LAPB_FRAME.REJ)).toMatchObject([{ nr: 1 }]);
     });
 
     it('should accept the expected I frame after a REJ and reject again on a new gap', () => {
@@ -698,21 +818,21 @@ describe('LAPB', () => {
       receiveAll(B, [iFrame(A, B, 1, 0, makePacket())]);
       flush(B, A);
 
-      const accepted = B.lapb.onReceive(iFrame(A, B, 0, 0, expected));
+      const accepted = receive(B, iFrame(A, B, 0, 0, expected));
 
       receiveAll(B, [iFrame(A, B, 3, 0, makePacket())]);
 
       expect(delivered(accepted)).toEqual([expected]);
-      expect(types(flush(B, A).frames)).toEqual([LAPB_FRAME.REJ]);
+      expect(types(flush(B, A).frames)).toEqual([LAPB_FRAME.RR, LAPB_FRAME.REJ]);
     });
 
     it('should send no further REJ while the requested I frame is still missing', () => {
       const { A, B } = makeLine();
 
       connect(A, B);
-      B.lapb.onReceive(iFrame(A, B, 1, 0, makePacket()));
+      receive(B, iFrame(A, B, 1, 0, makePacket()));
       flush(B, A);
-      B.lapb.onReceive(iFrame(A, B, 2, 0, makePacket()));
+      receive(B, iFrame(A, B, 2, 0, makePacket()));
 
       expect(flush(B, A).frames).toEqual([]);
     });
@@ -722,16 +842,16 @@ describe('LAPB', () => {
       const packet = makePacket();
 
       connect(A, B);
-      B.lapb.onReceive(iFrame(A, B, 0, 0, packet));
+      receive(B, iFrame(A, B, 0, 0, packet));
 
-      expect(delivered(B.lapb.onReceive(iFrame(A, B, 0, 0, packet)))).toEqual([]);
+      expect(delivered(receive(B, iFrame(A, B, 0, 0, packet)))).toEqual([]);
     });
 
     it('should answer an I frame with P = 1 with a supervisory response with F = 1', () => {
       const { A, B } = makeLine();
 
       connect(A, B);
-      B.lapb.onReceive(iFrame(A, B, 0, 0, makePacket(), true));
+      receive(B, iFrame(A, B, 0, 0, makePacket(), true));
 
       const { frames } = flush(B, A);
 
@@ -748,9 +868,9 @@ describe('LAPB', () => {
       const { A, B } = makeLine();
 
       connect(A, B);
-      B.lapb.onReceive(iFrame(A, B, 0, 0, makePacket()));
+      receive(B, iFrame(A, B, 0, 0, makePacket()));
       flush(B, A);
-      B.lapb.onReceive(iFrame(A, B, 0, 0, makePacket(), true));
+      receive(B, iFrame(A, B, 0, 0, makePacket(), true));
 
       const [response] = flush(B, A).frames;
 
@@ -766,7 +886,7 @@ describe('LAPB', () => {
       const { A, B } = makeLine();
 
       connect(A, B);
-      B.lapb.onReceive(rr(A, B, 0, {
+      receive(B, rr(A, B, 0, {
         role: 'command',
         pf: true,
       }));
@@ -783,7 +903,7 @@ describe('LAPB', () => {
       const { A, B } = makeLine();
 
       connect(A, B);
-      B.lapb.onReceive(rr(A, B, 0, { pf: true }));
+      receive(B, rr(A, B, 0, { pf: true }));
 
       expect(flush(B, A).frames).toEqual([]);
     });
@@ -792,13 +912,16 @@ describe('LAPB', () => {
       const { A, B } = makeLine();
 
       const { sent } = open(A, B, makePackets(2));
-      const actions = A.lapb.onReceive(iFrame(B, A, 5, 2, makePacket()));
+      const actions = receive(A, iFrame(B, A, 5, 2, makePacket()));
 
       expect(delivered(actions)).toEqual([]);
-      expect(ofKind(actions, DATA_LINK_ACTION.TIMER_CANCEL)).toEqual([{
-        kind: DATA_LINK_ACTION.TIMER_CANCEL,
-        host: A.node,
-        timerId: timerOf(sent.actions),
+      expect(ofKind(actions, SIMULATION_EVENT.TIMER_CANCEL)).toEqual([{
+        kind: SIMULATION_EVENT.TIMER_CANCEL,
+        data: {
+          protocol: A.lapb,
+          timerId: timerOf(sent.actions),
+        },
+        eta: 0,
       }]);
     });
 
@@ -807,12 +930,7 @@ describe('LAPB', () => {
 
       connect(A, B);
 
-      const corrupted = {
-        ...iFrame(A, B, 0, 0, makePacket(), true),
-        isCorrupted: true,
-      };
-
-      expect(B.lapb.onReceive(corrupted)).toEqual([]);
+      expect(receive(B, iFrame(A, B, 0, 0, makePacket(), true), true)).toEqual([]);
       expect(flush(B, A).frames).toEqual([]);
     });
   });
@@ -823,7 +941,7 @@ describe('LAPB', () => {
       const packets = makePackets(3);
 
       open(A, B, packets);
-      A.lapb.onReceive(rej(B, A, 1));
+      receive(A, rej(B, A, 1));
 
       const { frames } = flush(A, B);
 
@@ -847,7 +965,7 @@ describe('LAPB', () => {
       const fresh = makePacket();
 
       open(A, B, makePackets(2));
-      A.lapb.onReceive(rej(B, A, 0));
+      receive(A, rej(B, A, 0));
       sendAll(A, B, [fresh]);
 
       const { frames } = flush(A, B);
@@ -876,7 +994,10 @@ describe('LAPB', () => {
       const packets = makePackets(3);
 
       const { sent } = open(A, B, packets);
-      const actions = [...A.lapb.onTimeout(timerOf(sent.actions)), ...flush(A, B).actions];
+
+      timeout(A, timerOf(sent.actions));
+
+      const actions = flush(A, B).actions;
       const frames = framesOf(actions);
 
       expect(frames).toHaveLength(1);
@@ -886,7 +1007,7 @@ describe('LAPB', () => {
         pf: true,
         data: packets[0],
       });
-      expect(ofKind(actions, DATA_LINK_ACTION.TIMER_START)).toHaveLength(1);
+      expect(ofKind(actions, SIMULATION_EVENT.TIMER)).toHaveLength(1);
     });
 
     it('should send nothing new in timer recovery', () => {
@@ -894,7 +1015,7 @@ describe('LAPB', () => {
 
       const { sent } = open(A, B, makePackets(2));
 
-      A.lapb.onTimeout(timerOf(sent.actions));
+      timeout(A, timerOf(sent.actions));
       flush(A, B);
       sendAll(A, B, [makePacket()]);
 
@@ -906,11 +1027,11 @@ describe('LAPB', () => {
 
       const { sent } = open(A, B, makePackets(2));
 
-      A.lapb.onTimeout(timerOf(sent.actions));
+      timeout(A, timerOf(sent.actions));
 
       const firstPoll = flush(A, B);
 
-      A.lapb.onTimeout(timerOf(firstPoll.actions));
+      timeout(A, timerOf(firstPoll.actions));
 
       expect(flush(A, B).frames).toMatchObject([{
         type: LAPB_FRAME.I,
@@ -925,9 +1046,9 @@ describe('LAPB', () => {
 
       const { sent } = open(A, B, packets);
 
-      A.lapb.onTimeout(timerOf(sent.actions));
+      timeout(A, timerOf(sent.actions));
       flush(A, B);
-      A.lapb.onReceive(rr(B, A, 1, { pf: true }));
+      receive(A, rr(B, A, 1, { pf: true }));
 
       const { frames } = flush(A, B);
 
@@ -955,9 +1076,9 @@ describe('LAPB', () => {
 
       const { sent } = open(A, B, packets);
 
-      A.lapb.onTimeout(timerOf(sent.actions));
+      timeout(A, timerOf(sent.actions));
       flush(A, B);
-      A.lapb.onReceive(rr(B, A, 0, { pf: true }));
+      receive(A, rr(B, A, 0, { pf: true }));
 
       expect(flush(A, B).frames.map(({ ns, data }) => ({
         ns,
@@ -983,9 +1104,9 @@ describe('LAPB', () => {
 
       const { sent } = open(A, B, makePackets(3));
 
-      A.lapb.onTimeout(timerOf(sent.actions));
+      timeout(A, timerOf(sent.actions));
       flush(A, B);
-      A.lapb.onReceive(rr(B, A, 1));
+      receive(A, rr(B, A, 1));
 
       expect(flush(A, B).frames).toEqual([]);
     });
@@ -999,7 +1120,9 @@ describe('LAPB', () => {
 
       flush(B, A); // the RR is lost
 
-      const poll = [...A.lapb.onTimeout(timerOf(sent.actions)), ...flush(A, B).actions];
+      timeout(A, timerOf(sent.actions));
+
+      const poll = flush(A, B).actions;
 
       received.push(...receiveAll(B, framesOf(poll)));
       receiveAll(A, flush(B, A).frames);
@@ -1008,7 +1131,7 @@ describe('LAPB', () => {
 
       expect(delivered(received)).toEqual(packets);
       expect(after.frames).toEqual([]);
-      expect(ofKind(after.actions, DATA_LINK_ACTION.TIMER_START)).toEqual([]);
+      expect(ofKind(after.actions, SIMULATION_EVENT.TIMER)).toEqual([]);
     });
 
     it('should reset the link on a SABM: answer UA and resend the outstanding I frames numbered from 0', () => {
@@ -1016,7 +1139,7 @@ describe('LAPB', () => {
       const packets = makePackets(2);
 
       open(A, B, packets);
-      A.lapb.onReceive(makeFrame(B, A, 'command', {
+      receive(A, makeFrame(B, A, 'command', {
         type: LAPB_FRAME.SABM,
         pf: true,
       }));
@@ -1049,9 +1172,9 @@ describe('LAPB', () => {
 
       const { sent } = open(A, B, [makePacket()]);
 
-      expect(ofKind(sent.actions, DATA_LINK_ACTION.TIMER_START)).toMatchObject([{
-        host: A.node,
-        time: T1,
+      expect(ofKind(sent.actions, SIMULATION_EVENT.TIMER)).toMatchObject([{
+        data: { protocol: A.lapb },
+        eta: T1,
       }]);
     });
 
@@ -1061,10 +1184,10 @@ describe('LAPB', () => {
       const { sent } = open(A, B, [makePacket()]);
       const expired = timerOf(sent.actions);
 
-      A.lapb.onTimeout(expired);
+      timeout(A, expired);
       flush(A, B);
 
-      expect(A.lapb.onTimeout(expired)).toEqual([]);
+      expect(timeout(A, expired)).toEqual([]);
     });
 
     it('should ignore a timer it no longer runs', () => {
@@ -1072,21 +1195,17 @@ describe('LAPB', () => {
 
       const { setup } = open(A, B, [makePacket()]);
 
-      expect(A.lapb.onTimeout(timerOf(setup.actions))).toEqual([]);
+      expect(timeout(A, timerOf(setup.actions))).toEqual([]);
     });
   });
 
   describe('line control', () => {
-    it('should queue the packet and ask to start the line, listening before talking', () => {
+    it('should open the link on an idle line right away, holding the packet until it is up', () => {
       const { A, B } = makeLine();
 
-      const actions = A.lapb.onSend(makePacket(), B.node);
+      const events = send(A, B, makePacket());
 
-      expect(actions).toEqual([{
-        kind: DATA_LINK_ACTION.PUMP,
-        peer: B.node,
-        listenBeforeTalk: true,
-      }]);
+      expect(types(framesOf(events))).toEqual([LAPB_FRAME.SABM]);
       expect(A.lapb.getQueueLength(B.node)).toBe(1);
     });
 
@@ -1104,30 +1223,47 @@ describe('LAPB', () => {
 
       sendAll(A, B, makePackets(2));
 
-      expect(A.lapb.onSend(packet, B.node)).toEqual([{
-        kind: DATA_LINK_ACTION.DROP,
-        data: packet,
-        reason: PACKET_DROP_REASON.BUFFER_OVERFLOW,
+      expect(send(A, B, packet)).toEqual([{
+        kind: SIMULATION_EVENT.DROP,
+        data: {
+          protocol: A.lapb,
+          data: packet,
+          reason: PACKET_DROP_REASON.BUFFER_OVERFLOW,
+        },
+        eta: 0,
       }]);
     });
 
-    it('should defer to a busy line when listening before talking', () => {
+    it('should defer to a busy line', () => {
       const { A, B } = makeLine();
 
+      connect(A, B);
       sendAll(A, B, [makePacket()]);
-      A.lapb.onPump(B.node, true);
 
-      expect(A.lapb.onPump(B.node, true)).toEqual([]);
+      expect(framesOf(send(A, B, makePacket()))).toEqual([]);
+      expect(A.lapb.getQueueLength(B.node)).toBe(1);
     });
 
     it('should take the line while a frame is on it and free it once nothing is left', () => {
       const { A, B, isBusy } = makeLine();
 
-      sendAll(A, B, [makePacket()]);
-      A.lapb.onPump(B.node, true);
+      const [sabm] = transmissionsOf(sendAll(A, B, [makePacket()]));
 
       expect(isBusy(A, B)).toBe(true);
-      expect(A.lapb.onPump(B.node, false)).toEqual([]);
+      expect(clear(A, sabm)).toEqual([]);
+      expect(isBusy(A, B)).toBe(false);
+    });
+
+    it('should ignore a line timer it does not know, or one that already fired', () => {
+      const { A, B, isBusy } = makeLine();
+
+      const [sabm] = transmissionsOf(sendAll(A, B, [makePacket()]));
+
+      clear(A, sabm);
+      sendAll(A, B, [makePacket()]); // still setting up, so nothing goes out
+
+      expect(clear(A, sabm)).toEqual([]);
+      expect(A.lapb.onTimer(42)).toEqual([]);
       expect(isBusy(A, B)).toBe(false);
     });
 
@@ -1135,10 +1271,8 @@ describe('LAPB', () => {
       const { A, B } = makeLine();
 
       sendAll(A, B, [makePacket()]);
-      sendAll(B, A, [makePacket()]);
-      A.lapb.onPump(B.node, true);
 
-      expect(framesOf(B.lapb.onPump(A.node, true))).toHaveLength(1);
+      expect(framesOf(sendAll(B, A, [makePacket()]))).toHaveLength(1);
     });
 
     describe('on a half-duplex line', () => {
@@ -1146,46 +1280,42 @@ describe('LAPB', () => {
         const { A, B } = makeLine({ type: LINK_TYPE.HALF_DUPLEX });
 
         sendAll(A, B, [makePacket()]);
-        sendAll(B, A, [makePacket()]);
-        A.lapb.onPump(B.node, true);
 
-        expect(B.lapb.onPump(A.node, true)).toEqual([]);
+        expect(framesOf(sendAll(B, A, [makePacket()]))).toEqual([]);
       });
 
       it('should hand the line to the other end after a frame, paying the turnaround', () => {
         const { A, B } = makeLine({ type: LINK_TYPE.HALF_DUPLEX });
 
-        sendAll(A, B, [makePacket()]);
+        const [sabm] = transmissionsOf(sendAll(A, B, [makePacket()]));
 
-        const [sabm] = framesOf(A.lapb.onPump(B.node, true));
+        receive(B, sabm.frame as LapbFrame); // B owes a UA, but the line is A's
 
-        B.lapb.onReceive(sabm);
+        const [handover] = ofKind(clear(A, sabm), SIMULATION_EVENT.PHYSICAL_TX_START);
 
-        const handover = ofKind(A.lapb.onPump(B.node, false), DATA_LINK_ACTION.TRANSMIT);
-
-        expect(handover).toHaveLength(1);
-        expect(handover[0].frame).toMatchObject({
-          type: LAPB_FRAME.UA,
+        expect(handover.data.transmission).toMatchObject({
+          sender: B.lapb,
           source: B.node,
+          frame: { type: LAPB_FRAME.UA },
         });
-        expect(handover[0].delay).toBe(TURNAROUND_DELAY);
+        expect(handover.eta).toBe(TURNAROUND_DELAY);
       });
 
       it('should run T1 for the other end when its frame goes out on a handover', () => {
         const { A, B } = makeLine({ type: LINK_TYPE.HALF_DUPLEX });
 
-        connect(A, B);
-        sendAll(A, B, [makePacket()]);
-        sendAll(B, A, [makePacket()]);
-        A.lapb.onPump(B.node, true);
+        const [sabm] = transmissionsOf(sendAll(A, B, [makePacket()]));
 
-        const handover = A.lapb.onPump(B.node, false);
+        sendAll(B, A, [makePacket()]); // B opens the link too, but the line is A's
 
-        expect(framesOf(handover)).toMatchObject([{
-          type: LAPB_FRAME.I,
-          source: B.node,
+        const handover = clear(A, sabm);
+
+        expect(framesOf(handover)).toMatchObject([{ type: LAPB_FRAME.SABM }]);
+        expect(transmissionsOf(handover)[0].sender).toBe(B.lapb);
+        expect(ofKind(handover, SIMULATION_EVENT.TIMER)).toMatchObject([{
+          data: { protocol: B.lapb },
+          eta: T1,
         }]);
-        expect(ofKind(handover, DATA_LINK_ACTION.TIMER_START)).toMatchObject([{ host: B.node }]);
       });
     });
   });

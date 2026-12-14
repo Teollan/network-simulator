@@ -1,5 +1,6 @@
 import type { LapbDataLink } from '@netsim/core/protocol/data-link/impl/LAPB/LapbDataLink';
-import type { LapbFrame } from '@netsim/core/protocol/data-link/impl/LAPB/LapbFrame';
+import type { LapbFrame } from '@netsim/core/protocol/data-link/impl/LAPB/LAPB.frame';
+import type { OutgoingFrame } from '@netsim/core/protocol/data-link/impl/LAPB/LapbDataLink';
 
 export abstract class LapbState {
   abstract readonly name: string;
@@ -21,7 +22,7 @@ export abstract class LapbState {
     // ignored
   }
 
-  onIFrame(_dataLink: LapbDataLink, _frame: LapbFrame) {
+  onIFrame(_dataLink: LapbDataLink, _frame: LapbFrame, _informationLength: number) {
     // ignored
   }
 
@@ -34,7 +35,7 @@ export abstract class LapbState {
   }
 
   // the I frame to send next, if the phase allows one
-  nextIFrame(_dataLink: LapbDataLink): LapbFrame | null {
+  nextIFrame(_dataLink: LapbDataLink): OutgoingFrame | null {
     return null;
   }
 }

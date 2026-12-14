@@ -1,53 +1,61 @@
 import { LINK_TYPE } from '@netsim/core/network/Link';
+import { LAPB_DEFAULT_WINDOW } from '@netsim/core/protocol/data-link/impl/LAPB/LAPB.constants';
+import type { LapbFrame } from '@netsim/core/protocol/data-link/impl/LAPB/LAPB.frame';
+import { getLapbFrameLength } from '@netsim/core/protocol/data-link/impl/LAPB/LAPB.helpers';
+import type { LapbUpperBoundary } from '@netsim/core/protocol/data-link/impl/LAPB/LAPB.services';
 import {
-  DATA_LINK_ACTION,
-  type DataLinkAction,
-} from '@netsim/core/protocol/data-link/DataLinkAction';
-import type { DataLinkProtocol } from '@netsim/core/protocol/data-link/DataLinkProtocol';
-import { LapbDataLink } from '@netsim/core/protocol/data-link/impl/LAPB/LapbDataLink';
-import type { LapbFrame } from '@netsim/core/protocol/data-link/impl/LAPB/LapbFrame';
-import type { NetworkData } from '@netsim/core/protocol/network/NetworkData';
+  LapbDataLink,
+  type OutgoingFrame,
+} from '@netsim/core/protocol/data-link/impl/LAPB/LapbDataLink';
+import { LAYER } from '@netsim/core/protocol/Layer';
+import type { PhysicalService } from '@netsim/core/protocol/physical/Physical.services';
+import type { Transmission } from '@netsim/core/protocol/physical/Transmission';
+import type {
+  Protocol,
+  Service,
+} from '@netsim/core/protocol/Protocol';
+import {
+  type RelativeSimulationEvent,
+  SIMULATION_EVENT,
+} from '@netsim/core/simulation/events/SimulationEvent';
 import { TURNAROUND_DELAY } from '@netsim/core/simulation/simulation.constants';
 import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 import { Serial } from '@netsim/core/util/Serial';
-
-export {
-  getLapbFrameLength,
-  LAPB_ADDRESS,
-  LAPB_ADDRESS_LENGTH,
-  LAPB_CONTROL_LENGTH,
-  LAPB_FCS_LENGTH,
-  LAPB_FLAG_LENGTH,
-  LAPB_FRAME,
-  LAPB_MODULUS,
-} from '@netsim/core/protocol/data-link/impl/LAPB/LapbFrame';
-
-// All networks support 7 outstanding I frames for modulo 8 (§2.4.9.6)
-export const LAPB_DEFAULT_WINDOW = 7;
 
 export interface LapbConfig {
   t1: number; // ms, must outlast a frame's transmission, the round trip and the answer (§2.4.9.1)
   k?: number; // the most I frames outstanding, at most 7
 }
 
-interface NextTransmission {
-  frame: LapbFrame;
+// a transmission, with the timer events building its frame caused
+interface TakenTransmission {
+  transmission: Transmission;
+  events: RelativeSimulationEvent[];
+}
+
+interface NextTransmission extends TakenTransmission {
   delay: number;
-  actions: DataLinkAction[];
 }
 
 // TODO: I have no ide WTF is going on here. I need to read it properly.
 // LAPB, basic (modulo 8) operation, ITU-T X.25 (10/96) clause 2: one data link per line, set up on first use,
 // numbered and acknowledged I frames, REJ and T1 recovery. Line control is the same as Ethernet II's:
 // one queue per line, deferring to a busy line, turn-taking on half-duplex lines
-export class LAPB implements DataLinkProtocol {
+export class LAPB implements Protocol<LapbUpperBoundary, PhysicalService<LapbFrame>> {
+  readonly id = 'data_link::lapb';
+  readonly layer = LAYER.DATA_LINK;
+
+  above: Protocol<Service, LapbUpperBoundary> | null = null;
+  below: Protocol<PhysicalService<LapbFrame>, Service> | null = null; // stays empty: see PhysicalService
+
   private readonly host: StatefulNode;
   private readonly t1: number;
   private readonly k: number;
 
-  private readonly timers = new Serial();
+  private readonly timers = new Serial(); // T1s and line timers alike, so their ids never clash
   private dataLinks = new Map<StatefulNode, LapbDataLink>(); // one per line, by peer
-  private dataLinksByTimerId = new Map<number, LapbDataLink>();
+  private dataLinksByTimerId = new Map<number, LapbDataLink>(); // T1s
+  private linesByTimerId = new Map<number, StatefulNode>(); // line timers, fired once a line is free again
 
   constructor(host: StatefulNode, config: LapbConfig) {
     this.host = host;
@@ -55,18 +63,79 @@ export class LAPB implements DataLinkProtocol {
     this.k = config.k ?? LAPB_DEFAULT_WINDOW;
   }
 
-  onSend(packet: NetworkData, next: StatefulNode): DataLinkAction[] {
-    const dataLink = this.dataLinkTo(next);
+  onRequest({ data, context }: LapbUpperBoundary['request']): RelativeSimulationEvent[] {
+    const dataLink = this.dataLinkTo(context.next);
 
-    return this.track(dataLink, dataLink.send(packet));
+    return this.settle(dataLink, dataLink.send(data, context.length));
   }
 
-  onPump(peer: StatefulNode, listenBeforeTalk: boolean): DataLinkAction[] {
+  onIndication({ data: frame, context }: PhysicalService<LapbFrame>['indication']): RelativeSimulationEvent[] {
+    // a frame failing the FCS check is discarded and nothing is done about it (§2.3.5.3)
+    if (context.corrupted) {
+      return [];
+    }
+
+    const dataLink = this.dataLinkTo(context.previous);
+
+    return this.settle(dataLink, dataLink.receive(frame, context.length - getLapbFrameLength(0)));
+  }
+
+  onTimer(timerId: number): RelativeSimulationEvent[] {
+    const peer = this.linesByTimerId.get(timerId);
+
+    if (peer) {
+      this.linesByTimerId.delete(timerId);
+
+      return this.pump(peer, false);
+    }
+
+    const dataLink = this.dataLinksByTimerId.get(timerId);
+
+    if (!dataLink) {
+      return [];
+    }
+
+    return this.settle(dataLink, dataLink.timeout(timerId));
+  }
+
+  getQueueLength(peer: StatefulNode): number {
+    return this.dataLinkTo(peer).queueLength;
+  }
+
+  // the next frame for the line to the peer, for when the peer's end takes its turn on a half-duplex line
+  takeNextTransmissionTo(peer: StatefulNode): TakenTransmission | null {
+    const dataLink = this.dataLinkTo(peer);
+    const next = dataLink.takeNextFrame();
+
+    if (!next) {
+      return null;
+    }
+
+    this.track(dataLink, next.events);
+
+    return {
+      transmission: this.transmissionOf(next, peer),
+      events: next.events,
+    };
+  }
+
+  // a data link asks for the line in the middle of handling an event, so the line is asked for once it is done
+  private settle(dataLink: LapbDataLink, events: RelativeSimulationEvent[]): RelativeSimulationEvent[] {
+    this.track(dataLink, events);
+
+    if (!dataLink.takePumpRequest()) {
+      return events;
+    }
+
+    return [...events, ...this.pump(dataLink.peer, true)];
+  }
+
+  private pump(peer: StatefulNode, listenBeforeTalk: boolean): RelativeSimulationEvent[] {
     const link = this.host.getLinkTo(peer);
 
     if (listenBeforeTalk && link.isBusy) {
       // both ends of a shared half-duplex line can ask for it at the same moment: the loser defers,
-      // like carrier sense in CSMA, and the handover pump picks its frame up later
+      // like carrier sense in CSMA, and the handover picks its frame up later
       return [];
     }
 
@@ -82,55 +151,15 @@ export class LAPB implements DataLinkProtocol {
 
     link.isBusy = true;
 
-    return [...next.actions, {
-      kind: DATA_LINK_ACTION.TRANSMIT,
-      frame: next.frame,
-      delay: next.delay,
+    return [...next.events, {
+      kind: SIMULATION_EVENT.PHYSICAL_TX_START,
+      data: { transmission: next.transmission },
+      eta: next.delay,
     }];
   }
 
-  onReceive(frame: LapbFrame): DataLinkAction[] {
-    // a frame failing the FCS check is discarded and nothing is done about it (§2.3.5.3)
-    if (frame.isCorrupted) {
-      return [];
-    }
-
-    const dataLink = this.dataLinkTo(frame.source);
-
-    return this.track(dataLink, dataLink.receive(frame));
-  }
-
-  onTimeout(timerId: number): DataLinkAction[] {
-    const dataLink = this.dataLinksByTimerId.get(timerId);
-
-    if (!dataLink) {
-      return [];
-    }
-
-    return this.track(dataLink, dataLink.timeout(timerId));
-  }
-
-  getQueueLength(peer: StatefulNode): number {
-    return this.dataLinkTo(peer).queueLength;
-  }
-
-  // the next frame for the line to the peer, for when the peer's end takes its turn on a half-duplex line
-  takeNextFrameTo(peer: StatefulNode): {
-    frame: LapbFrame;
-    actions: DataLinkAction[]
-  } | null {
-    const dataLink = this.dataLinkTo(peer);
-    const next = dataLink.takeNextFrame();
-
-    if (next) {
-      this.track(dataLink, next.actions);
-    }
-
-    return next;
-  }
-
   private pickSameDirection(peer: StatefulNode): NextTransmission | null {
-    const next = this.takeNextFrameTo(peer);
+    const next = this.takeNextTransmissionTo(peer);
 
     return next
       ? {
@@ -143,9 +172,7 @@ export class LAPB implements DataLinkProtocol {
   // Turn-taking: the other side goes first if it has frames waiting,
   // paying the turnaround for both ends to switch between transmit and receive
   private pickHalfDuplexHandover(peer: StatefulNode): NextTransmission | null {
-    const other = peer.dataLinkProtocol as LAPB; // one stack per simulation, so the peer runs LAPB too
-
-    const opposite = other.takeNextFrameTo(this.host);
+    const opposite = this.peerOf(peer).takeNextTransmissionTo(this.host);
 
     if (opposite) {
       return {
@@ -157,17 +184,38 @@ export class LAPB implements DataLinkProtocol {
     return this.pickSameDirection(peer);
   }
 
-  // remembers which data link runs each timer
-  private track(dataLink: LapbDataLink, actions: DataLinkAction[]): DataLinkAction[] {
-    for (const action of actions) {
-      if (action.kind === DATA_LINK_ACTION.TIMER_START) {
-        this.dataLinksByTimerId.set(action.timerId, dataLink);
-      } else if (action.kind === DATA_LINK_ACTION.TIMER_CANCEL) {
-        this.dataLinksByTimerId.delete(action.timerId);
+  private transmissionOf({ frame, length }: OutgoingFrame, peer: StatefulNode): Transmission {
+    const lineTimerId = this.timers.next();
+
+    this.linesByTimerId.set(lineTimerId, peer);
+
+    return {
+      sender: this,
+      receiver: this.peerOf(peer),
+      source: this.host,
+      destination: peer,
+      frame,
+      length,
+      lineTimerId,
+      corrupted: false,
+    };
+  }
+
+  // remembers which data link runs each T1
+  private track(dataLink: LapbDataLink, events: RelativeSimulationEvent[]) {
+    for (const event of events) {
+      if (event.kind === SIMULATION_EVENT.TIMER) {
+        this.dataLinksByTimerId.set(event.data.timerId, dataLink);
+      } else if (event.kind === SIMULATION_EVENT.TIMER_CANCEL) {
+        this.dataLinksByTimerId.delete(event.data.timerId);
       }
     }
+  }
 
-    return actions;
+  // One stack per simulation, so the peer runs LAPB too.
+  // TODO: read it off the peer's stack once nodes hold the new protocols
+  private peerOf(peer: StatefulNode): LAPB {
+    return peer.dataLinkProtocol as unknown as LAPB;
   }
 
   private dataLinkTo(peer: StatefulNode): LapbDataLink {
@@ -179,6 +227,7 @@ export class LAPB implements DataLinkProtocol {
       const { bufferSize } = this.host;
 
       dataLink = new LapbDataLink(this.host, peer, {
+        lapb: this,
         t1: this.t1,
         k: this.k,
         capacity: bufferSize.overrides?.[peer.id] ?? bufferSize.default,

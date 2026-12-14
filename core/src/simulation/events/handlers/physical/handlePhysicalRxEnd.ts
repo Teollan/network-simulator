@@ -14,13 +14,17 @@ export function handlePhysicalRxEnd(
   simulation: Simulation,
 ) {
   const { transmission } = event.data;
-  const { sender, receiver, source, destination, frame, corrupted, lineTimerId } = transmission;
+  const { sender, receiver, source, destination, frame, length, corrupted, lineTimerId } = transmission;
 
   const link = source.getLinkTo(destination);
 
   simulation.schedule(makeIndicationEvent(receiver, {
     data: frame,
-    context: { corrupted },
+    context: {
+      previous: source,
+      length,
+      corrupted,
+    },
   }));
 
   // A half-duplex line is free only once the signal has cleared it

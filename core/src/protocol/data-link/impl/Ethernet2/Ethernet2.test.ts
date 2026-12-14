@@ -161,7 +161,11 @@ function clear(transmission: Transmission): RelativeSimulationEvent[] {
 function arrive(transmission: Transmission, corrupted = transmission.corrupted): RelativeSimulationEvent[] {
   return transmission.receiver.onIndication({
     data: transmission.frame,
-    context: { corrupted },
+    context: {
+      previous: transmission.source,
+      length: transmission.length,
+      corrupted,
+    },
   });
 }
 

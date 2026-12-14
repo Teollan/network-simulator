@@ -23,6 +23,10 @@ export interface Protocol<
   readonly id: string;
   readonly layer: Layer;
 
+  // TODO: think up a more reliable link check. Assigning above/below does not reliably check that two layers fit:
+  // the handlers are methods, so they are bivariant and X.25 over Ethernet II passes without the length X.25 needs,
+  // while TypeScript's own variance for the boundaries rejects IPv4 over LAPB but accepts IPv4 over Ethernet II,
+  // whose boundaries have the same shape
   above: Protocol<Service, UpperBoundary> | null;
   below: Protocol<LowerBoundary, Service> | null;
 

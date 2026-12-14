@@ -1,5 +1,8 @@
-import type { LapbDataLink } from '@netsim/core/protocol/data-link/impl/LAPB/LapbDataLink';
-import type { LapbFrame } from '@netsim/core/protocol/data-link/impl/LAPB/LapbFrame';
+import type {
+  LapbDataLink,
+  OutgoingFrame,
+} from '@netsim/core/protocol/data-link/impl/LAPB/LapbDataLink';
+import type { LapbFrame } from '@netsim/core/protocol/data-link/impl/LAPB/LAPB.frame';
 import { InformationTransfer } from '@netsim/core/protocol/data-link/impl/LAPB/states/InformationTransfer';
 
 // The timer recovery condition of the information transfer phase (§2.4.5.9): the oldest unacknowledged I frame
@@ -21,7 +24,7 @@ class TimerRecovery extends InformationTransfer {
     dataLink.poll();
   }
 
-  nextIFrame(dataLink: LapbDataLink): LapbFrame | null {
+  nextIFrame(dataLink: LapbDataLink): OutgoingFrame | null {
     return dataLink.nextPoll();
   }
 }

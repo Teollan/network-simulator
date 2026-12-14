@@ -1,31 +1,49 @@
+import type { LAPB } from '@netsim/core/protocol/data-link/impl/LAPB/LAPB';
 import {
-  DATA_LINK_ACTION,
-  type DataLinkAction,
-} from '@netsim/core/protocol/data-link/DataLinkAction';
-import {
-  getLapbFrameLength,
   LAPB_ADDRESS,
   LAPB_FRAME,
   LAPB_MODULUS,
-  type LapbFrame,
   type LapbFrameType,
-} from '@netsim/core/protocol/data-link/impl/LAPB/LapbFrame';
+} from '@netsim/core/protocol/data-link/impl/LAPB/LAPB.constants';
+import type { LapbFrame } from '@netsim/core/protocol/data-link/impl/LAPB/LAPB.frame';
+import { getLapbFrameLength } from '@netsim/core/protocol/data-link/impl/LAPB/LAPB.helpers';
 import { DISCONNECTED } from '@netsim/core/protocol/data-link/impl/LAPB/states/Disconnected';
 import { INFORMATION_TRANSFER } from '@netsim/core/protocol/data-link/impl/LAPB/states/InformationTransfer';
 import type { LapbState } from '@netsim/core/protocol/data-link/impl/LAPB/states/LapbState';
 import { LINK_SETUP } from '@netsim/core/protocol/data-link/impl/LAPB/states/LinkSetup';
 import { TIMER_RECOVERY } from '@netsim/core/protocol/data-link/impl/LAPB/states/TimerRecovery';
-import type { NetworkData } from '@netsim/core/protocol/network/NetworkData';
-import { PACKET_DROP_REASON } from '@netsim/core/simulation/events/SimulationEvent';
+import {
+  PACKET_DROP_REASON,
+  type RelativeSimulationEvent,
+} from '@netsim/core/simulation/events/SimulationEvent';
+import {
+  makeDropEvent,
+  makeIndicationEvent,
+  makeTimerCancelEvent,
+  makeTimerEvent,
+} from '@netsim/core/simulation/events/SimulationEvent.helpers';
 import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 import { Queue } from '@netsim/core/util/Queue';
 import type { Serial } from '@netsim/core/util/Serial';
 
 export interface LapbDataLinkConfig {
+  lapb: LAPB; // the owner: packets go up through it, timers are set on it
   t1: number; // ms
   k: number; // the most I frames outstanding
   capacity: number; // packets waiting for their first transmission
   timers: Serial;
+}
+
+// a packet with its length, which the information field carries no record of
+interface QueuedPacket {
+  packet: unknown;
+  length: number; // bytes
+}
+
+// a frame for the line, with its length for the physical layer
+export interface OutgoingFrame {
+  frame: LapbFrame;
+  length: number; // bytes, the whole frame
 }
 
 function mod(value: number): number {
@@ -34,6 +52,7 @@ function mod(value: number): number {
 
 // One end of the LAPB data link on one line: its phase, sequence numbers, the frames it owes and its T1
 export class LapbDataLink {
+  private readonly lapb: LAPB;
   readonly host: StatefulNode;
   readonly peer: StatefulNode;
   private readonly config: LapbDataLinkConfig;
@@ -44,9 +63,9 @@ export class LapbDataLink {
 
   state: LapbState = DISCONNECTED;
 
-  private readonly outbox: Queue<NetworkData>;
+  private readonly outbox: Queue<QueuedPacket>;
   // the numbered I frames from V(A) on: sent and unacknowledged, or to be sent again after going back
-  private readonly window: NetworkData[] = [];
+  private readonly window: QueuedPacket[] = [];
 
   private vs = 0; // V(S)
   private vr = 0; // V(R)
@@ -65,9 +84,13 @@ export class LapbDataLink {
 
   private t1: number | null = null;
 
-  private actions: DataLinkAction[] = [];
+  // the line should be asked for once the current event is handled
+  private pumpOwed = false;
+
+  private events: RelativeSimulationEvent[] = [];
 
   constructor(host: StatefulNode, peer: StatefulNode, config: LapbDataLinkConfig) {
+    this.lapb = config.lapb;
     this.host = host;
     this.peer = peer;
     this.config = config;
@@ -76,33 +99,33 @@ export class LapbDataLink {
 
     this.address = isDte ? LAPB_ADDRESS.A : LAPB_ADDRESS.B;
     this.peerAddress = isDte ? LAPB_ADDRESS.B : LAPB_ADDRESS.A;
-    this.outbox = new Queue<NetworkData>(config.capacity);
+    this.outbox = new Queue<QueuedPacket>(config.capacity);
   }
 
   // Events
 
-  send(packet: NetworkData): DataLinkAction[] {
+  send(packet: unknown, length: number): RelativeSimulationEvent[] {
     if (this.outbox.isFull()) {
-      return [{
-        kind: DATA_LINK_ACTION.DROP,
-        data: packet,
-        reason: PACKET_DROP_REASON.BUFFER_OVERFLOW,
-      }];
+      return [makeDropEvent(this.lapb, packet, PACKET_DROP_REASON.BUFFER_OVERFLOW)];
     }
 
-    this.outbox.push(packet);
+    this.outbox.push({
+      packet,
+      length,
+    });
     this.state.onSend(this);
     this.pump();
 
     return this.drain();
   }
 
-  receive(frame: LapbFrame): DataLinkAction[] {
+  // informationLength: bytes, the frame's less its overhead
+  receive(frame: LapbFrame, informationLength: number): RelativeSimulationEvent[] {
     const isCommand = frame.address === this.address;
 
     switch (frame.type) {
       case LAPB_FRAME.I:
-        this.state.onIFrame(this, frame);
+        this.state.onIFrame(this, frame, informationLength);
         break;
 
       case LAPB_FRAME.RR:
@@ -126,7 +149,7 @@ export class LapbDataLink {
     return this.drain();
   }
 
-  timeout(timerId: number): DataLinkAction[] {
+  timeout(timerId: number): RelativeSimulationEvent[] {
     if (timerId !== this.t1) {
       return [];
     }
@@ -137,20 +160,26 @@ export class LapbDataLink {
     return this.drain();
   }
 
-  // The frame the line takes next, with the timer actions building it caused
-  takeNextFrame(): {
-    frame: LapbFrame;
-    actions: DataLinkAction[]
-  } | null {
-    const frame = this.nextFrame();
-    const actions = this.drain();
+  // The frame the line takes next, with the timer events building it caused
+  takeNextFrame(): (OutgoingFrame & { events: RelativeSimulationEvent[] }) | null {
+    const next = this.nextFrame();
+    const events = this.drain();
 
-    return frame
+    return next
       ? {
-        frame,
-        actions,
+        ...next,
+        events,
       }
       : null;
+  }
+
+  // whether anything asked for the line since the last call
+  takePumpRequest(): boolean {
+    const isOwed = this.pumpOwed;
+
+    this.pumpOwed = false;
+
+    return isOwed;
   }
 
   // packets waiting for their first transmission, and I frames waiting to go out again
@@ -192,7 +221,7 @@ export class LapbDataLink {
     this.pump();
   }
 
-  acceptIFrame(frame: LapbFrame) {
+  acceptIFrame(frame: LapbFrame, informationLength: number) {
     this.acknowledge(frame.nr!);
 
     if (frame.pf) {
@@ -203,11 +232,7 @@ export class LapbDataLink {
       this.vr = mod(this.vr + 1);
       this.rejectSent = false;
       this.ackOwed = true;
-      this.actions.push({
-        kind: DATA_LINK_ACTION.RECEIVE,
-        previous: this.peer,
-        data: frame.data!,
-      });
+      this.events.push(this.indicateAbove(frame.data, informationLength));
     } else if (!this.rejectSent) {
       this.rejectSent = true;
       this.rejectOwed = true;
@@ -254,7 +279,7 @@ export class LapbDataLink {
     this.pump();
   }
 
-  nextIFrame(): LapbFrame | null {
+  nextIFrame(): OutgoingFrame | null {
     const offset = mod(this.vs - this.va);
 
     if (offset < this.window.length) {
@@ -262,17 +287,17 @@ export class LapbDataLink {
     }
 
     if (this.window.length < this.config.k && !this.outbox.isEmpty()) {
-      const packet = this.outbox.pop()!;
+      const queued = this.outbox.pop()!;
 
-      this.window.push(packet);
+      this.window.push(queued);
 
-      return this.makeIFrame(packet, false);
+      return this.makeIFrame(queued, false);
     }
 
     return null;
   }
 
-  nextPoll(): LapbFrame | null {
+  nextPoll(): OutgoingFrame | null {
     if (!this.pollOwed) {
       return null;
     }
@@ -296,7 +321,7 @@ export class LapbDataLink {
 
   // Internals
 
-  private nextFrame(): LapbFrame | null {
+  private nextFrame(): OutgoingFrame | null {
     if (this.uaOwed) {
       const { final } = this.uaOwed;
 
@@ -392,14 +417,14 @@ export class LapbDataLink {
     return true;
   }
 
-  private makeIFrame(packet: NetworkData, poll: boolean): LapbFrame {
+  private makeIFrame({ packet, length }: QueuedPacket, poll: boolean): OutgoingFrame {
     const frame = this.makeFrame(LAPB_FRAME.I, {
       address: this.peerAddress,
       ns: this.vs,
       nr: this.vr,
       pf: poll,
       data: packet,
-    });
+    }, length);
 
     this.vs = mod(this.vs + 1);
 
@@ -413,7 +438,7 @@ export class LapbDataLink {
     return frame;
   }
 
-  private makeResponse(type: LapbFrameType, final: boolean, nr?: number): LapbFrame {
+  private makeResponse(type: LapbFrameType, final: boolean, nr?: number): OutgoingFrame {
     return this.makeFrame(type, {
       address: this.address,
       nr,
@@ -421,15 +446,32 @@ export class LapbDataLink {
     });
   }
 
-  private makeFrame(type: LapbFrameType, fields: Pick<LapbFrame, 'address' | 'pf'> & Partial<LapbFrame>): LapbFrame {
+  private makeFrame(
+    type: LapbFrameType,
+    fields: Pick<LapbFrame, 'address' | 'pf'> & Partial<LapbFrame>,
+    informationLength = 0,
+  ): OutgoingFrame {
     return {
-      type,
-      ...fields,
-      source: this.host,
-      destination: this.peer,
-      length: getLapbFrameLength(fields.data?.length ?? 0),
-      isCorrupted: false,
+      frame: {
+        type,
+        ...fields,
+      },
+      length: getLapbFrameLength(informationLength),
     };
+  }
+
+  private indicateAbove(data: unknown, length: number): RelativeSimulationEvent {
+    if (!this.lapb.above) {
+      throw Error('LAPB protocol is not connected to a network layer!');
+    }
+
+    return makeIndicationEvent(this.lapb.above, {
+      data,
+      context: {
+        previous: this.peer,
+        length,
+      },
+    });
   }
 
   private reset() {
@@ -452,12 +494,7 @@ export class LapbDataLink {
     }
 
     this.t1 = this.config.timers.next();
-    this.actions.push({
-      kind: DATA_LINK_ACTION.TIMER_START,
-      host: this.host,
-      timerId: this.t1,
-      time: this.config.t1,
-    });
+    this.events.push(makeTimerEvent(this.lapb, this.t1, this.config.t1));
   }
 
   private cancelT1() {
@@ -465,23 +502,15 @@ export class LapbDataLink {
       return;
     }
 
-    this.actions.push({
-      kind: DATA_LINK_ACTION.TIMER_CANCEL,
-      host: this.host,
-      timerId: this.t1,
-    });
+    this.events.push(makeTimerCancelEvent(this.lapb, this.t1));
     this.t1 = null;
   }
 
   private pump() {
-    this.actions.push({
-      kind: DATA_LINK_ACTION.PUMP,
-      peer: this.peer,
-      listenBeforeTalk: true,
-    });
+    this.pumpOwed = true;
   }
 
-  private drain(): DataLinkAction[] {
-    return this.actions.splice(0);
+  private drain(): RelativeSimulationEvent[] {
+    return this.events.splice(0);
   }
 }
