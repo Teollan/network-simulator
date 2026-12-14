@@ -7,8 +7,15 @@ import type {
 } from '@netsim/core/protocol/application/ApplicationData';
 import type { TransportData } from '@netsim/core/protocol/transport/TransportData';
 import type { NetworkData } from '@netsim/core/protocol/network/NetworkData';
+import type {
+  IndicationEventData,
+  RequestEventData,
+} from '@netsim/core/simulation/events/SimulationEvent.helpers';
 
 export const SIMULATION_EVENT = {
+  REQUEST: 'sim::request',
+  INDICATION: 'sim::indication',
+
   APPLICATION_SEND: 'application::send',
   APPLICATION_RECEIVE: 'application::receive',
 
@@ -45,6 +52,9 @@ export const PACKET_DROP_REASON = {
 export type PacketDropReason = typeof PACKET_DROP_REASON[keyof typeof PACKET_DROP_REASON];
 
 export type SimulationEventData<K extends SimulationEventKind> = {
+  [SIMULATION_EVENT.REQUEST]: RequestEventData;
+  [SIMULATION_EVENT.INDICATION]: IndicationEventData;
+
   [SIMULATION_EVENT.APPLICATION_SEND]: {
     message: ApplicationMessage;
     generator?: TrafficGenerator;

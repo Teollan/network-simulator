@@ -1,68 +1,64 @@
+import { LAYER } from '@netsim/core/protocol/Layer';
 import type {
-  ApplicationData,
-  ApplicationMessage,
-} from '@netsim/core/protocol/application/ApplicationData';
+  Protocol,
+  Service,
+} from '@netsim/core/protocol/Protocol';
+import { UDP_HEADER_LENGTH } from '@netsim/core/protocol/transport/impl/UDP/UDP.constants';
+import type {
+  UdpLowerBoundary,
+  UdpUpperBoundary,
+} from '@netsim/core/protocol/transport/impl/UDP/UDP.services';
+import { type RelativeSimulationEvent } from '@netsim/core/simulation/events/SimulationEvent';
 import {
-  TRANSPORT_ACTION,
-  type TransportAction,
-} from '@netsim/core/protocol/transport/TransportAction';
-import { TRANSPORT_PROTOCOL } from '@netsim/core/protocol/transport/TransportData';
-import type { TransportProtocol } from '@netsim/core/protocol/transport/TransportProtocol';
-import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
+  makeIndicationEvent,
+  makeRequestEvent,
+} from '@netsim/core/simulation/events/SimulationEvent.helpers';
 
 export interface UdpConfig {
   mtu: number;
 }
 
-export const UDP_HEADER_LENGTH = 8; // bytes
+export class UDP implements Protocol<UdpUpperBoundary, UdpLowerBoundary> {
+  readonly id = 'transport::udp';
+  readonly layer = LAYER.TRANSPORT;
 
-export interface UdpDatagram {
-  protocol: typeof TRANSPORT_PROTOCOL.UDP;
-  source: StatefulNode;
-  destination: StatefulNode;
-  length: number;
-  data: ApplicationData;
-}
+  above: Protocol<Service, UdpUpperBoundary> | null = null;
+  below: Protocol<UdpLowerBoundary, Service> | null = null;
 
-export class UDP implements TransportProtocol {
   private readonly mtu;
 
   constructor(config: UdpConfig) {
     this.mtu = config.mtu;
   }
 
-  onSend(message: ApplicationMessage): TransportAction[] {
-    if (UDP_HEADER_LENGTH + message.data.length > this.mtu) {
+  onRequest({ data, context }: UdpUpperBoundary['request']): RelativeSimulationEvent[] {
+    if (UDP_HEADER_LENGTH + context.length > this.mtu) {
       throw Error('Message length exceeding MTU!');
     }
 
-    const action = {
-      kind: TRANSPORT_ACTION.SEND,
-      data: this.encapsulate(message),
-    };
+    if (!this.below) {
+      throw Error('UDP protocol is not connected to a network layer!');
+    }
 
-    return [action];
+    return [makeRequestEvent(this.below, {
+      data: {
+        source: context.source,
+        destination: context.destination,
+        length: UDP_HEADER_LENGTH + context.length,
+        data,
+      },
+      context,
+    })];
   }
 
-  onReceive(datagram: UdpDatagram): TransportAction[] {
-    return [{
-      kind: TRANSPORT_ACTION.RECEIVE,
-      data: datagram.data,
-    }];
-  }
+  onIndication({ data, context }: UdpLowerBoundary['indication']): RelativeSimulationEvent[] {
+    if (!this.above) {
+      throw Error('UDP protocol is not connected to an application!');
+    }
 
-  onTimeout(_: number): never {
-    // UDP has no concept of a timeout
-    throw Error('Method not implemented.');
+    return [makeIndicationEvent(this.above, {
+      data: data.data,
+      context,
+    })];
   }
-
-  private encapsulate(message: ApplicationMessage): UdpDatagram {
-    return {
-      protocol: TRANSPORT_PROTOCOL.UDP,
-      source: message.source,
-      destination: message.destination,
-      length: UDP_HEADER_LENGTH + message.data.length,
-      data: message.data,
-    };
-  };
 }

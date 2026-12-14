@@ -1,0 +1,54 @@
+import type {
+  Operation,
+  Protocol,
+  Service,
+} from '@netsim/core/protocol/Protocol';
+import {
+  SIMULATION_EVENT,
+  type RelativeSimulationEvent,
+} from '@netsim/core/simulation/events/SimulationEvent';
+
+// Should *NOT* be exported
+declare const checked: unique symbol;
+
+export interface RequestEventData {
+  protocol: Protocol<Service, Service>;
+  request: Operation;
+  readonly [checked]: true;
+}
+
+export function makeRequestEvent<Upper extends Service>(
+  protocol: Protocol<Upper, Service>,
+  request: NoInfer<Upper['request']>,
+  eta = 0,
+): RelativeSimulationEvent<typeof SIMULATION_EVENT.REQUEST> {
+  return {
+    kind: SIMULATION_EVENT.REQUEST,
+    data: {
+      protocol,
+      request,
+    } as RequestEventData,
+    eta,
+  };
+}
+
+export interface IndicationEventData {
+  protocol: Protocol<Service, Service>;
+  indication: Operation;
+  readonly [checked]: true;
+}
+
+export function makeIndicationEvent<Lower extends Service>(
+  protocol: Protocol<Service, Lower>,
+  indication: NoInfer<Lower['indication']>,
+  eta = 0,
+): RelativeSimulationEvent<typeof SIMULATION_EVENT.INDICATION> {
+  return {
+    kind: SIMULATION_EVENT.INDICATION,
+    data: {
+      protocol,
+      indication,
+    } as IndicationEventData,
+    eta,
+  };
+}

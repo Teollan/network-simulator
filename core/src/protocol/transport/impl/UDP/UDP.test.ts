@@ -3,17 +3,26 @@ import {
   expect,
   it,
 } from 'vitest';
+import type { ApplicationData } from '@netsim/core/protocol/application/ApplicationData';
 import type {
-  ApplicationData,
-  ApplicationMessage,
-} from '@netsim/core/protocol/application/ApplicationData';
-import { TRANSPORT_ACTION } from '@netsim/core/protocol/transport/TransportAction';
-import { TRANSPORT_PROTOCOL } from '@netsim/core/protocol/transport/TransportData';
+  Protocol,
+  Service,
+} from '@netsim/core/protocol/Protocol';
+import { UDP } from '@netsim/core/protocol/transport/impl/UDP/UDP';
+import { UDP_HEADER_LENGTH } from '@netsim/core/protocol/transport/impl/UDP/UDP.constants';
+import type { UdpDatagram } from '@netsim/core/protocol/transport/impl/UDP/UDP.datagram';
+import type {
+  UdpLowerBoundary,
+  UdpUpperBoundary,
+} from '@netsim/core/protocol/transport/impl/UDP/UDP.services';
 import {
-  UDP,
-  UDP_HEADER_LENGTH,
-  type UdpDatagram,
-} from '@netsim/core/protocol/transport/impl/UDP/UDP';
+  type RelativeSimulationEvent,
+  SIMULATION_EVENT,
+} from '@netsim/core/simulation/events/SimulationEvent';
+import type {
+  IndicationEventData,
+  RequestEventData,
+} from '@netsim/core/simulation/events/SimulationEvent.helpers';
 import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 
 const MTU = 128;
@@ -21,194 +30,215 @@ const MTU = 128;
 // UDP only carries node references around, it never calls into them
 const A = { id: 'A' } as unknown as StatefulNode;
 const B = { id: 'B' } as unknown as StatefulNode;
+const R = { id: 'R' } as unknown as StatefulNode; // the hop a datagram arrives from
 
-function makeMessage(id: number, length: number): ApplicationMessage {
+// UDP only puts its neighbours into the events it returns, it never calls into them either
+const APPLICATION = { id: 'application' } as unknown as Protocol<Service, UdpUpperBoundary>;
+const NETWORK = { id: 'network' } as unknown as Protocol<UdpLowerBoundary, Service>;
+
+function makeUdp(): UDP {
+  const udp = new UDP({ mtu: MTU });
+
+  udp.above = APPLICATION;
+  udp.below = NETWORK;
+
+  return udp;
+}
+
+function makeRequest(id: number, length: number): UdpUpperBoundary['request'] {
   return {
-    source: A,
-    destination: B,
     data: {
       id,
+      length,
+    },
+    context: {
+      source: A,
+      destination: B,
       length,
     },
   };
 }
 
-function makeDatagram(data: ApplicationData): UdpDatagram {
+function makeIndication(data: ApplicationData): UdpLowerBoundary['indication'] {
   return {
-    protocol: TRANSPORT_PROTOCOL.UDP,
-    source: A,
-    destination: B,
-    length: UDP_HEADER_LENGTH + data.length,
-    data,
+    data: {
+      source: A,
+      destination: B,
+      length: UDP_HEADER_LENGTH + data.length,
+      data,
+    },
+    context: { previous: R },
   };
 }
 
+function requests(events: RelativeSimulationEvent[]): RequestEventData[] {
+  return events.flatMap((event) => (event.kind === SIMULATION_EVENT.REQUEST ? [event.data] : []));
+}
+
+function indications(events: RelativeSimulationEvent[]): IndicationEventData[] {
+  return events.flatMap((event) => (event.kind === SIMULATION_EVENT.INDICATION ? [event.data] : []));
+}
+
+// the datagram UDP asks the network layer to carry
+function datagramOf(events: RelativeSimulationEvent[]): UdpDatagram<ApplicationData> {
+  const [request] = requests(events);
+
+  return request.request.data as UdpDatagram<ApplicationData>;
+}
+
 describe('UDP', () => {
-  describe('onSend', () => {
-    it('should emit exactly one send', () => {
-      const udp = new UDP({ mtu: MTU });
+  describe('requests from the application', () => {
+    it('should ask the network layer to carry exactly one datagram, starting no timers', () => {
+      const udp = makeUdp();
 
-      const actions = udp.onSend(makeMessage(1, 64));
+      const events = udp.onRequest(makeRequest(1, 64));
 
-      expect(actions).toHaveLength(1);
-      expect(actions[0].kind).toBe(TRANSPORT_ACTION.SEND);
-    });
-
-    it('should never start a timer', () => {
-      const udp = new UDP({ mtu: MTU });
-
-      const kinds = udp
-        .onSend(makeMessage(1, 64))
-        .map((action) => action.kind);
-
-      expect(kinds).not.toContain(TRANSPORT_ACTION.TIMER_START);
+      expect(events.map(({ kind }) => kind)).toEqual([SIMULATION_EVENT.REQUEST]);
+      expect(requests(events)[0].protocol).toBe(NETWORK);
+      expect(events[0].eta).toBe(0);
     });
 
     it('should address the datagram from source to destination', () => {
-      const udp = new UDP({ mtu: MTU });
+      const udp = makeUdp();
 
-      const [send] = udp.onSend(makeMessage(1, 64));
-
-      expect(send).toMatchObject({
-        data: {
-          protocol: TRANSPORT_PROTOCOL.UDP,
-          source: A,
-          destination: B,
-        },
+      expect(datagramOf(udp.onRequest(makeRequest(1, 64)))).toMatchObject({
+        source: A,
+        destination: B,
       });
     });
 
     it('should add the header to the datagram length', () => {
-      const udp = new UDP({ mtu: MTU });
+      const udp = makeUdp();
 
-      const [send] = udp.onSend(makeMessage(1, 64));
-
-      expect(send).toMatchObject({
-        data: { length: 64 + UDP_HEADER_LENGTH },
-      });
+      expect(datagramOf(udp.onRequest(makeRequest(1, 64))).length).toBe(64 + UDP_HEADER_LENGTH);
     });
 
     it('should carry the application data unchanged', () => {
-      const udp = new UDP({ mtu: MTU });
-      const message = makeMessage(1, 64);
+      const udp = makeUdp();
+      const request = makeRequest(1, 64);
 
-      const [send] = udp.onSend(message);
+      expect(datagramOf(udp.onRequest(request)).data).toBe(request.data);
+    });
 
-      expect(send).toMatchObject({
-        data: { data: message.data },
-      });
+    it('should pass the request\'s addressing on to the network layer', () => {
+      const udp = makeUdp();
+      const request = makeRequest(1, 64);
+
+      const [{ request: forwarded }] = requests(udp.onRequest(request));
+
+      expect(forwarded.context).toEqual(request.context);
     });
 
     it('should accept a message whose datagram exactly fills the MTU', () => {
-      const udp = new UDP({ mtu: MTU });
+      const udp = makeUdp();
 
-      expect(() => udp.onSend(makeMessage(1, MTU - UDP_HEADER_LENGTH))).not.toThrow();
+      expect(() => udp.onRequest(makeRequest(1, MTU - UDP_HEADER_LENGTH))).not.toThrow();
     });
 
     it('should reject a message whose datagram exceeds the MTU instead of splitting it', () => {
-      const udp = new UDP({ mtu: MTU });
+      const udp = makeUdp();
 
-      expect(() => udp.onSend(makeMessage(1, MTU - UDP_HEADER_LENGTH + 1))).toThrow();
+      expect(() => udp.onRequest(makeRequest(1, MTU - UDP_HEADER_LENGTH + 1))).toThrow();
     });
 
-    it('should not keep state between sends', () => {
-      const udp = new UDP({ mtu: MTU });
+    it('should not keep state between requests', () => {
+      const udp = makeUdp();
 
-      const first = udp.onSend(makeMessage(1, 64));
-      const second = udp.onSend(makeMessage(1, 64));
+      const first = udp.onRequest(makeRequest(1, 64));
+      const second = udp.onRequest(makeRequest(1, 64));
 
       expect(second).toEqual(first);
     });
+
+    it('should refuse to send without a network layer below', () => {
+      const udp = new UDP({ mtu: MTU });
+
+      expect(() => udp.onRequest(makeRequest(1, 64))).toThrow();
+    });
   });
 
-  describe('onReceive', () => {
-    it('should deliver the payload and nothing else', () => {
-      const udp = new UDP({ mtu: MTU });
+  describe('indications from the network', () => {
+    it('should hand the payload up to the application and nothing else', () => {
+      const udp = makeUdp();
       const data = {
         id: 1,
         length: 64,
       };
 
-      const actions = udp.onReceive(makeDatagram(data));
+      const events = udp.onIndication(makeIndication(data));
 
-      expect(actions).toEqual([{
-        kind: TRANSPORT_ACTION.RECEIVE,
-        data,
-      }]);
+      expect(events.map(({ kind }) => kind)).toEqual([SIMULATION_EVENT.INDICATION]);
+      expect(indications(events)).toEqual([expect.objectContaining({
+        protocol: APPLICATION,
+        indication: {
+          data,
+          context: { previous: R },
+        },
+      })]);
     });
 
     it('should not acknowledge', () => {
-      const udp = new UDP({ mtu: MTU });
+      const udp = makeUdp();
 
-      const kinds = udp
-        .onReceive(makeDatagram({
-          id: 1,
-          length: 64,
-        }))
-        .map((action) => action.kind);
+      const events = udp.onIndication(makeIndication({
+        id: 1,
+        length: 64,
+      }));
 
-      expect(kinds).not.toContain(TRANSPORT_ACTION.SEND);
+      expect(requests(events)).toEqual([]);
     });
 
     it('should deliver duplicates every time', () => {
-      const udp = new UDP({ mtu: MTU });
-      const datagram = makeDatagram({
+      const udp = makeUdp();
+      const indication = makeIndication({
         id: 1,
         length: 64,
       });
 
-      const first = udp.onReceive(datagram);
-      const second = udp.onReceive(datagram);
+      const first = udp.onIndication(indication);
+      const second = udp.onIndication(indication);
 
       expect(first).toHaveLength(1);
       expect(second).toEqual(first);
     });
 
     it('should deliver in arrival order, not reorder', () => {
+      const udp = makeUdp();
+
+      const events = [3, 1, 2].flatMap((id) => udp.onIndication(makeIndication({
+        id,
+        length: 64,
+      })));
+
+      expect(indications(events).map(({ indication }) => indication.data)).toEqual([3, 1, 2].map((id) => ({
+        id,
+        length: 64,
+      })));
+    });
+
+    it('should refuse to deliver without an application above', () => {
       const udp = new UDP({ mtu: MTU });
 
-      const actions = [3, 1, 2]
-        .flatMap((id) => udp.onReceive(makeDatagram({
-          id,
-          length: 64,
-        })));
-
-      expect(actions).toEqual([3, 1, 2].map((id) => ({
-        kind: TRANSPORT_ACTION.RECEIVE,
-        data: {
-          id,
-          length: 64,
-        },
-      })));
+      expect(() => udp.onIndication(makeIndication({
+        id: 1,
+        length: 64,
+      }))).toThrow();
     });
   });
 
   describe('round trip', () => {
     it('should deliver what the peer sent', () => {
-      const sender = new UDP({ mtu: MTU });
-      const receiver = new UDP({ mtu: MTU });
-      const message = makeMessage(1, 64);
+      const sender = makeUdp();
+      const receiver = makeUdp();
+      const request = makeRequest(1, 64);
 
-      const [send] = sender.onSend(message);
+      const datagram = datagramOf(sender.onRequest(request));
+      const [delivered] = indications(receiver.onIndication({
+        data: datagram,
+        context: { previous: A },
+      }));
 
-      if (send.kind !== TRANSPORT_ACTION.SEND || send.data.protocol !== TRANSPORT_PROTOCOL.UDP) {
-        throw Error('Expected a UDP send');
-      }
-
-      const [receive] = receiver.onReceive(send.data);
-
-      expect(receive).toEqual({
-        kind: TRANSPORT_ACTION.RECEIVE,
-        data: message.data,
-      });
-    });
-  });
-
-  describe('onTimeout', () => {
-    it('should refuse, since UDP never sets timers', () => {
-      const udp = new UDP({ mtu: MTU });
-
-      expect(() => udp.onTimeout(1)).toThrow();
+      expect(delivered.indication.data).toEqual(request.data);
     });
   });
 });
