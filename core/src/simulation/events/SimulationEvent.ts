@@ -1,4 +1,5 @@
 import type { DataLinkData } from '@netsim/core/protocol/data-link/DataLinkData';
+import type { Transmission } from '@netsim/core/protocol/physical/Transmission';
 import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 import type { TrafficGenerator } from '@netsim/core/traffic/generator/TrafficGenerator';
 import type {
@@ -131,19 +132,19 @@ export type SimulationEventData<K extends SimulationEventKind> = {
   };
 
   [SIMULATION_EVENT.PHYSICAL_TX_START]: {
-    frame: DataLinkData;
+    transmission: Transmission;
   };
   [SIMULATION_EVENT.PHYSICAL_TX_END]: {
-    frame: DataLinkData;
+    transmission: Transmission;
   };
   [SIMULATION_EVENT.PHYSICAL_RX_START]: {
-    frame: DataLinkData;
+    transmission: Transmission;
   };
   [SIMULATION_EVENT.PHYSICAL_RX_END]: {
-    frame: DataLinkData;
+    transmission: Transmission;
   };
   [SIMULATION_EVENT.PHYSICAL_CORRUPTION]: {
-    frame: DataLinkData;
+    transmission: Transmission;
   };
 }[K];
 

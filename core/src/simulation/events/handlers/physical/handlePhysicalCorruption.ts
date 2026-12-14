@@ -8,7 +8,7 @@ export function handlePhysicalCorruption(
   event: SimulationEvent<typeof SIMULATION_EVENT.PHYSICAL_CORRUPTION>,
   _: Simulation,
 ) {
-  const { frame } = event.data;
+  const { transmission } = event.data;
 
-  frame.isCorrupted = true;
+  transmission.corrupted = true;
 }

@@ -9,21 +9,26 @@ import {
   type LinkType,
 } from '@netsim/core/network/Link';
 import type { BufferSize } from '@netsim/core/network/node/Node.typedefs';
-import {
-  DATA_LINK_ACTION,
-  type DataLinkAction,
-} from '@netsim/core/protocol/data-link/DataLinkAction';
+import { Ethernet2 } from '@netsim/core/protocol/data-link/impl/Ethernet2/Ethernet2';
 import {
   ETHERNET2_FCS_LENGTH,
   ETHERNET2_HEADER_LENGTH,
   ETHERNET2_MAX_PAYLOAD_LENGTH,
   ETHERNET2_MIN_PAYLOAD_LENGTH,
-  Ethernet2,
-  getEthernet2FrameLength,
-} from '@netsim/core/protocol/data-link/impl/Ethernet2/Ethernet2';
-import type { Ethernet2Frame } from '@netsim/core/protocol/data-link/impl/Ethernet2/Ethernet2Frame';
-import type { NetworkData } from '@netsim/core/protocol/network/NetworkData';
-import { PACKET_DROP_REASON } from '@netsim/core/simulation/events/SimulationEvent';
+} from '@netsim/core/protocol/data-link/impl/Ethernet2/Ethernet2.constants';
+import type { Ethernet2Frame } from '@netsim/core/protocol/data-link/impl/Ethernet2/Ethernet2.frame';
+import { getEthernet2FrameLength } from '@netsim/core/protocol/data-link/impl/Ethernet2/Ethernet2.helpers';
+import type { Ethernet2UpperBoundary } from '@netsim/core/protocol/data-link/impl/Ethernet2/Ethernet2.services';
+import type { Transmission } from '@netsim/core/protocol/physical/Transmission';
+import type {
+  Protocol,
+  Service,
+} from '@netsim/core/protocol/Protocol';
+import {
+  PACKET_DROP_REASON,
+  type RelativeSimulationEvent,
+  SIMULATION_EVENT,
+} from '@netsim/core/simulation/events/SimulationEvent';
 import { TURNAROUND_DELAY } from '@netsim/core/simulation/simulation.constants';
 import { makeStatefulLink } from '@netsim/core/simulation/state/StatefulLink';
 import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
@@ -36,8 +41,14 @@ import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 // - a line carries one frame at a time per direction; a sender that listens first defers to a busy line
 // - on a half-duplex line the other end gets its turn after each frame, paying the turnaround
 // - best effort: a corrupted frame is dropped silently, nothing is acknowledged or retransmitted
+//
+// The physical layer is simulation events: a frame goes out as a PHYSICAL_TX_START carrying a transmission,
+// comes in at the far end as an indication, and the line frees up when the transmission's line timer fires.
 
 const BUFFER_SIZE = 4;
+
+// Ethernet II only puts the network layer into the events it returns, it never calls into it
+const NETWORK = { id: 'network' } as unknown as Protocol<Service, Ethernet2UpperBoundary>;
 
 interface Node {
   node: StatefulNode;
@@ -67,11 +78,13 @@ function makeLine(type: LinkType = LINK_TYPE.FULL_DUPLEX, bufferSize: BufferSize
 
         return link.getProxy(node);
       },
-    } as unknown as StatefulNode & { dataLinkProtocol: Ethernet2 };
+    } as unknown as StatefulNode;
 
     const ethernet = new Ethernet2(node);
 
-    node.dataLinkProtocol = ethernet;
+    ethernet.above = NETWORK;
+    // where Ethernet II finds its peer's instance until nodes hold the new protocols
+    (node as unknown as { dataLinkProtocol: Ethernet2 }).dataLinkProtocol = ethernet;
 
     return {
       node,
@@ -91,33 +104,65 @@ function makeLine(type: LinkType = LINK_TYPE.FULL_DUPLEX, bufferSize: BufferSize
   };
 }
 
-// Ethernet II only reads a packet's length
-function makePacket(length = 100): NetworkData {
-  return { length } as NetworkData;
+// Ethernet II never looks inside a packet, it only hears its length from the layer above
+interface Packet {
+  length: number;
 }
 
-function kinds(actions: DataLinkAction[]) {
-  return actions.map((action) => action.kind);
+function makePacket(length = 100): Packet {
+  return { length };
 }
 
-function transmissions(actions: DataLinkAction[]) {
-  return actions.flatMap((action) => (action.kind === DATA_LINK_ACTION.TRANSMIT ? [action] : []));
+function send(from: Node, to: Node, packet: Packet): RelativeSimulationEvent[] {
+  return from.ethernet.onRequest({
+    data: packet,
+    context: {
+      next: to.node,
+      length: packet.length,
+    },
+  });
 }
 
-// Queues the packets on from's line to to, then starts the line: the first frame goes out
-function sendAll(from: Node, to: Node, ...packets: NetworkData[]) {
-  for (const packet of packets) {
-    from.ethernet.onSend(packet, to.node);
-  }
-
-  return transmissions(from.ethernet.onPump(to.node, true));
+// the frames put on the line, with how long after the event each one starts
+function transmissions(events: RelativeSimulationEvent[]): { transmission: Transmission;
+  delay: number }[] {
+  return events.flatMap((event) => (
+    event.kind === SIMULATION_EVENT.PHYSICAL_TX_START
+      ? [{
+        transmission: event.data.transmission,
+        delay: event.eta,
+      }]
+      : []
+  ));
 }
 
-// The frame Ethernet II puts on the line for a packet
-function frameOf(from: Node, to: Node, packet: NetworkData): Ethernet2Frame {
-  const [transmission] = sendAll(from, to, packet);
+function frameOf({ frame }: Transmission): Ethernet2Frame<Packet> {
+  return frame as Ethernet2Frame<Packet>;
+}
 
-  return transmission.frame as Ethernet2Frame;
+// Queues the packets on from's line to to: the first one goes straight onto the idle line
+function sendAll(from: Node, to: Node, ...packets: Packet[]) {
+  return transmissions(packets.flatMap((packet) => send(from, to, packet)));
+}
+
+// The transmission Ethernet II puts on the line for a packet
+function transmissionOf(from: Node, to: Node, packet: Packet): Transmission {
+  const [{ transmission }] = sendAll(from, to, packet);
+
+  return transmission;
+}
+
+// the physical layer telling the transmission's sender the line is free again
+function clear(transmission: Transmission): RelativeSimulationEvent[] {
+  return transmission.sender.onTimer!(transmission.lineTimerId);
+}
+
+// the physical layer handing the transmission's frame to the far end
+function arrive(transmission: Transmission, corrupted = transmission.corrupted): RelativeSimulationEvent[] {
+  return transmission.receiver.onIndication({
+    data: transmission.frame,
+    context: { corrupted },
+  });
 }
 
 describe('Ethernet II', () => {
@@ -150,7 +195,7 @@ describe('Ethernet II', () => {
     it('should address the frame from this node to the next hop', () => {
       const { A, B } = makeLine();
 
-      const frame = frameOf(A, B, makePacket());
+      const frame = frameOf(transmissionOf(A, B, makePacket()));
 
       expect(frame.source).toBe(A.node);
       expect(frame.destination).toBe(B.node);
@@ -160,51 +205,59 @@ describe('Ethernet II', () => {
       const { A, B } = makeLine();
       const packet = makePacket();
 
-      expect(frameOf(A, B, packet).data).toBe(packet);
+      expect(frameOf(transmissionOf(A, B, packet)).data).toBe(packet);
     });
 
-    it.each([1, 40, 100, 1500])('should size the frame of a %i B packet', (length) => {
+    it.each([1, 40, 100, 1500])('should size the transmission of a %i B packet\'s frame', (length) => {
       const { A, B } = makeLine();
 
-      expect(frameOf(A, B, makePacket(length)).length).toBe(getEthernet2FrameLength(length));
+      expect(transmissionOf(A, B, makePacket(length)).length).toBe(getEthernet2FrameLength(length));
     });
 
     it('should send frames intact', () => {
       const { A, B } = makeLine();
 
-      expect(frameOf(A, B, makePacket()).isCorrupted).toBe(false);
+      expect(transmissionOf(A, B, makePacket()).corrupted).toBe(false);
+    });
+
+    it('should send from itself to the peer\'s Ethernet II', () => {
+      const { A, B } = makeLine();
+
+      const transmission = transmissionOf(A, B, makePacket());
+
+      expect(transmission).toMatchObject({
+        sender: A.ethernet,
+        receiver: B.ethernet,
+        source: A.node,
+        destination: B.node,
+      });
     });
 
     it('should refuse a packet over the 1500 B payload', () => {
       const { A, B } = makeLine(LINK_TYPE.FULL_DUPLEX, { default: Infinity });
 
-      expect(() => A.ethernet.onSend(makePacket(1500), B.node)).not.toThrow();
-      expect(() => A.ethernet.onSend(makePacket(1501), B.node)).toThrow();
+      expect(() => send(A, B, makePacket(1500))).not.toThrow();
+      expect(() => send(A, B, makePacket(1501))).toThrow();
     });
   });
 
   describe('queueing', () => {
-    it('should queue the frame and ask to start the line, listening before talking', () => {
+    it('should put the frame on an idle line right away', () => {
       const { A, B } = makeLine();
 
-      const actions = A.ethernet.onSend(makePacket(), B.node);
+      const events = send(A, B, makePacket());
 
-      expect(actions).toEqual([{
-        kind: DATA_LINK_ACTION.PUMP,
-        peer: B.node,
-        listenBeforeTalk: true,
-      }]);
-      expect(A.ethernet.getQueueLength(B.node)).toBe(1);
+      expect(events.map(({ kind }) => kind)).toEqual([SIMULATION_EVENT.PHYSICAL_TX_START]);
+      expect(events[0].eta).toBe(0);
+      expect(A.ethernet.getQueueLength(B.node)).toBe(0);
     });
 
-    it('should count the frames waiting on each line', () => {
+    it('should count the frames waiting behind the one on the line', () => {
       const { A, B } = makeLine();
 
-      for (let idx = 0; idx < 3; idx++) {
-        A.ethernet.onSend(makePacket(), B.node);
-      }
+      sendAll(A, B, makePacket(), makePacket(), makePacket());
 
-      expect(A.ethernet.getQueueLength(B.node)).toBe(3);
+      expect(A.ethernet.getQueueLength(B.node)).toBe(2);
       expect(B.ethernet.getQueueLength(A.node)).toBe(0);
     });
 
@@ -212,16 +265,21 @@ describe('Ethernet II', () => {
       const { A, B } = makeLine();
       const packet = makePacket();
 
-      for (let idx = 0; idx < BUFFER_SIZE; idx++) {
-        A.ethernet.onSend(makePacket(), B.node);
+      // one on the line, the rest fill the buffer
+      for (let idx = 0; idx <= BUFFER_SIZE; idx++) {
+        send(A, B, makePacket());
       }
 
-      const actions = A.ethernet.onSend(packet, B.node);
+      const events = send(A, B, packet);
 
-      expect(actions).toEqual([{
-        kind: DATA_LINK_ACTION.DROP,
-        data: packet,
-        reason: PACKET_DROP_REASON.BUFFER_OVERFLOW,
+      expect(events).toEqual([{
+        kind: SIMULATION_EVENT.DROP,
+        data: {
+          protocol: A.ethernet,
+          data: packet,
+          reason: PACKET_DROP_REASON.BUFFER_OVERFLOW,
+        },
+        eta: 0,
       }]);
       expect(A.ethernet.getQueueLength(B.node)).toBe(BUFFER_SIZE);
     });
@@ -231,18 +289,29 @@ describe('Ethernet II', () => {
         default: BUFFER_SIZE,
         overrides: { 2: 1 },
       });
+      const kinds = (events: RelativeSimulationEvent[]) => events.map(({ kind }) => kind);
 
-      A.ethernet.onSend(makePacket(), B.node);
+      send(A, B, makePacket()); // on the line
+      send(A, B, makePacket()); // fills A's one-frame buffer to B
 
-      expect(kinds(A.ethernet.onSend(makePacket(), B.node))).toEqual([DATA_LINK_ACTION.DROP]);
-      expect(kinds(B.ethernet.onSend(makePacket(), A.node))).toEqual([DATA_LINK_ACTION.PUMP]);
-      expect(kinds(B.ethernet.onSend(makePacket(), A.node))).toEqual([DATA_LINK_ACTION.PUMP]);
+      expect(kinds(send(A, B, makePacket()))).toEqual([SIMULATION_EVENT.DROP]);
+
+      send(B, A, makePacket());
+
+      expect(kinds(send(B, A, makePacket()))).toEqual([]);
+      expect(kinds(send(B, A, makePacket()))).toEqual([]);
     });
 
     it('should refuse to queue for a node it is not connected to', () => {
       const { A, C } = makeLine();
 
-      expect(() => A.ethernet.onSend(makePacket(), C)).toThrow();
+      expect(() => A.ethernet.onRequest({
+        data: makePacket(),
+        context: {
+          next: C,
+          length: 100,
+        },
+      })).toThrow();
       expect(() => A.ethernet.getQueueLength(C)).toThrow();
     });
   });
@@ -252,13 +321,13 @@ describe('Ethernet II', () => {
       const { A, B } = makeLine();
       const packets = [makePacket(), makePacket(), makePacket()];
 
-      const sent = [
-        ...sendAll(A, B, ...packets),
-        ...transmissions(A.ethernet.onPump(B.node, false)),
-        ...transmissions(A.ethernet.onPump(B.node, false)),
-      ];
+      const [first] = sendAll(A, B, ...packets);
+      const [second] = transmissions(clear(first.transmission));
+      const [third] = transmissions(clear(second.transmission));
 
-      expect(sent.map(({ frame }) => frame.data)).toEqual(packets);
+      const sent = [first, second, third];
+
+      expect(sent.map(({ transmission }) => frameOf(transmission).data)).toEqual(packets);
       expect(sent.map(({ delay }) => delay)).toEqual([0, 0, 0]);
       expect(A.ethernet.getQueueLength(B.node)).toBe(0);
     });
@@ -271,30 +340,35 @@ describe('Ethernet II', () => {
       expect(isBusy(A, B)).toBe(true);
     });
 
-    it('should defer to a busy line when listening before talking', () => {
+    it('should defer to a busy line', () => {
       const { A, B } = makeLine();
 
       sendAll(A, B, makePacket());
-      A.ethernet.onSend(makePacket(), B.node);
 
-      expect(A.ethernet.onPump(B.node, true)).toEqual([]);
+      expect(send(A, B, makePacket())).toEqual([]);
       expect(A.ethernet.getQueueLength(B.node)).toBe(1);
     });
 
     it('should free the line once nothing is left to send', () => {
       const { A, B, isBusy } = makeLine();
 
-      sendAll(A, B, makePacket());
+      const transmission = transmissionOf(A, B, makePacket());
 
-      expect(A.ethernet.onPump(B.node, false)).toEqual([]);
+      expect(clear(transmission)).toEqual([]);
       expect(isBusy(A, B)).toBe(false);
     });
 
-    it('should do nothing when asked to start an idle line with nothing queued', () => {
+    it('should ignore a line timer it does not know, or one that already fired', () => {
       const { A, B, isBusy } = makeLine();
 
-      expect(A.ethernet.onPump(B.node, true)).toEqual([]);
-      expect(isBusy(A, B)).toBe(false);
+      const transmission = transmissionOf(A, B, makePacket());
+
+      send(A, B, makePacket());
+      clear(transmission);
+
+      expect(clear(transmission)).toEqual([]);
+      expect(A.ethernet.onTimer(42)).toEqual([]);
+      expect(isBusy(A, B)).toBe(true);
     });
 
     describe('on a full-duplex line', () => {
@@ -310,12 +384,13 @@ describe('Ethernet II', () => {
         const { A, B } = makeLine(LINK_TYPE.FULL_DUPLEX);
         const second = makePacket();
 
-        sendAll(A, B, makePacket(), second);
-        B.ethernet.onSend(makePacket(), A.node);
+        const [first] = sendAll(A, B, makePacket(), second);
 
-        const [next] = transmissions(A.ethernet.onPump(B.node, false));
+        sendAll(B, A, makePacket(), makePacket());
 
-        expect(next.frame.data).toBe(second);
+        const [next] = transmissions(clear(first.transmission));
+
+        expect(frameOf(next.transmission).data).toBe(second);
         expect(next.delay).toBe(0);
         expect(B.ethernet.getQueueLength(A.node)).toBe(1);
       });
@@ -326,37 +401,57 @@ describe('Ethernet II', () => {
         const { A, B } = makeLine(LINK_TYPE.HALF_DUPLEX);
 
         sendAll(A, B, makePacket());
-        B.ethernet.onSend(makePacket(), A.node);
 
-        expect(B.ethernet.onPump(A.node, true)).toEqual([]);
+        expect(send(B, A, makePacket())).toEqual([]);
+        expect(B.ethernet.getQueueLength(A.node)).toBe(1);
       });
 
       it('should hand the line to the other end after a frame, paying the turnaround', () => {
         const { A, B, isBusy } = makeLine(LINK_TYPE.HALF_DUPLEX);
         const reply = makePacket();
 
-        sendAll(A, B, makePacket(), makePacket());
-        B.ethernet.onSend(reply, A.node);
+        const [first] = sendAll(A, B, makePacket(), makePacket());
 
-        const [next] = transmissions(A.ethernet.onPump(B.node, false));
+        send(B, A, reply);
 
-        expect(next.frame.data).toBe(reply);
-        expect(next.frame.source).toBe(B.node);
+        const [next] = transmissions(clear(first.transmission));
+
+        expect(frameOf(next.transmission).data).toBe(reply);
+        expect(frameOf(next.transmission).source).toBe(B.node);
         expect(next.delay).toBe(TURNAROUND_DELAY);
         expect(B.ethernet.getQueueLength(A.node)).toBe(0);
         expect(A.ethernet.getQueueLength(B.node)).toBe(1);
         expect(isBusy(A, B)).toBe(true);
       });
 
+      it('should let the other end be woken for the next turn once its frame clears the line', () => {
+        const { A, B } = makeLine(LINK_TYPE.HALF_DUPLEX);
+        const mine = makePacket();
+
+        const [first] = sendAll(A, B, makePacket(), mine);
+
+        send(B, A, makePacket());
+
+        const [reply] = transmissions(clear(first.transmission));
+
+        expect(reply.transmission.sender).toBe(B.ethernet);
+
+        // B's frame is through: B hands the line back to A, whose frame has waited
+        const [next] = transmissions(clear(reply.transmission));
+
+        expect(frameOf(next.transmission).data).toBe(mine);
+        expect(next.delay).toBe(TURNAROUND_DELAY);
+      });
+
       it('should keep the line without a turnaround when the other end has nothing to send', () => {
         const { A, B } = makeLine(LINK_TYPE.HALF_DUPLEX);
         const second = makePacket();
 
-        sendAll(A, B, makePacket(), second);
+        const [first] = sendAll(A, B, makePacket(), second);
 
-        const [next] = transmissions(A.ethernet.onPump(B.node, false));
+        const [next] = transmissions(clear(first.transmission));
 
-        expect(next.frame.data).toBe(second);
+        expect(frameOf(next.transmission).data).toBe(second);
         expect(next.delay).toBe(0);
       });
     });
@@ -367,35 +462,50 @@ describe('Ethernet II', () => {
       const { A, B } = makeLine();
       const packet = makePacket();
 
-      const actions = B.ethernet.onReceive(frameOf(A, B, packet));
+      const events = arrive(transmissionOf(A, B, packet));
 
-      expect(actions).toEqual([{
-        kind: DATA_LINK_ACTION.RECEIVE,
-        previous: A.node,
-        data: packet,
+      expect(events).toEqual([{
+        kind: SIMULATION_EVENT.INDICATION,
+        data: expect.objectContaining({
+          protocol: NETWORK,
+          indication: {
+            data: packet,
+            context: { previous: A.node },
+          },
+        }),
+        eta: 0,
       }]);
     });
 
     it('should drop a corrupted frame without passing anything up', () => {
       const { A, B } = makeLine();
       const packet = makePacket();
-      const frame = frameOf(A, B, packet);
 
-      frame.isCorrupted = true;
-
-      expect(B.ethernet.onReceive(frame)).toEqual([{
-        kind: DATA_LINK_ACTION.DROP,
-        data: packet,
-        reason: PACKET_DROP_REASON.CORRUPTED,
+      expect(arrive(transmissionOf(A, B, packet), true)).toEqual([{
+        kind: SIMULATION_EVENT.DROP,
+        data: {
+          protocol: B.ethernet,
+          data: packet,
+          reason: PACKET_DROP_REASON.CORRUPTED,
+        },
+        eta: 0,
       }]);
     });
 
     it('should not acknowledge or answer a frame in any way', () => {
       const { A, B } = makeLine();
 
-      const actions = B.ethernet.onReceive(frameOf(A, B, makePacket()));
+      const events = arrive(transmissionOf(A, B, makePacket()));
 
-      expect(kinds(actions)).toEqual([DATA_LINK_ACTION.RECEIVE]);
+      expect(events.map(({ kind }) => kind)).toEqual([SIMULATION_EVENT.INDICATION]);
+    });
+
+    it('should refuse to deliver without a network layer above', () => {
+      const { A, B } = makeLine();
+
+      B.ethernet.above = null;
+
+      expect(() => arrive(transmissionOf(A, B, makePacket()))).toThrow();
     });
   });
 });

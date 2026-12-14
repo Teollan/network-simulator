@@ -1,5 +1,4 @@
-import type { DataLinkData } from '@netsim/core/protocol/data-link/DataLinkData';
-import { countBits } from '@netsim/core/traffic/traffic.helpers';
+import type { Transmission } from '@netsim/core/protocol/physical/Transmission';
 import { Random } from 'random';
 
 export class Gremlin {
@@ -9,10 +8,10 @@ export class Gremlin {
     this.random = new Random(`${seed}/gremlin`);
   }
 
-  public rollForCorruption(frame: DataLinkData) {
-    const link = frame.source.getLinkTo(frame.destination);
+  public rollForCorruption(transmission: Pick<Transmission, 'source' | 'destination' | 'length'>) {
+    const link = transmission.source.getLinkTo(transmission.destination);
     const ber = link.bitErrorRate;
-    const bits = countBits(frame);
+    const bits = transmission.length * 8;
 
     // math magic to avoid floating-point values collapsing to 0
     // readable formula: P(cor) = 1 - (1 - ber)^bits
