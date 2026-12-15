@@ -8,8 +8,6 @@ import {
 } from '@netsim/core/simulation/events/SimulationEvent';
 import { PriorityQueue } from '@netsim/core/util/PriorityQueue/PriorityQueue';
 import { StatefulNetwork } from '@netsim/core/simulation/state/StatefulNetwork';
-import { handleApplicationSend } from '@netsim/core/simulation/events/handlers/application/handleApplicationSend';
-import { pollTrafficGenerator } from '@netsim/core/simulation/events/handlers/application/pollTrafficGenerator';
 import { handleApplicationReceive } from '@netsim/core/simulation/events/handlers/application/handleApplicationReceive';
 import { handleNetworkSend } from '@netsim/core/simulation/events/handlers/network/handleNetworkSend';
 import { handleNetworkReceive } from '@netsim/core/simulation/events/handlers/network/handleNetworkReceive';
@@ -19,7 +17,6 @@ import { handleDataLinkReceive } from '@netsim/core/simulation/events/handlers/d
 import { handleDataLinkTimeout } from '@netsim/core/simulation/events/handlers/data-link/handleDataLinkTimeout';
 import { Serial } from '@netsim/core/util/Serial';
 import type { SimulationEventHandler } from '@netsim/core/simulation/events/handlers/handlers.typedef';
-import { MessageFactory } from '@netsim/core/traffic/MessageFactory';
 import { Random } from 'random';
 import type { TrafficConfig } from '@netsim/core/traffic/generator/generator.typedefs';
 import type { TrafficGenerator } from '@netsim/core/traffic/generator/TrafficGenerator';
@@ -65,8 +62,6 @@ export class Simulation {
   readonly generators: TrafficGenerator[];
   readonly gremlin: Gremlin;
 
-  readonly messages: MessageFactory;
-
   readonly seed: number;
   readonly random: Random;
 
@@ -83,7 +78,6 @@ export class Simulation {
     [SIMULATION_EVENT.DROP]: [],
 
     // Stack specific events
-    [SIMULATION_EVENT.APPLICATION_SEND]: [handleApplicationSend, pollTrafficGenerator],
     [SIMULATION_EVENT.APPLICATION_RECEIVE]: [handleApplicationReceive],
 
     [SIMULATION_EVENT.TRANSPORT_SEND]: [handleTransportSend],
@@ -115,15 +109,10 @@ export class Simulation {
     this.network = new StatefulNetwork(config.network, config.stack);
     config.stack.init?.(this.network);
 
+    // TODO: hand them to the nodes' applications once nodes hold the new protocol stacks
     this.generators = config.traffic.generators.map(makeTrafficGenerator(this));
 
     this.gremlin = new Gremlin(config.seed);
-
-    this.messages = new MessageFactory();
-
-    for (const generator of this.generators) {
-      this.scheduleTransmission(generator);
-    }
   }
 
   get pendingEvents(): readonly SimulationEvent[] {
@@ -193,26 +182,5 @@ export class Simulation {
         this.cancelled.add(event.serial);
       }
     }
-  }
-
-  scheduleTransmission(generator: TrafficGenerator): void {
-    const transmission = generator.next();
-
-    if (!transmission) {
-      return;
-    }
-
-    this.schedule({
-      kind: SIMULATION_EVENT.APPLICATION_SEND,
-      data: {
-        message: {
-          source: this.network.getNode(generator.sourceId),
-          destination: this.network.getNode(transmission.destinationId),
-          data: this.messages.fromTransmission(transmission),
-        },
-        generator,
-      },
-      eta: transmission.time - this.clock,
-    });
   }
 }

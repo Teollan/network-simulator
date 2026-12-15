@@ -1,7 +1,7 @@
 import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 
 export interface ApplicationData {
-  id: number;
+  id: string;
   length: number; // bytes
   isLast?: boolean
 }

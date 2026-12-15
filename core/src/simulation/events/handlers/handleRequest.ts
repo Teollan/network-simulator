@@ -10,5 +10,9 @@ export function handleRequest(
 ) {
   const { protocol, request } = event.data;
 
+  if (!protocol.onRequest) {
+    throw Error(`Request sent to ${protocol.id}, which does not handle requests!`);
+  }
+
   simulation.schedule(...protocol.onRequest(request));
 }

@@ -1,11 +1,7 @@
 import type { DataLinkData } from '@netsim/core/protocol/data-link/DataLinkData';
 import type { Transmission } from '@netsim/core/protocol/physical/impl/SimulationPhysicalProtocol/SimulationPhysicalProtocol.transmission';
 import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
-import type { TrafficGenerator } from '@netsim/core/traffic/generator/TrafficGenerator';
-import type {
-  ApplicationData,
-  ApplicationMessage,
-} from '@netsim/core/protocol/application/ApplicationData';
+import type { ApplicationData } from '@netsim/core/protocol/application/impl/SimulationApplicationProtocol/SimulationApplicationProtocol.data';
 import type { TransportData } from '@netsim/core/protocol/transport/TransportData';
 import type { NetworkData } from '@netsim/core/protocol/network/NetworkData';
 import type {
@@ -26,7 +22,6 @@ export const SIMULATION_EVENT = {
   TIMER_CANCEL: 'sim::timer_cancel',
   DROP: 'sim::drop',
 
-  APPLICATION_SEND: 'application::send',
   APPLICATION_RECEIVE: 'application::receive',
 
   TRANSPORT_SEND: 'transport::send',
@@ -70,10 +65,6 @@ export type SimulationEventData<K extends SimulationEventKind> = {
   [SIMULATION_EVENT.TIMER_CANCEL]: TimerEventData;
   [SIMULATION_EVENT.DROP]: DropEventData;
 
-  [SIMULATION_EVENT.APPLICATION_SEND]: {
-    message: ApplicationMessage;
-    generator?: TrafficGenerator;
-  };
   [SIMULATION_EVENT.APPLICATION_RECEIVE]: {
     thisNode: StatefulNode;
     message: ApplicationData;

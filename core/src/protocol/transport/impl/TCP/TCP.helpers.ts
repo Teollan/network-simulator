@@ -1,4 +1,4 @@
-import type { ApplicationData } from '@netsim/core/protocol/application/ApplicationData';
+import type { ApplicationData } from '@netsim/core/protocol/application/impl/SimulationApplicationProtocol/SimulationApplicationProtocol.data';
 import {
   SEGMENT_KIND,
   type SegmentKind,

@@ -1,4 +1,4 @@
-import type { ApplicationMessage } from '@netsim/core/protocol/application/ApplicationData';
+import type { ApplicationMessage } from '@netsim/core/protocol/application/impl/SimulationApplicationProtocol/SimulationApplicationProtocol.data';
 import type { TCB } from '@netsim/core/protocol/transport/impl/TCP/TCB';
 import { SYN_RECEIVED } from '@netsim/core/protocol/transport/impl/TCP/states/SynReceived';
 import { SYN_SENT } from '@netsim/core/protocol/transport/impl/TCP/states/SynSent';

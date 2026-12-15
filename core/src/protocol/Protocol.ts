@@ -30,8 +30,10 @@ export interface Protocol<
   above: Protocol<Service, UpperBoundary> | null;
   below: Protocol<LowerBoundary, Service> | null;
 
-  onRequest(request: UpperBoundary['request']): RelativeSimulationEvent[];
-  onIndication(indication: LowerBoundary['indication']): RelativeSimulationEvent[];
+  onStart?(): RelativeSimulationEvent[];
+
+  onRequest?(request: UpperBoundary['request']): RelativeSimulationEvent[];
+  onIndication?(indication: LowerBoundary['indication']): RelativeSimulationEvent[];
   onResponse?(response: UpperBoundary['response']): RelativeSimulationEvent[];
   onConfirm?(confirm: LowerBoundary['confirm']): RelativeSimulationEvent[];
 

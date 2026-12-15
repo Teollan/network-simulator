@@ -1,7 +1,7 @@
 import type {
   ApplicationData,
   ApplicationMessage,
-} from '@netsim/core/protocol/application/ApplicationData';
+} from '@netsim/core/protocol/application/impl/SimulationApplicationProtocol/SimulationApplicationProtocol.data';
 import {
   SEGMENT_KIND,
   TCP_HEADER_LENGTH,

@@ -3,7 +3,7 @@ import {
   expect,
   it,
 } from 'vitest';
-import type { ApplicationData } from '@netsim/core/protocol/application/ApplicationData';
+import type { ApplicationData } from '@netsim/core/protocol/application/impl/SimulationApplicationProtocol/SimulationApplicationProtocol.data';
 import type {
   Protocol,
   Service,
@@ -82,7 +82,7 @@ function makeTcp(): TCP {
 }
 
 function makeRequest(
-  id: number,
+  id: string,
   length = MESSAGE_LENGTH,
   destination = B,
 ): TcpUpperBoundary['request'] {
@@ -301,7 +301,7 @@ describe('TCP', () => {
     it('should open with a SYN and hold the data back', () => {
       const tcp = makeTcp();
 
-      const actions = tcp.onRequest(makeRequest(1));
+      const actions = tcp.onRequest(makeRequest('A::1'));
 
       expect(sends(actions).map(kindOf)).toEqual([SEGMENT_KIND.SYN]);
       expect(timerStarts(actions)).toHaveLength(1);
@@ -310,8 +310,8 @@ describe('TCP', () => {
     it('should not open a second connection while the first is being set up', () => {
       const tcp = makeTcp();
 
-      tcp.onRequest(makeRequest(1));
-      const actions = tcp.onRequest(makeRequest(2));
+      tcp.onRequest(makeRequest('A::1'));
+      const actions = tcp.onRequest(makeRequest('A::2'));
 
       expect(sends(actions)).toEqual([]);
     });
@@ -320,20 +320,20 @@ describe('TCP', () => {
       const a = makeTcp();
       const b = makeTcp();
 
-      const [syn] = sends(a.onRequest(makeRequest(1)));
+      const [syn] = sends(a.onRequest(makeRequest('A::1')));
 
-      a.onRequest(makeRequest(2));
+      a.onRequest(makeRequest('A::2'));
       const [synAck] = sends(receive(b, syn));
 
       const data = sends(receive(a, synAck)).filter(isData);
 
-      expect(new Set(data.map((segment) => segment.data!.id))).toEqual(new Set([1, 2]));
+      expect(new Set(data.map((segment) => segment.data!.id))).toEqual(new Set(['A::1', 'A::2']));
     });
 
     it('should cost exactly three control segments: SYN, SYN-ACK, ACK', () => {
       const wire = new Wire();
 
-      wire.send(makeRequest(1));
+      wire.send(makeRequest('A::1'));
 
       expect(wire.sent.slice(0, 3).map(kindOf)).toEqual([
         SEGMENT_KIND.SYN,
@@ -347,7 +347,7 @@ describe('TCP', () => {
     it('should send no data before the SYN-ACK arrives', () => {
       const wire = new Wire();
 
-      wire.send(makeRequest(1));
+      wire.send(makeRequest('A::1'));
 
       const firstDataIndex = wire.sent.findIndex(isData);
       const synAckIndex = wire.sent.findIndex((segment) => kindOf(segment) === SEGMENT_KIND.SYN_ACK);
@@ -359,8 +359,8 @@ describe('TCP', () => {
     it('should reuse the connection for later messages to the same peer', () => {
       const wire = new Wire();
 
-      wire.send(makeRequest(1));
-      wire.send(makeRequest(2));
+      wire.send(makeRequest('A::1'));
+      wire.send(makeRequest('A::2'));
 
       expect(wire.sentOf(SEGMENT_KIND.SYN)).toHaveLength(1);
       expect(wire.delivered.get(B)).toHaveLength(2);
@@ -369,8 +369,8 @@ describe('TCP', () => {
     it('should open a separate connection per peer', () => {
       const wire = new Wire([A, B, C]);
 
-      wire.send(makeRequest(1, MESSAGE_LENGTH, B));
-      wire.send(makeRequest(2, MESSAGE_LENGTH, C));
+      wire.send(makeRequest('A::1', MESSAGE_LENGTH, B));
+      wire.send(makeRequest('A::2', MESSAGE_LENGTH, C));
 
       expect(wire.sentOf(SEGMENT_KIND.SYN)).toHaveLength(2);
       expect(wire.delivered.get(B)).toHaveLength(1);
@@ -382,7 +382,7 @@ describe('TCP', () => {
 
       wire.filter = dropFirst((segment) => kindOf(segment) === SEGMENT_KIND.SYN);
 
-      wire.send(makeRequest(1));
+      wire.send(makeRequest('A::1'));
       expect(wire.delivered.get(B)).toEqual([]);
 
       wire.advance(TIMEOUT);
@@ -396,7 +396,7 @@ describe('TCP', () => {
 
       wire.filter = dropFirst((segment) => kindOf(segment) === SEGMENT_KIND.SYN_ACK);
 
-      wire.send(makeRequest(1));
+      wire.send(makeRequest('A::1'));
       wire.advance(TIMEOUT);
 
       expect(wire.delivered.get(B)).toHaveLength(1);
@@ -407,7 +407,7 @@ describe('TCP', () => {
 
       wire.filter = dropFirst(isAck);
 
-      wire.send(makeRequest(1));
+      wire.send(makeRequest('A::1'));
 
       expect(wire.delivered.get(B)).toHaveLength(1);
     });
@@ -417,7 +417,7 @@ describe('TCP', () => {
     it('should split a message into ceil(length / MSS) contiguous data segments', () => {
       const wire = new Wire();
 
-      wire.send(makeRequest(1));
+      wire.send(makeRequest('A::1'));
 
       const data = wire.sentOf(SEGMENT_KIND.DATA);
 
@@ -428,7 +428,7 @@ describe('TCP', () => {
     it('should fit a message of exactly one MSS into a single segment', () => {
       const wire = new Wire();
 
-      wire.send(makeRequest(1, MSS));
+      wire.send(makeRequest('A::1', MSS));
 
       expect(wire.sentOf(SEGMENT_KIND.DATA)).toHaveLength(1);
     });
@@ -436,8 +436,8 @@ describe('TCP', () => {
     it('should number the bytes of every message as one stream per connection', () => {
       const wire = new Wire();
 
-      wire.send(makeRequest(1, MSS));
-      wire.send(makeRequest(2, MSS));
+      wire.send(makeRequest('A::1', MSS));
+      wire.send(makeRequest('A::2', MSS));
 
       expect(wire.sentOf(SEGMENT_KIND.DATA).map((segment) => segment.sequence)).toEqual([0, MSS]);
     });
@@ -445,7 +445,7 @@ describe('TCP', () => {
     it('should size data segments as header + payload for the network layer', () => {
       const wire = new Wire();
 
-      wire.send(makeRequest(1));
+      wire.send(makeRequest('A::1'));
 
       const lengths = wire.sentOf(SEGMENT_KIND.DATA).map((segment) => wire.lengthOf(segment));
 
@@ -455,7 +455,7 @@ describe('TCP', () => {
     it('should size control segments as a bare header for the network layer', () => {
       const wire = new Wire();
 
-      wire.send(makeRequest(1));
+      wire.send(makeRequest('A::1'));
 
       const control = wire.sent.filter((segment) => !isData(segment));
 
@@ -471,7 +471,7 @@ describe('TCP', () => {
       const a = makeTcp();
       const b = makeTcp();
 
-      const actions = connect(a, b, makeRequest(1));
+      const actions = connect(a, b, makeRequest('A::1'));
 
       const timerIds = timerStarts(actions).map((timer) => timer.timerId);
 
@@ -484,7 +484,7 @@ describe('TCP', () => {
     it('should ACK every data segment, including the one that completes the message', () => {
       const wire = new Wire();
 
-      wire.send(makeRequest(1));
+      wire.send(makeRequest('A::1'));
 
       const dataAcks = wire.sentOf(SEGMENT_KIND.ACK).slice(1); // the first one closes the handshake
 
@@ -494,10 +494,10 @@ describe('TCP', () => {
     it('should deliver the whole message exactly once', () => {
       const wire = new Wire();
 
-      wire.send(makeRequest(1));
+      wire.send(makeRequest('A::1'));
 
       expect(wire.delivered.get(B)).toEqual([{
-        id: 1,
+        id: 'A::1',
         length: MESSAGE_LENGTH,
       }]);
     });
@@ -507,14 +507,14 @@ describe('TCP', () => {
 
       wire.filter = (segment) => (isData(segment) ? 'hold' : 'deliver');
 
-      wire.send(makeRequest(1));
+      wire.send(makeRequest('A::1'));
       expect(wire.delivered.get(B)).toEqual([]);
 
       wire.filter = deliverAll;
       wire.releaseHeld((held) => held.toReversed());
 
       expect(wire.delivered.get(B)).toEqual([{
-        id: 1,
+        id: 'A::1',
         length: MESSAGE_LENGTH,
       }]);
     });
@@ -524,7 +524,7 @@ describe('TCP', () => {
 
       wire.filter = dropFirst((segment) => isData(segment) && segment.sequence === 100);
 
-      wire.send(makeRequest(1));
+      wire.send(makeRequest('A::1'));
 
       expect(wire.delivered.get(B)).toEqual([]);
     });
@@ -532,17 +532,17 @@ describe('TCP', () => {
     it('should hold back a complete message behind an incomplete one', () => {
       const wire = new Wire();
 
-      wire.filter = dropFirst((segment) => isData(segment) && segment.data!.id === 1);
+      wire.filter = dropFirst((segment) => isData(segment) && segment.data!.id === 'A::1');
 
-      wire.send(makeRequest(1, MSS));
-      wire.send(makeRequest(2, MSS));
+      wire.send(makeRequest('A::1', MSS));
+      wire.send(makeRequest('A::2', MSS));
 
       // message 2 arrived whole, but its bytes come after message 1's gap
       expect(wire.delivered.get(B)).toEqual([]);
 
       wire.advance(TIMEOUT);
 
-      expect(wire.delivered.get(B)!.map((data) => data.id)).toEqual([1, 2]);
+      expect(wire.delivered.get(B)!.map((data) => data.id)).toEqual(['A::1', 'A::2']);
     });
 
     it('should keep ACKing the end of the in-order prefix past a gap', () => {
@@ -550,7 +550,7 @@ describe('TCP', () => {
 
       wire.filter = dropFirst((segment) => isData(segment) && segment.sequence === 100);
 
-      wire.send(makeRequest(1));
+      wire.send(makeRequest('A::1'));
 
       const dataAcks = wire.sentOf(SEGMENT_KIND.ACK).slice(1);
 
@@ -560,7 +560,7 @@ describe('TCP', () => {
     it('should ACK a duplicate again without delivering it again', () => {
       const wire = new Wire();
 
-      wire.send(makeRequest(1));
+      wire.send(makeRequest('A::1'));
 
       const acksBefore = wire.sentOf(SEGMENT_KIND.ACK).length;
       const [first] = wire.sentOf(SEGMENT_KIND.DATA);
@@ -574,7 +574,7 @@ describe('TCP', () => {
     it('should re-ACK a late duplicate with the full cumulative ACK', () => {
       const wire = new Wire();
 
-      wire.send(makeRequest(1));
+      wire.send(makeRequest('A::1'));
 
       const [first] = wire.sentOf(SEGMENT_KIND.DATA);
 
@@ -586,7 +586,7 @@ describe('TCP', () => {
     it('should never ACK an ACK', () => {
       const wire = new Wire();
 
-      wire.send(makeRequest(1));
+      wire.send(makeRequest('A::1'));
 
       // handshake (3) + data (3) + one ACK per data segment (3)
       expect(wire.sent).toHaveLength(9);
@@ -599,7 +599,7 @@ describe('TCP', () => {
 
       wire.filter = (segment) => (isAck(segment) && segment.acknowledgement < MESSAGE_LENGTH ? 'drop' : 'deliver');
 
-      wire.send(makeRequest(1));
+      wire.send(makeRequest('A::1'));
       wire.filter = deliverAll;
       wire.advance(TIMEOUT);
 
@@ -612,7 +612,7 @@ describe('TCP', () => {
 
       wire.filter = dropFirst((segment) => isData(segment) && segment.sequence === 100);
 
-      wire.send(makeRequest(1));
+      wire.send(makeRequest('A::1'));
       wire.advance(TIMEOUT);
 
       const retransmitted = wire
@@ -628,21 +628,21 @@ describe('TCP', () => {
     it('should only cancel the timers of the bytes an ACK covers', () => {
       const wire = new Wire();
 
-      wire.filter = dropFirst((segment) => isData(segment) && segment.data!.id === 2);
+      wire.filter = dropFirst((segment) => isData(segment) && segment.data!.id === 'A::2');
 
       // message 1 is [0, 100) and gets ACK 100, which must not cover message 2 at [100, 200)
-      wire.send(makeRequest(1, MSS));
-      wire.send(makeRequest(2, MSS));
+      wire.send(makeRequest('A::1', MSS));
+      wire.send(makeRequest('A::2', MSS));
       wire.advance(TIMEOUT);
 
-      expect(wire.delivered.get(B)!.map((data) => data.id)).toEqual([1, 2]);
+      expect(wire.delivered.get(B)!.map((data) => data.id)).toEqual(['A::1', 'A::2']);
     });
 
     it('should ignore a duplicate ACK', () => {
       const a = makeTcp();
       const b = makeTcp();
 
-      const segments = sends(connect(a, b, makeRequest(1)));
+      const segments = sends(connect(a, b, makeRequest('A::1')));
       const acks = sends(receiveAll(b, segments)).filter(isAck);
 
       receiveAll(a, acks);
@@ -656,7 +656,7 @@ describe('TCP', () => {
       const a = makeTcp();
       const b = makeTcp();
 
-      const actions = connect(a, b, makeRequest(1));
+      const actions = connect(a, b, makeRequest('A::1'));
       const data = sends(actions).filter(isData);
 
       const retransmissions = timerStarts(actions).map((timer) => a.onTimer(timer.timerId));
@@ -682,7 +682,7 @@ describe('TCP', () => {
       const a = makeTcp();
       const b = makeTcp();
 
-      const actions = connect(a, b, makeRequest(1));
+      const actions = connect(a, b, makeRequest('A::1'));
       const acks = sends(receiveAll(b, sends(actions))).filter(isAck);
 
       receiveAll(a, acks);
@@ -697,7 +697,7 @@ describe('TCP', () => {
     it('should ask the network layer to carry every segment, addressed and sized like the segment', () => {
       const a = makeTcp();
 
-      const events = a.onRequest(makeRequest(1));
+      const events = a.onRequest(makeRequest('A::1'));
       const [syn] = sends(events);
 
       expect(events.filter((event) => event.kind === SIMULATION_EVENT.REQUEST)).toEqual([{
@@ -722,7 +722,7 @@ describe('TCP', () => {
       const b = makeTcp();
 
       // the lone data segment also completes B's half of the handshake
-      const [segment] = sends(connect(a, b, makeRequest(1, MSS))).filter(isData);
+      const [segment] = sends(connect(a, b, makeRequest('A::1', MSS))).filter(isData);
 
       const events = b.onIndication({
         data: segment,
@@ -735,7 +735,7 @@ describe('TCP', () => {
           protocol: APPLICATION,
           indication: {
             data: {
-              id: 1,
+              id: 'A::1',
               length: MSS,
             },
             context: { previous: C },
@@ -748,7 +748,7 @@ describe('TCP', () => {
     it('should set its retransmission timers on itself, due one timeout later', () => {
       const a = makeTcp();
 
-      const events = a.onRequest(makeRequest(1));
+      const events = a.onRequest(makeRequest('A::1'));
 
       expect(events.filter((event) => event.kind === SIMULATION_EVENT.TIMER)).toEqual([{
         kind: SIMULATION_EVENT.TIMER,
@@ -764,7 +764,7 @@ describe('TCP', () => {
       const a = makeTcp();
       const b = makeTcp();
 
-      const opening = a.onRequest(makeRequest(1));
+      const opening = a.onRequest(makeRequest('A::1'));
       const [synTimer] = timerStarts(opening);
       const [synAck] = sends(receive(b, sends(opening)[0]));
 
@@ -781,14 +781,14 @@ describe('TCP', () => {
     it('should refuse to send without a network layer below', () => {
       const tcp = new TCP(CONFIG);
 
-      expect(() => tcp.onRequest(makeRequest(1))).toThrow();
+      expect(() => tcp.onRequest(makeRequest('A::1'))).toThrow();
     });
 
     it('should refuse to deliver without an application above', () => {
       const a = makeTcp();
       const b = makeTcp();
 
-      const data = sends(connect(a, b, makeRequest(1, MSS))).filter(isData);
+      const data = sends(connect(a, b, makeRequest('A::1', MSS))).filter(isData);
 
       b.above = null;
 
@@ -800,7 +800,7 @@ describe('TCP', () => {
     it('should deliver without loss using exactly N data segments and N ACKs after setup', () => {
       const wire = new Wire();
 
-      wire.send(makeRequest(1));
+      wire.send(makeRequest('A::1'));
 
       expect(wire.delivered.get(B)).toHaveLength(1);
       expect(wire.sentOf(SEGMENT_KIND.DATA)).toHaveLength(3);
@@ -813,7 +813,7 @@ describe('TCP', () => {
 
       wire.filter = dropFirst((segment) => isData(segment) && segment.sequence === 200);
 
-      wire.send(makeRequest(1));
+      wire.send(makeRequest('A::1'));
       wire.advance(TIMEOUT);
 
       expect(wire.delivered.get(B)).toHaveLength(1);
@@ -827,14 +827,14 @@ describe('TCP', () => {
 
       wire.filter = () => (++count % 3 === 0 ? 'drop' : 'deliver');
 
-      wire.send(makeRequest(1));
-      wire.send(makeRequest(2));
+      wire.send(makeRequest('A::1'));
+      wire.send(makeRequest('A::2'));
 
       for (let round = 0; round < 50 && wire.pendingTimers() > 0; round++) {
         wire.advance(TIMEOUT);
       }
 
-      expect(wire.delivered.get(B)!.map((data) => data.id).sort()).toEqual([1, 2]);
+      expect(wire.delivered.get(B)!.map((data) => data.id).sort()).toEqual(['A::1', 'A::2']);
       expect(wire.pendingTimers()).toBe(0);
     });
   });

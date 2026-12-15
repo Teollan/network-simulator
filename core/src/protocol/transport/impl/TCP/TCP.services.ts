@@ -1,4 +1,4 @@
-import type { ApplicationData } from '@netsim/core/protocol/application/ApplicationData';
+import type { ApplicationData } from '@netsim/core/protocol/application/impl/SimulationApplicationProtocol/SimulationApplicationProtocol.data';
 import type { Operation } from '@netsim/core/protocol/Protocol';
 import type { TcpSegment } from '@netsim/core/protocol/transport/impl/TCP/TCP.segment';
 import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
