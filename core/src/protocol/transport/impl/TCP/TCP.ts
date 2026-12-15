@@ -18,19 +18,16 @@ import { Serial } from '@netsim/core/util/Serial';
 export interface TcpConfig {
   mss: number; // bytes
   timeout: number; // ms
+  window: number; // segments
 }
 
-// TODO: add a send window (a fixed number of unacknowledged segments in flight).
-// Without one a whole message enters the output queue at once, and the burst makes
-// local adaptive routing detour into loops; real TCP caps it with flow and congestion control
 export class TCP implements Protocol<TcpUpperBoundary, TcpLowerBoundary> {
   readonly id = 'transport::tcp';
   readonly layer = LAYER.TRANSPORT;
+  readonly host: StatefulNode;
 
   above: Protocol<Service, TcpUpperBoundary> | null = null;
   below: Protocol<TcpLowerBoundary, Service> | null = null;
-
-  readonly host: StatefulNode;
 
   private readonly config: TcpConfig;
   private readonly timers = new Serial();

@@ -1,3 +1,4 @@
+import { Random } from 'random';
 import {
   describe,
   expect,
@@ -29,19 +30,22 @@ import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 //   the end of the longest in-order prefix of the stream
 // - messages are delivered in order, so a lost segment holds back every message behind it
 // - every data segment has its own retransmission timer; an ACK cancels every timer it covers
+// - at most `window` data segments are unacknowledged at once; the rest wait until ACKs free the window
 //
 // The tests drive real TCP instances against each other and only read what goes
 // on the wire, so they don't depend on how the instances keep their state.
 
 const MSS = 100; // bytes
 const TIMEOUT = 50; // ms
+const WINDOW = 3; // segments
 const CONFIG = {
   mss: MSS,
   timeout: TIMEOUT,
+  window: WINDOW,
 };
 
-// 3 data segments: [0, 100), [100, 200), [200, 250)
-const MESSAGE_LENGTH = 250;
+const MESSAGE_LENGTH = 2.5 * MSS;
+const LONG_MESSAGE_LENGTH = 5 * MSS;
 
 // TCP only carries node references around, it never calls into them
 const A = { id: 'A' } as unknown as StatefulNode;
@@ -320,9 +324,10 @@ describe('TCP', () => {
       const a = makeTcp();
       const b = makeTcp();
 
-      const [syn] = sends(a.onRequest(makeRequest('A::1')));
+      // one segment each, so both fit into the window
+      const [syn] = sends(a.onRequest(makeRequest('A::1', MSS)));
 
-      a.onRequest(makeRequest('A::2'));
+      a.onRequest(makeRequest('A::2', MSS));
       const [synAck] = sends(receive(b, syn));
 
       const data = sends(receive(a, synAck)).filter(isData);
@@ -648,6 +653,86 @@ describe('TCP', () => {
       receiveAll(a, acks);
 
       expect(receive(a, acks.at(-1)!)).toEqual([]);
+    });
+  });
+
+  describe('send window', () => {
+    it('should send no more data segments than the window holds', () => {
+      const a = makeTcp();
+      const b = makeTcp();
+
+      const data = sends(connect(a, b, makeRequest('A::1', LONG_MESSAGE_LENGTH))).filter(isData);
+
+      expect(data.map((segment) => segment.sequence)).toEqual([0, 100, 200]);
+    });
+
+    it('should hold a later message back while the window is full', () => {
+      const a = makeTcp();
+      const b = makeTcp();
+
+      connect(a, b, makeRequest('A::1'));
+
+      expect(sends(a.onRequest(makeRequest('A::2')))).toEqual([]);
+    });
+
+    it('should send the next segment once an ACK frees a slot', () => {
+      const a = makeTcp();
+      const b = makeTcp();
+
+      const [first] = sends(connect(a, b, makeRequest('A::1', LONG_MESSAGE_LENGTH))).filter(isData);
+      const [ack] = sends(receive(b, first)).filter(isAck);
+
+      expect(sends(receive(a, ack)).map((segment) => segment.sequence)).toEqual([300]);
+    });
+
+    it('should send as many segments as one cumulative ACK frees', () => {
+      const a = makeTcp();
+      const b = makeTcp();
+
+      const data = sends(connect(a, b, makeRequest('A::1', LONG_MESSAGE_LENGTH))).filter(isData);
+      const ack = sends(receiveAll(b, data.slice(0, 2))).filter(isAck).at(-1)!;
+
+      expect(ack.acknowledgement).toBe(200);
+      expect(sends(receive(a, ack)).map((segment) => segment.sequence)).toEqual([300, 400]);
+    });
+
+    it('should not open the window for a retransmission', () => {
+      const a = makeTcp();
+      const b = makeTcp();
+
+      const actions = connect(a, b, makeRequest('A::1', LONG_MESSAGE_LENGTH));
+      const [timer] = timerStarts(actions);
+
+      expect(sends(a.onTimer(timer.timerId)).map((segment) => segment.sequence)).toEqual([0]);
+    });
+
+    it('should deliver a message longer than the window, each segment sent once', () => {
+      const wire = new Wire();
+
+      wire.send(makeRequest('A::1', LONG_MESSAGE_LENGTH));
+
+      expect(wire.delivered.get(B)!.map((data) => data.length)).toEqual([LONG_MESSAGE_LENGTH]);
+      expect(wire.sentOf(SEGMENT_KIND.DATA)).toHaveLength(5);
+      expect(wire.pendingTimers()).toBe(0);
+    });
+
+    // losses are random: a fixed pattern like every third segment can lock onto the retransmissions
+    // that time out together and drop the same segment in every round
+    it('should drain the window over a lossy line', () => {
+      const wire = new Wire();
+      const random = new Random('tcp/lossy-window');
+
+      wire.filter = () => (random.float(0, 1) < 1 / 3 ? 'drop' : 'deliver');
+
+      wire.send(makeRequest('A::1', LONG_MESSAGE_LENGTH));
+      wire.send(makeRequest('A::2', LONG_MESSAGE_LENGTH));
+
+      for (let round = 0; round < 50 && wire.pendingTimers() > 0; round++) {
+        wire.advance(TIMEOUT);
+      }
+
+      expect(wire.delivered.get(B)!.map((data) => data.id)).toEqual(['A::1', 'A::2']);
+      expect(wire.pendingTimers()).toBe(0);
     });
   });
 

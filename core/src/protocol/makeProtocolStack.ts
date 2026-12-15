@@ -27,6 +27,7 @@ import type { RoutingPolicy } from '@netsim/core/routing/RoutingPolicy';
 import {
   DEFAULT_LAPB_T1,
   DEFAULT_RETRANSMISSION_TIMEOUT,
+  DEFAULT_TCP_WINDOW,
 } from '@netsim/core/simulation/simulation.constants';
 import type { StatefulNetwork } from '@netsim/core/simulation/state/StatefulNetwork';
 import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
@@ -47,8 +48,10 @@ const NETWORK = {
 
 type NetworkKind = typeof NETWORK[keyof typeof NETWORK];
 
-const PROTOCOLS_BY_STACK: Record<StackKind, { transport: TransportProtocolKind;
-  network: NetworkKind }> = {
+const PROTOCOLS_BY_STACK: Record<StackKind, {
+  transport: TransportProtocolKind;
+  network: NetworkKind
+}> = {
   [STACK.TCP_IPV4]: {
     transport: TRANSPORT_PROTOCOL.TCP,
     network: NETWORK.IPV4,
@@ -72,8 +75,6 @@ const NETWORK_HEADER_LENGTH: Record<NetworkKind, number> = {
   [NETWORK.X25]: X25_HEADER_LENGTH,
 };
 
-// The simulated application over the chosen transport, over IPv4 and Ethernet II or X.25 and LAPB,
-// over the simulated line
 export const makeProtocolStack = ({
   stack,
   mtu,
@@ -84,7 +85,6 @@ export const makeProtocolStack = ({
 }: ProtocolStackConfig): ProtocolStackFactory => {
   const { transport, network } = PROTOCOLS_BY_STACK[stack];
 
-  // whatever the transport puts out has to fit into a network packet that fits into the link MTU
   const payload = mtu - NETWORK_HEADER_LENGTH[network];
 
   const makeTransport = (host: StatefulNode): AnyProtocol => {
@@ -95,6 +95,7 @@ export const makeProtocolStack = ({
         return new TCP(host, {
           mss: payload - TCP_HEADER_LENGTH,
           timeout: retransmissionTimeout,
+          window: DEFAULT_TCP_WINDOW,
         });
     }
   };

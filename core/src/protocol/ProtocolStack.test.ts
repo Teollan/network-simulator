@@ -19,14 +19,10 @@ import type { RoutingPolicy } from '@netsim/core/routing/RoutingPolicy';
 import type { StatefulNetwork } from '@netsim/core/simulation/state/StatefulNetwork';
 import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 
-// Spec for a node's protocol stack: the protocols by layer, each linked to the layers next to it, both ways
-
-// The protocols only keep these around until they handle something
 const HOST = { id: 1 } as unknown as StatefulNode;
 const ROUTING = { route: () => [] } as RoutingPolicy;
 const TOPOLOGY = {} as StatefulNetwork;
 
-// the TCP/IP stack the simulation runs by default
 function makeInternetStack(): ProtocolStack {
   return {
     application: new SimulationApplicationProtocol(HOST, {
@@ -36,6 +32,7 @@ function makeInternetStack(): ProtocolStack {
     transport: new TCP(HOST, {
       mss: 100,
       timeout: 1000,
+      window: 4,
     }),
     network: new IPv4(HOST, {
       ttl: 64,

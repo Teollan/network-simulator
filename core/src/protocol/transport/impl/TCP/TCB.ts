@@ -9,6 +9,7 @@ import {
 import {
   classifySegment,
   getSegmentEnd,
+  isSyn,
   makeAck,
   makeData,
   makeSyn,
@@ -29,10 +30,15 @@ import {
 } from '@netsim/core/simulation/events/SimulationEvent.helpers';
 import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 import type { Serial } from '@netsim/core/util/Serial';
+import {
+  count,
+  not,
+} from '@netsim/core/util/functional';
 
 export interface TcbConfig {
   mss: number; // bytes
   timeout: number; // ms
+  window: number; // segments
   timers: Serial;
 }
 
@@ -46,6 +52,7 @@ export class TCB {
   state: TcpState = CLOSED;
 
   private readonly pending: ApplicationMessage[] = [];
+  private readonly unsent: TcpSegment[] = [];
   private readonly retransmits = new Map<number, TcpSegment>();
 
   // one byte stream per direction, numbered from the start of the connection
@@ -140,7 +147,7 @@ export class TCB {
     for (let offset = 0; offset < data.length; offset += mss) {
       const payload = Math.min(mss, data.length - offset);
 
-      this.sendTracked(makeData(this.host, this.peer, this.sendNext, {
+      this.unsent.push(makeData(this.host, this.peer, this.sendNext, {
         id: data.id,
         length: payload,
         isLast: offset + payload === data.length,
@@ -148,6 +155,8 @@ export class TCB {
 
       this.sendNext += payload;
     }
+
+    this.fillWindow();
   }
 
   // consumes the stream in order and ACKs every segment cumulatively;
@@ -168,11 +177,21 @@ export class TCB {
     this.sendOnce(makeAck(this.host, this.peer, this.receiveNext));
   }
 
-  // stops retransmitting every data segment the ACK covers
   acceptAck({ acknowledgement }: TcpSegment) {
     this.cancelTimers((segment) => (
-      !segment.flags.syn && getSegmentEnd(segment) <= acknowledgement
+      !isSyn(segment) && getSegmentEnd(segment) <= acknowledgement
     ));
+
+    this.fillWindow();
+  }
+
+  private fillWindow() {
+    let inFlight = count(not(isSyn), this.retransmits.values());
+
+    while (inFlight < this.config.window && this.unsent.length) {
+      this.sendTracked(this.unsent.shift()!);
+      inFlight++;
+    }
   }
 
   private consume({ data }: TcpSegment, context: TcpLowerBoundary['indication']['context']) {

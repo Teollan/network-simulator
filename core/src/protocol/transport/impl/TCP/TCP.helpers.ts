@@ -41,6 +41,10 @@ export const makeSyn = (source: StatefulNode, destination: StatefulNode) => (
   makeControl(source, destination, { syn: true })
 );
 
+export const isSyn = (segment: TcpSegment) => {
+  return segment.flags.syn;
+};
+
 export const makeSynAck = (source: StatefulNode, destination: StatefulNode) => (
   makeControl(source, destination, {
     syn: true,
