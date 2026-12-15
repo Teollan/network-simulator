@@ -2,7 +2,7 @@ Course project variant 6 checklist:
 
 Model:
 [x]: TypeScript simulation core, shared by the web UI and the Node CLI
-[x]: seeded PRNG with independent streams per purpose (topology, traffic, errors, routing), no Math.random; reproducible within one code version only (records keep generated model + traffic, not just the seed)
+[x]: seeded PRNG with independent streams per purpose (topology, traffic, errors), no Math.random; reproducible within one code version only (records keep generated model + traffic, not just the seed)
 []: model/scenario types defined once, shared by core, UI and JSON validation
 [x]: Types of nodes: router, workstation
 [x]: workstations attached to every k-th router, k in {2, 3, 4}; workstations are the message endpoints
@@ -54,10 +54,8 @@ Routing (local adaptive, as defined in lecture 12, slide 23: the node chooses ro
 [x]: packets carry IPv4's fields only (source, destination, identification, TTL, total length, protocol); per-packet path cost and hop count are derived from the event trace
 []: route tables computed centrally before the run from the topology: per node, destination -> per outgoing line shortest-path cost (Dijkstra, by weight) and hop count (BFS, by hops) when leaving via that line (gives both Task 2 tables: by weight and by hops)
 []: table destinations = workstations (Task 2 tables are routes to workstations)
-[x]: forwarding: pick the outgoing line minimizing table_cost_via_line + a*queue_len (a configurable, in cost units per queued packet; a = 0 => fixed shortest path; large a => behaves like hot potato)
-[]: candidate lines: never the incoming line; option: any line | only lines that bring the packet closer to the destination (no detours, prevents loops)
+[x]: forwarding: pick the outgoing line minimizing table_cost_via_line + a*queue_len (a configurable, in cost units per queued packet; a = 0 => fixed shortest path)
 [x]: loop protection: TTL + don't send back on the incoming line
-[]: comparison policies, selectable per simulation (UI + scenario config): fixed shortest path (a = 0) and hot potato (shortest queue only), to show the effect of the queue term
 []: metric: route oscillation (the lecture's "автоколивання"): packets that revisit a node, and how often a node's chosen line for a destination flips
 
 Simulation:

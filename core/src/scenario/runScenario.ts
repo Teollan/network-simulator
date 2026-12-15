@@ -35,7 +35,7 @@ export function buildScenarioNetwork({ seed, topology }: Scenario): Network {
 export function runScenario(scenario: Scenario): ScenarioResult {
   const { seed, traffic, simulation: config } = scenario;
 
-  const routing = makeRoutingPolicy({ kind: config.routingPolicyId }, seed);
+  const routing = makeRoutingPolicy({ kind: config.routingPolicyId });
 
   const reporters = {
     traffic: new TrafficReporter(),

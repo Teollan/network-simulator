@@ -64,7 +64,7 @@ export const useSimulationStore = create<SimulationStore>()((set, get) => ({
     } = get().simulationConfig;
     const { generators } = useTrafficStore.getState();
 
-    const routing = makeRoutingPolicy({ kind: routingPolicyId }, seed);
+    const routing = makeRoutingPolicy({ kind: routingPolicyId });
 
     const reporters = {
       traffic: new TrafficReporter(),

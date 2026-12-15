@@ -23,8 +23,6 @@ import type { IPv4Packet } from '@netsim/core/protocol/network/impl/IPv4/IPv4.pa
 import type { Transmission } from '@netsim/core/protocol/physical/impl/SimulationPhysicalProtocol/SimulationPhysicalProtocol.transmission';
 import { UDP_HEADER_LENGTH } from '@netsim/core/protocol/transport/impl/UDP/UDP.constants';
 import { LocalAdaptiveRP } from '@netsim/core/routing/LocalAdaptiveRP/LocalAdaptiveRP';
-import { makeRoutingPolicy } from '@netsim/core/routing/makeRoutingPolicy';
-import { ROUTING_POLICY } from '@netsim/core/routing/routing.constants';
 import type { RoutingPolicy } from '@netsim/core/routing/RoutingPolicy';
 import {
   Simulation,
@@ -572,12 +570,5 @@ describe('LocalAdaptiveRP: on the default topology', () => {
 
   it('should never loop under load when the factor is 0', () => {
     expect(runLoaded(new LocalAdaptiveRP({ congestionAvoidanceFactor: 0 }))).toBe(0);
-  });
-
-  it('should lose far fewer packets to the hop limit than hot potato under the same load', () => {
-    const localAdaptive = runLoaded(new LocalAdaptiveRP());
-    const hotPotato = runLoaded(makeRoutingPolicy({ kind: ROUTING_POLICY.HOT_POTATO }, SEED));
-
-    expect(localAdaptive).toBeLessThan(hotPotato / 10);
   });
 });
