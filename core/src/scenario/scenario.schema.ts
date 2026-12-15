@@ -10,7 +10,6 @@ export const scenarioSchema = z.object({
     generators: z.array(trafficGeneratorSchema),
   }),
   simulation: simulationConfigSchema.omit({ seed: true }).extend({
-    retransmissionTimeout: z.number('Must be a number').positive('Must be positive').optional(), // ms
     lapbT1: z.number('Must be a number').positive('Must be positive').optional(), // ms
   }),
 });

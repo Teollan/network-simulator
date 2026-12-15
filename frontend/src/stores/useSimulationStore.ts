@@ -9,6 +9,7 @@ import type { SimulationConfig } from '@netsim/core/simulation/simulationConfig.
 import {
   DEFAULT_MAX_HOPS,
   DEFAULT_MAX_PACKET_SIZE,
+  DEFAULT_RETRANSMISSION_TIMEOUT,
   DEFAULT_RUN_UNTIL,
 } from '@netsim/core/simulation/simulation.constants';
 import { getRandomSeed } from '@netsim/core/random/getRandomSeed';
@@ -34,6 +35,7 @@ export const useSimulationStore = create<SimulationStore>()((set, get) => ({
     runUntil: DEFAULT_RUN_UNTIL,
     maxPacketSize: DEFAULT_MAX_PACKET_SIZE,
     maxHops: DEFAULT_MAX_HOPS,
+    retransmissionTimeout: DEFAULT_RETRANSMISSION_TIMEOUT,
   },
 
   setSimulationConfig: (config) => set(({ simulationConfig }) => ({
@@ -58,6 +60,7 @@ export const useSimulationStore = create<SimulationStore>()((set, get) => ({
       runUntil,
       maxPacketSize,
       maxHops,
+      retransmissionTimeout,
     } = get().simulationConfig;
     const { generators } = useTrafficStore.getState();
 
@@ -77,6 +80,7 @@ export const useSimulationStore = create<SimulationStore>()((set, get) => ({
         mtu: maxPacketSize,
         ttl: maxHops,
         routing,
+        retransmissionTimeout,
       }),
       traffic: {
         generators: generators.map(pick('config')),

@@ -33,6 +33,7 @@ import {
 } from '@netsim/core/simulation/simulationConfig.schema';
 import { useNetworkStore } from '@netsim/frontend/stores/useNetworkStore';
 import { useSimulationStore } from '@netsim/frontend/stores/useSimulationStore';
+import { DEFAULT_RETRANSMISSION_TIMEOUT } from '@netsim/core/simulation/simulation.constants';
 
 const STACK_IDS = Object.values(STACK) as StackKind[];
 const ROUTING_POLICY_IDS = Object.values(ROUTING_POLICY) as RoutingPolicyKind[];
@@ -236,6 +237,28 @@ export const SimulationTab = () => {
           <FieldError
             id="max-hops-error"
             error={errors.maxHops}
+          />
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="retransmission-timeout">
+            TCP retransmission timeout, ms
+          </Label>
+
+          <Input
+            id="retransmission-timeout"
+            type="number"
+            min={0}
+            step="any"
+            placeholder={String(DEFAULT_RETRANSMISSION_TIMEOUT)}
+            aria-invalid={!!errors.retransmissionTimeout}
+            aria-describedby="retransmission-timeout-error"
+            {...register('retransmissionTimeout', { setValueAs: toOptionalNumber })}
+          />
+
+          <FieldError
+            id="retransmission-timeout-error"
+            error={errors.retransmissionTimeout}
           />
         </div>
 

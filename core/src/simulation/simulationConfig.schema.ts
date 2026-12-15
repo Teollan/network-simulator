@@ -9,6 +9,7 @@ export const simulationConfigSchema = z.object({
   runUntil: z.number('Must be a number').nonnegative('Must not be negative'),
   maxPacketSize: z.int('Must be a whole number').positive('Must be at least 1'),
   maxHops: z.int('Must be a whole number').positive('Must be at least 1'),
+  retransmissionTimeout: z.number('Must be a number').positive('Must be positive').optional(), // ms, TCP only
 });
 
 export type SimulationConfig = z.infer<typeof simulationConfigSchema>;

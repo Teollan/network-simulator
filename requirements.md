@@ -38,7 +38,7 @@ Time & traffic model (all params configurable in UI + scenario config, with defa
 [x]: control packets (ACK, VC setup/confirm...) occupy links and queues like data packets
 [x]: error model: per-bit error prob -> P_packet = 1 - (1 - p_bit)^bits
 []: acknowledgements follow the transmission mode: end-to-end in TCP; hop-by-hop in X.25 (LAPB on every line, plus the packet layer's per-circuit window)
-[]: retransmission timeout: fixed value, configurable (UI + scenario config) so it can be swept
+[x]: retransmission timeout: fixed value, configurable (UI + scenario config) so it can be swept
 [x]: processing delay per node (constant)
 
 Transmission modes:
