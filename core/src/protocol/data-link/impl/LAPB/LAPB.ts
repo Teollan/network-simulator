@@ -32,11 +32,11 @@ export interface LapbConfig {
 export class LAPB implements Protocol<LapbUpperBoundary, LapbLowerBoundary> {
   readonly id = 'data_link::lapb';
   readonly layer = LAYER.DATA_LINK;
+  readonly host: StatefulNode;
 
   above: Protocol<Service, LapbUpperBoundary> | null = null;
   below: Protocol<LapbLowerBoundary, Service> | null = null;
 
-  private readonly host: StatefulNode;
   private readonly t1: number;
   private readonly k: number;
 

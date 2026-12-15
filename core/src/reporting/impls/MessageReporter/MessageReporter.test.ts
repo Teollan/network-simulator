@@ -3,6 +3,7 @@ import {
   expect,
   it,
 } from 'vitest';
+import { LAYER } from '@netsim/core/protocol/Layer';
 import { TRANSPORT_PROTOCOL } from '@netsim/core/protocol/transport/TransportData';
 import { MessageReporter } from '@netsim/core/reporting/impls/MessageReporter/MessageReporter';
 import { TraceReporter } from '@netsim/core/reporting/impls/TraceReporter/TraceReporter';
@@ -20,10 +21,12 @@ describe('MessageReporter', () => {
       observers: [messages, trace],
     });
 
-    const [received] = trace.report().filter((event) => event.kind === SIMULATION_EVENT.APPLICATION_RECEIVE);
+    const [received] = trace.report().filter((event) => (
+      event.kind === SIMULATION_EVENT.INDICATION && event.data.protocol.layer === LAYER.APPLICATION
+    ));
 
     expect(messages.report()).toEqual([{
-      id: 1,
+      id: '1::1',
       source: 'A',
       destination: 'B',
       size: 1024,
@@ -44,7 +47,7 @@ describe('MessageReporter', () => {
 
     expect(messages.report()).toEqual([
       expect.objectContaining({
-        id: 1,
+        id: '1::1',
         deliveredAt: null,
       }),
     ]);

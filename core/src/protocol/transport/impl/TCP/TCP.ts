@@ -30,13 +30,16 @@ export class TCP implements Protocol<TcpUpperBoundary, TcpLowerBoundary> {
   above: Protocol<Service, TcpUpperBoundary> | null = null;
   below: Protocol<TcpLowerBoundary, Service> | null = null;
 
+  readonly host: StatefulNode;
+
   private readonly config: TcpConfig;
   private readonly timers = new Serial();
 
   private readonly tcbsByPeer = new Map<StatefulNode, TCB>();
   private readonly tcbsByTimerId = new Map<number, TCB>();
 
-  constructor(config: TcpConfig) {
+  constructor(host: StatefulNode, config: TcpConfig) {
+    this.host = host;
     this.config = config;
   }
 

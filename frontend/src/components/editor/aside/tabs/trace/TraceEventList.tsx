@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import {
   List,
   type RowComponentProps,
@@ -11,14 +10,12 @@ import {
   TraceTitle,
 } from '@netsim/frontend/components/ui/Trace';
 import type { SimulationEvent } from '@netsim/core/simulation/events/SimulationEvent';
-import { useNetworkStore } from '@netsim/frontend/stores/useNetworkStore';
 
 const ROW_HEIGHT = 28; // px
 const OVERSCAN = 20; // rows
 
 interface TraceRowProps {
   events: SimulationEvent[];
-  getLabel: (nodeId: number) => string;
 }
 
 const TraceEventRow = ({
@@ -26,14 +23,13 @@ const TraceEventRow = ({
   style,
   ariaAttributes,
   events,
-  getLabel,
 }: RowComponentProps<TraceRowProps>) => {
   const event = events[index];
   const {
     icon: Icon,
     title,
     isError,
-  } = describeEvent(event, getLabel);
+  } = describeEvent(event);
 
   return (
     <TraceLine
@@ -61,14 +57,6 @@ interface TraceEventListProps {
 }
 
 export const TraceEventList = ({ events }: TraceEventListProps) => {
-  const { networkLayout } = useNetworkStore();
-
-  const labelsById = useMemo(() => new Map(
-    networkLayout?.network.getNodes().map(({ id, label }) => [id, label]),
-  ), [networkLayout]);
-
-  const getLabel = (nodeId: number) => labelsById.get(nodeId) ?? `#${nodeId}`;
-
   if (!events.length) {
     return (
       <p className="text-sm text-muted-foreground">
@@ -83,10 +71,7 @@ export const TraceEventList = ({ events }: TraceEventListProps) => {
       rowComponent={TraceEventRow}
       rowCount={events.length}
       rowHeight={ROW_HEIGHT}
-      rowProps={{
-        events,
-        getLabel,
-      }}
+      rowProps={{ events }}
       overscanCount={OVERSCAN}
     />
   );

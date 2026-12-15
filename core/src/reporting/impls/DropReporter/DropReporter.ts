@@ -17,7 +17,7 @@ export class DropReporter implements Reporter<DropReport> {
   ) as Record<PacketDropReason, number>;
 
   onEvent(event: SimulationEvent) {
-    if (event.kind === SIMULATION_EVENT.NETWORK_DROP) {
+    if (event.kind === SIMULATION_EVENT.DROP) {
       this.byReason[event.data.reason]++;
     }
   }

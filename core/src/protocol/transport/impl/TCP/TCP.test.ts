@@ -72,8 +72,8 @@ function kindOf(segment: TcpSegment): SegmentKind {
 const isData = (segment: TcpSegment) => kindOf(segment) === SEGMENT_KIND.DATA;
 const isAck = (segment: TcpSegment) => kindOf(segment) === SEGMENT_KIND.ACK;
 
-function makeTcp(): TCP {
-  const tcp = new TCP(CONFIG);
+function makeTcp(host = A): TCP {
+  const tcp = new TCP(host, CONFIG);
 
   tcp.above = APPLICATION;
   tcp.below = NETWORK;
@@ -176,7 +176,7 @@ class Wire {
 
   constructor(nodes: StatefulNode[] = [A, B]) {
     for (const node of nodes) {
-      this.hosts.set(node, makeTcp());
+      this.hosts.set(node, makeTcp(node));
       this.delivered.set(node, []);
     }
   }
@@ -779,7 +779,7 @@ describe('TCP', () => {
     });
 
     it('should refuse to send without a network layer below', () => {
-      const tcp = new TCP(CONFIG);
+      const tcp = new TCP(A, CONFIG);
 
       expect(() => tcp.onRequest(makeRequest('A::1'))).toThrow();
     });

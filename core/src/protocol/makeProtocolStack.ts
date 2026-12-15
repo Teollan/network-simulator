@@ -17,6 +17,7 @@ import {
 } from '@netsim/core/protocol/transport/TransportData';
 import type { RoutingPolicy } from '@netsim/core/routing/RoutingPolicy';
 import { DEFAULT_RETRANSMISSION_TIMEOUT } from '@netsim/core/simulation/simulation.constants';
+import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 
 export interface ProtocolStackConfig {
   transport: TransportProtocolKind; // the same on every host: a run compares one transport against another
@@ -35,12 +36,12 @@ export const makeProtocolStack = ({
   retransmissionTimeout = DEFAULT_RETRANSMISSION_TIMEOUT,
 }: ProtocolStackConfig): ProtocolStackFactory => {
   // whatever the transport puts out has to fit into an IPv4 packet that fits into the link MTU
-  const makeTransport = (): AnyProtocol => {
+  const makeTransport = (host: StatefulNode): AnyProtocol => {
     switch (transport) {
       case TRANSPORT_PROTOCOL.UDP:
-        return new UDP({ mtu: mtu - IPV4_HEADER_LENGTH });
+        return new UDP(host, { mtu: mtu - IPV4_HEADER_LENGTH });
       case TRANSPORT_PROTOCOL.TCP:
-        return new TCP({
+        return new TCP(host, {
           mss: mtu - IPV4_HEADER_LENGTH - TCP_HEADER_LENGTH,
           timeout: retransmissionTimeout,
         });
@@ -53,7 +54,7 @@ export const makeProtocolStack = ({
         generators,
         topology,
       }),
-      transport: makeTransport(),
+      transport: makeTransport(host),
       network: new IPv4(host, {
         ttl,
         routing,

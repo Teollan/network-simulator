@@ -20,11 +20,10 @@ import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 export class SimulationPhysicalProtocol implements Protocol<SimulationPhysicalUpperBoundary, SimulationPhysicalLowerBoundary> {
   readonly id = 'physical::simulation';
   readonly layer = LAYER.PHYSICAL;
+  readonly host: StatefulNode;
 
   above: Protocol<Service, SimulationPhysicalUpperBoundary> | null = null;
   below: Protocol<SimulationPhysicalLowerBoundary, Service> | null = null;
-
-  private readonly host: StatefulNode;
 
   constructor(host: StatefulNode) {
     this.host = host;

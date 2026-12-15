@@ -36,11 +36,10 @@ interface QueuedFrame {
 export class Ethernet2 implements Protocol<Ethernet2UpperBoundary, Ethernet2LowerBoundary> {
   readonly id = 'data_link::ethernet2';
   readonly layer = LAYER.DATA_LINK;
+  readonly host: StatefulNode;
 
   above: Protocol<Service, Ethernet2UpperBoundary> | null = null;
   below: Protocol<Ethernet2LowerBoundary, Service> | null = null;
-
-  private readonly host: StatefulNode;
 
   private buffers = new Map<StatefulNode, Queue<QueuedFrame>>(); // one per outgoing line, by peer
 

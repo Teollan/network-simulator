@@ -37,7 +37,7 @@ const APPLICATION = { id: 'application' } as unknown as Protocol<Service, UdpUpp
 const NETWORK = { id: 'network' } as unknown as Protocol<UdpLowerBoundary, Service>;
 
 function makeUdp(): UDP {
-  const udp = new UDP({ mtu: MTU });
+  const udp = new UDP(A, { mtu: MTU });
 
   udp.above = APPLICATION;
   udp.below = NETWORK;
@@ -155,7 +155,7 @@ describe('UDP', () => {
     });
 
     it('should refuse to send without a network layer below', () => {
-      const udp = new UDP({ mtu: MTU });
+      const udp = new UDP(A, { mtu: MTU });
 
       expect(() => udp.onRequest(makeRequest('A::1', 64))).toThrow();
     });
@@ -221,7 +221,7 @@ describe('UDP', () => {
     });
 
     it('should refuse to deliver without an application above', () => {
-      const udp = new UDP({ mtu: MTU });
+      const udp = new UDP(A, { mtu: MTU });
 
       expect(() => udp.onIndication(makeIndication({
         id: 'A::1',

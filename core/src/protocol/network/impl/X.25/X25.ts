@@ -38,11 +38,11 @@ export interface X25Config {
 export class X25 implements Protocol<X25UpperBoundary, X25LowerBoundary> {
   readonly id = 'network::x25';
   readonly layer = LAYER.NETWORK;
+  readonly host: StatefulNode;
 
   above: Protocol<Service, X25UpperBoundary> | null = null;
   below: Protocol<X25LowerBoundary, Service> | null = null;
 
-  private readonly host: StatefulNode;
   private readonly routing: RoutingPolicy;
   private readonly topology: StatefulNetwork;
 

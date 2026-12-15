@@ -33,7 +33,7 @@ function makeInternetStack(): ProtocolStack {
       generators: [],
       topology: TOPOLOGY,
     }),
-    transport: new TCP({
+    transport: new TCP(HOST, {
       mss: 100,
       timeout: 1000,
     }),
@@ -79,7 +79,7 @@ describe('ProtocolStack', () => {
         generators: [],
         topology: TOPOLOGY,
       }),
-      transport: new UDP({ mtu: 100 }),
+      transport: new UDP(HOST, { mtu: 100 }),
       network: new X25(HOST, {
         routing: ROUTING,
         topology: TOPOLOGY,

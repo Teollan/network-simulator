@@ -13,6 +13,7 @@ import {
   makeIndicationEvent,
   makeRequestEvent,
 } from '@netsim/core/simulation/events/SimulationEvent.helpers';
+import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 
 export interface UdpConfig {
   mtu: number;
@@ -25,9 +26,12 @@ export class UDP implements Protocol<UdpUpperBoundary, UdpLowerBoundary> {
   above: Protocol<Service, UdpUpperBoundary> | null = null;
   below: Protocol<UdpLowerBoundary, Service> | null = null;
 
+  readonly host: StatefulNode;
+
   private readonly mtu;
 
-  constructor(config: UdpConfig) {
+  constructor(host: StatefulNode, config: UdpConfig) {
+    this.host = host;
     this.mtu = config.mtu;
   }
 

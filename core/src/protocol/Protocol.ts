@@ -1,5 +1,6 @@
 import type { Layer } from '@netsim/core/protocol/Layer';
 import type { RelativeSimulationEvent } from '@netsim/core/simulation/events/SimulationEvent';
+import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 
 export interface Operation<Data = unknown, Context = unknown> {
   data: Data;
@@ -22,6 +23,7 @@ export interface Protocol<
 > {
   readonly id: string;
   readonly layer: Layer;
+  readonly host: StatefulNode;
 
   // TODO: think up a more reliable link check. Assigning above/below does not reliably check that two layers fit:
   // the handlers are methods, so they are bivariant and X.25 over Ethernet II passes without the length X.25 needs,

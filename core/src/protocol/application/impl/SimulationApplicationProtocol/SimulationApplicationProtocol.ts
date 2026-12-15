@@ -35,11 +35,11 @@ export class SimulationApplicationProtocol implements Protocol<
 > {
   readonly id = 'application::simulation';
   readonly layer = LAYER.APPLICATION;
+  readonly host: StatefulNode;
 
   above: Protocol<Service, SimulationApplicationUpperBoundary> | null = null;
   below: Protocol<SimulationApplicationLowerBoundary, Service> | null = null;
 
-  private readonly host: StatefulNode;
   private readonly generators: TrafficGenerator[];
   private readonly topology: StatefulNetwork;
 

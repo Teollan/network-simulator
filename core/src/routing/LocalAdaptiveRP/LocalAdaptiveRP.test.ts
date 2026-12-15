@@ -17,9 +17,11 @@ import {
   TRANSPORT_PROTOCOL,
   type TransportProtocolKind,
 } from '@netsim/core/protocol/transport/TransportData';
-import type { IPv4Packet } from '@netsim/core/protocol/network/impl/IPv4/IPv4Packet';
-import { IPV4_HEADER_LENGTH } from '@netsim/core/protocol/network/impl/IPv4/IPv4';
-import { UDP_HEADER_LENGTH } from '@netsim/core/protocol/transport/impl/UDP/UDP';
+import type { Ethernet2Frame } from '@netsim/core/protocol/data-link/impl/Ethernet2/Ethernet2.frame';
+import { IPV4_HEADER_LENGTH } from '@netsim/core/protocol/network/impl/IPv4/IPv4.constants';
+import type { IPv4Packet } from '@netsim/core/protocol/network/impl/IPv4/IPv4.packet';
+import type { Transmission } from '@netsim/core/protocol/physical/impl/SimulationPhysicalProtocol/SimulationPhysicalProtocol.transmission';
+import { UDP_HEADER_LENGTH } from '@netsim/core/protocol/transport/impl/UDP/UDP.constants';
 import { LocalAdaptiveRP } from '@netsim/core/routing/LocalAdaptiveRP/LocalAdaptiveRP';
 import { makeRoutingPolicy } from '@netsim/core/routing/makeRoutingPolicy';
 import { ROUTING_POLICY } from '@netsim/core/routing/routing.constants';
@@ -34,8 +36,6 @@ import {
   type SimulationEvent,
 } from '@netsim/core/simulation/events/SimulationEvent';
 import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
-import type { DataLinkData } from '@netsim/core/protocol/data-link/DataLinkData';
-import type { NetworkData } from '@netsim/core/protocol/network/NetworkData';
 import type { TrafficGeneratorConfig } from '@netsim/core/traffic/generator/generator.typedefs';
 import { constantly } from '@netsim/core/util/functional';
 
@@ -146,10 +146,17 @@ const makeDiamond = ({
   };
 };
 
-// only the queue length matters to the policy, so the frames can be placeholders
+// only the queue length matters to the policy, so the packets can be placeholders;
+// the first one takes the line, which the policy counts like one more queued frame
 const fillQueue = (from: StatefulNode, to: StatefulNode, frames: number) => {
   for (let idx = 0; idx < frames; idx++) {
-    from.dataLinkProtocol.onSend({ length: 0 } as NetworkData, to);
+    from.stack.dataLink.onRequest!({
+      data: {},
+      context: {
+        next: to,
+        length: 0,
+      },
+    });
   }
 };
 
@@ -424,29 +431,29 @@ describe('LocalAdaptiveRP: on the default topology', () => {
   // IPv4 numbers packets per source, so a packet is its source and identification
   const packetKey = ({ source, id }: IPv4Packet) => `${source.id}/${id}`;
 
-  // frames that arrived, grouped by the packet they carried, in arrival order
+  const packetOf = ({ frame }: Transmission) => (frame as Ethernet2Frame<IPv4Packet>).data;
+
+  // transmissions that arrived, grouped by the packet they carried, in arrival order
   const getHopsByPacket = (trace: SimulationEvent[]) => {
-    const hopsByPacket = new Map<string, DataLinkData[]>();
+    const hopsByPacket = new Map<string, Transmission[]>();
 
     for (const { data } of ofKind(trace, SIMULATION_EVENT.PHYSICAL_RX_END)) {
-      const key = packetKey(data.frame.data as IPv4Packet);
+      const key = packetKey(packetOf(data.transmission));
       const hops = hopsByPacket.get(key) ?? [];
 
-      hops.push(data.frame);
+      hops.push(data.transmission);
       hopsByPacket.set(key, hops);
     }
 
     return hopsByPacket;
   };
 
+  // packets that made it intact over their last hop, into their destination
   const getDelivered = (trace: SimulationEvent[]) => (
-    ofKind(trace, SIMULATION_EVENT.NETWORK_RECEIVE)
-      .map(({ data }) => ({
-        host: data.host,
-        packet: data.data as IPv4Packet,
-      }))
-      .filter(({ host, packet }) => packet.destination === host)
-      .map(({ packet }) => packet)
+    ofKind(trace, SIMULATION_EVENT.PHYSICAL_RX_END)
+      .map(({ data }) => data.transmission)
+      .filter((transmission) => !transmission.corrupted && transmission.destination === packetOf(transmission).destination)
+      .map(packetOf)
   );
 
   it('should follow a shortest path on an idle network when the factor is 0', () => {
@@ -459,7 +466,7 @@ describe('LocalAdaptiveRP: on the default topology', () => {
 
     for (const packet of delivered) {
       const cost = hopsByPacket.get(packetKey(packet))!
-        .reduce((sum, frame) => sum + frame.source.getLinkTo(frame.destination).weight, 0);
+        .reduce((sum, hop) => sum + hop.source.getLinkTo(hop.destination).weight, 0);
 
       // compare costs, not paths: equal-cost paths are both valid
       expect(cost).toBe(policy.lookupShortestDistance(packet.source, packet.destination));
@@ -470,9 +477,9 @@ describe('LocalAdaptiveRP: on the default topology', () => {
     const { trace } = runIdle();
 
     for (const hops of getHopsByPacket(trace).values()) {
-      for (const frame of hops) {
-        if (frame.destination.type === NODE_TYPE.WORKSTATION) {
-          expect(frame.destination).toBe((frame.data as IPv4Packet).destination);
+      for (const hop of hops) {
+        if (hop.destination.type === NODE_TYPE.WORKSTATION) {
+          expect(hop.destination).toBe(packetOf(hop).destination);
         }
       }
     }
@@ -510,7 +517,7 @@ describe('LocalAdaptiveRP: on the default topology', () => {
 
     simulation.run(10_000);
 
-    return ofKind(recorder.report(), SIMULATION_EVENT.NETWORK_DROP)
+    return ofKind(recorder.report(), SIMULATION_EVENT.DROP)
       .filter(({ data }) => data.reason === PACKET_DROP_REASON.HOP_LIMIT)
       .length;
   };

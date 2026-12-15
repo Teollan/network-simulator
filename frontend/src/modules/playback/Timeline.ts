@@ -1,13 +1,14 @@
+import type { Transmission } from '@netsim/core/protocol/physical/impl/SimulationPhysicalProtocol/SimulationPhysicalProtocol.transmission';
 import {
   isEventOfKind,
   SIMULATION_EVENT,
   type SimulationEvent,
 } from '@netsim/core/simulation/events/SimulationEvent';
-import type { DataLinkData } from '@netsim/core/protocol/data-link/DataLinkData';
 import { notNull } from '@netsim/core/util/functional';
 
 export interface FrameInFlight {
-  frame: DataLinkData;
+  id: string;
+  transmission: Transmission;
   progress: number; // 0 to 1
   isCorrupted: boolean;
 }
@@ -24,20 +25,20 @@ type FrameEventPair = readonly [
 export class Timeline {
   private trace: SimulationEvent[];
   private frameEventPairs: FrameEventPair[];
-  private corruptionTimeByFrame: Map<DataLinkData, number>;
+  private corruptionTimeByTransmission: Map<Transmission, number>;
 
   constructor(trace: SimulationEvent[]) {
     this.trace = trace;
 
     const txStartEvents = this.trace.filter(isEventOfKind(SIMULATION_EVENT.PHYSICAL_TX_START));
-    const rxEndEventByFrame = new Map(
+    const rxEndEventByTransmission = new Map(
       this.trace
         .filter(isEventOfKind(SIMULATION_EVENT.PHYSICAL_RX_END))
-        .map((event) => [event.data.frame, event]),
+        .map((event) => [event.data.transmission, event]),
     );
 
     this.frameEventPairs = txStartEvents.map((txStartEvent) => {
-      const rxEndEvent = rxEndEventByFrame.get(txStartEvent.data.frame);
+      const rxEndEvent = rxEndEventByTransmission.get(txStartEvent.data.transmission);
 
       if (!rxEndEvent) {
         return null;
@@ -46,10 +47,10 @@ export class Timeline {
       return [txStartEvent, rxEndEvent] as const;
     }).filter(notNull);
 
-    this.corruptionTimeByFrame = new Map(
+    this.corruptionTimeByTransmission = new Map(
       this.trace
         .filter(isEventOfKind(SIMULATION_EVENT.PHYSICAL_CORRUPTION))
-        .map((event) => [event.data.frame, event.time]),
+        .map((event) => [event.data.transmission, event.time]),
     );
   }
 
@@ -66,8 +67,8 @@ export class Timeline {
 
     const framesInFlight = inFlightEventPairs.reduce((acc, eventPair) => {
       const [txStartEvent, rxEndEvent] = eventPair;
-      const { frame } = txStartEvent.data;
-      const { source, destination } = txStartEvent.data.frame;
+      const { transmission } = txStartEvent.data;
+      const { source, destination } = transmission;
 
       const link = source.getLinkTo(destination);
 
@@ -76,10 +77,11 @@ export class Timeline {
       }
 
       const progress = (time - txStartEvent.time) / (rxEndEvent.time - txStartEvent.time);
-      const corruptionTime = this.corruptionTimeByFrame.get(frame);
+      const corruptionTime = this.corruptionTimeByTransmission.get(transmission);
 
       acc.get(link.id)!.push({
-        frame,
+        id: String(txStartEvent.serial),
+        transmission,
         progress,
         isCorrupted: corruptionTime !== undefined && corruptionTime <= time,
       });

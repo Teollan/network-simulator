@@ -33,13 +33,13 @@ export interface IPv4Config {
 export class IPv4 implements Protocol<IPv4UpperBoundary, IPv4LowerBoundary> {
   readonly id = 'network::ipv4';
   readonly layer = LAYER.NETWORK;
+  readonly host: StatefulNode;
 
   above: Protocol<Service, IPv4UpperBoundary> | null = null;
   below: Protocol<IPv4LowerBoundary, Service> | null = null;
 
   private readonly serial = new Serial();
 
-  private readonly host: StatefulNode;
   private readonly ttl: number;
   private readonly routing: RoutingPolicy;
   private readonly topology: StatefulNetwork;
