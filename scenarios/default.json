@@ -238,7 +238,7 @@
     ]
   },
   "simulation": {
-    "transportProtocolId": "transport::tcp",
+    "stackId": "stack::tcp/ipv4",
     "routingPolicyId": "local-adaptive",
     "runUntil": 10000,
     "maxPacketSize": 128,

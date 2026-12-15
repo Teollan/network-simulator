@@ -3,7 +3,7 @@ import {
   expect,
   it,
 } from 'vitest';
-import { TRANSPORT_PROTOCOL } from '@netsim/core/protocol/transport/TransportData';
+import { STACK } from '@netsim/core/protocol/ProtocolStack.constants';
 import { DEFAULT_TOPOLOGY_SPEC } from '@netsim/core/network/network.constants';
 import { NODE_TYPE } from '@netsim/core/network/node/Node.constants';
 import { ROUTING_POLICY } from '@netsim/core/routing/routing.constants';
@@ -23,7 +23,7 @@ const makeScenario = (overrides: Partial<Scenario['simulation']> = {}): Scenario
     topology: DEFAULT_TOPOLOGY_SPEC,
     traffic: { generators: [] },
     simulation: {
-      transportProtocolId: TRANSPORT_PROTOCOL.TCP,
+      stackId: STACK.TCP_IPV4,
       routingPolicyId: ROUTING_POLICY.LOCAL_ADAPTIVE,
       runUntil: 2_000,
       maxPacketSize: 128,
@@ -86,8 +86,8 @@ describe('runScenario', () => {
     expect(traffic.originated.data.packets).toBeGreaterThanOrEqual(messages.length);
   });
 
-  it('should run with the transport the scenario picks', () => {
-    const scenario = makeScenario({ transportProtocolId: TRANSPORT_PROTOCOL.UDP });
+  it('should run with the stack the scenario picks', () => {
+    const scenario = makeScenario({ stackId: STACK.UDP_IPV4 });
 
     // UDP doesn't split, so every message has to fit a single datagram
     const smallMessages: Scenario = {
@@ -108,5 +108,13 @@ describe('runScenario', () => {
     expect(messages.length).toBeGreaterThan(0);
     expect(traffic.originated.data.packets).toBe(messages.length);
     expect(traffic.originated.control.packets).toBe(0);
+  });
+
+  it('should run the X.25 stack, with LAPB frames on the lines', () => {
+    const { traffic, messages, drops } = runScenario(makeScenario({ stackId: STACK.TCP_X25 }));
+
+    expect(messages.some(({ deliveredAt }) => deliveredAt !== null)).toBe(true);
+    expect(traffic.transmitted.link.packets).toBeGreaterThan(0);
+    expect(drops.byReason.corrupted).toBe(0);
   });
 });

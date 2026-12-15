@@ -47,11 +47,12 @@ export function runScenario(scenario: Scenario): ScenarioResult {
     seed,
     network: buildScenarioNetwork(scenario),
     stack: makeProtocolStack({
-      transport: config.transportProtocolId,
+      stack: config.stackId,
       mtu: config.maxPacketSize,
       ttl: config.maxHops,
       routing,
       retransmissionTimeout: config.retransmissionTimeout,
+      lapbT1: config.lapbT1,
     }),
     traffic,
     observers: Object.values(reporters),

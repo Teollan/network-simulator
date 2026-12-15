@@ -3,10 +3,15 @@ import {
   expect,
   it,
 } from 'vitest';
-import { TRANSPORT_PROTOCOL } from '@netsim/core/protocol/transport/TransportData';
+import { getLapbFrameLength } from '@netsim/core/protocol/data-link/impl/LAPB/LAPB.helpers';
+import { X25_HEADER_LENGTH } from '@netsim/core/protocol/network/impl/X.25/X25.constants';
+import { STACK } from '@netsim/core/protocol/ProtocolStack.constants';
+import { TCP_HEADER_LENGTH } from '@netsim/core/protocol/transport/impl/TCP/TCP.constants';
+import { UDP_HEADER_LENGTH } from '@netsim/core/protocol/transport/impl/UDP/UDP.constants';
 import { TrafficReporter } from '@netsim/core/reporting/impls/TrafficReporter/TrafficReporter';
 import {
   MSS,
+  MTU,
   runSingleLink,
   TCP_PACKET_HEADERS,
   UDP_PACKET_HEADERS,
@@ -22,7 +27,7 @@ describe('TrafficReporter', () => {
     const traffic = new TrafficReporter();
 
     runSingleLink({
-      transport: TRANSPORT_PROTOCOL.TCP,
+      stack: STACK.TCP_IPV4,
       size: SIZE,
       observers: [traffic],
     });
@@ -66,7 +71,7 @@ describe('TrafficReporter', () => {
     const traffic = new TrafficReporter();
 
     runSingleLink({
-      transport: TRANSPORT_PROTOCOL.TCP,
+      stack: STACK.TCP_IPV4,
       size: 1024,
       bitErrorRate: 3e-4,
       observers: [traffic],
@@ -96,7 +101,7 @@ describe('TrafficReporter', () => {
     const traffic = new TrafficReporter();
 
     runSingleLink({
-      transport: TRANSPORT_PROTOCOL.UDP,
+      stack: STACK.UDP_IPV4,
       size: SIZE,
       observers: [traffic],
     });
@@ -113,6 +118,92 @@ describe('TrafficReporter', () => {
         bytes: 0,
       });
       expect(report.serviceBytes).toBe(UDP_PACKET_HEADERS);
+    });
+  });
+
+  describe('with TCP over X.25 and LAPB on a clean line', () => {
+    const SIZE = 1024;
+    const X25_MSS = MTU - X25_HEADER_LENGTH - TCP_HEADER_LENGTH; // 105 B
+    const HEADERS = X25_HEADER_LENGTH + TCP_HEADER_LENGTH; // 23 B
+    const SEGMENTS = Math.ceil(SIZE / X25_MSS); // 10
+    const CONTROL_PACKETS = 3 + SEGMENTS;
+    // Call Request, with the address block, and Call Accepted
+    const CALL_SET_UP_BYTES = (X25_HEADER_LENGTH + 3) + X25_HEADER_LENGTH;
+
+    const traffic = new TrafficReporter();
+
+    runSingleLink({
+      stack: STACK.TCP_X25,
+      size: SIZE,
+      observers: [traffic],
+    });
+
+    const report = traffic.report();
+
+    it('should count what TCP handed X.25, headers included', () => {
+      expect(report.originated).toEqual({
+        data: {
+          packets: SEGMENTS,
+          bytes: SEGMENTS * HEADERS + SIZE,
+        },
+        control: {
+          packets: CONTROL_PACKETS,
+          bytes: CONTROL_PACKETS * HEADERS,
+        },
+        link: {
+          packets: 0,
+          bytes: 0,
+        },
+      });
+    });
+
+    it('should deliver every packet over a clean line', () => {
+      expect(report.delivered).toBe(SEGMENTS + CONTROL_PACKETS);
+    });
+
+    it('should see the call set-up cross the line as control, on top of TCP\'s own', () => {
+      expect(report.transmitted.data).toEqual(report.originated.data);
+      expect(report.transmitted.control).toEqual({
+        packets: CONTROL_PACKETS + 2,
+        bytes: CONTROL_PACKETS * HEADERS + CALL_SET_UP_BYTES,
+      });
+    });
+
+    it('should count LAPB\'s frames without a packet as link traffic, by their frame size', () => {
+      const { link } = report.transmitted;
+
+      expect(link.packets).toBeGreaterThanOrEqual(2); // SABM and UA at least
+      expect(link.bytes).toBe(link.packets * getLapbFrameLength(0));
+    });
+
+    it('should split the bytes into the payload and everything spent on carrying it', () => {
+      expect(report.informationBytes).toBe(SIZE);
+      expect(report.serviceBytes).toBe((SEGMENTS + CONTROL_PACKETS) * HEADERS);
+    });
+  });
+
+  describe('with UDP over X.25 and LAPB', () => {
+    const SIZE = 32;
+
+    const traffic = new TrafficReporter();
+
+    runSingleLink({
+      stack: STACK.UDP_X25,
+      size: SIZE,
+      observers: [traffic],
+    });
+
+    it('should count a single data packet, the call set-up as control and the rest as link traffic', () => {
+      const report = traffic.report();
+
+      expect(report.originated.data).toEqual({
+        packets: 1,
+        bytes: X25_HEADER_LENGTH + UDP_HEADER_LENGTH + SIZE,
+      });
+      expect(report.originated.control.packets).toBe(0);
+      expect(report.transmitted.control.packets).toBe(2);
+      expect(report.transmitted.link.packets).toBeGreaterThan(0);
+      expect(report.delivered).toBe(1);
     });
   });
 });

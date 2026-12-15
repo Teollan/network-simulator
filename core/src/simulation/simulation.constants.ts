@@ -13,6 +13,10 @@ export const ROUTING_DELAY = 1;
 // (RFC 6298 lowers the initial RTO to 1 s, but only together with RTT estimation)
 export const DEFAULT_RETRANSMISSION_TIMEOUT = 3_000; // ms
 
+// LAPB's T1 has to outlast a frame's transmission, the round trip and the answer (§2.4.9.1): a 128 B frame takes up
+// to ~26 ms on the slowest line, and a satellite hop takes 250 ms each way, so 1 s leaves room on any line
+export const DEFAULT_LAPB_T1 = 1_000; // ms
+
 // Time for both ends of a half-duplex line to switch between transmit and receive
 export const TURNAROUND_DELAY = 1; // ms
 

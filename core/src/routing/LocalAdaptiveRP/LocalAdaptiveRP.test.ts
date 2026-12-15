@@ -14,9 +14,9 @@ import { NODE_TYPE } from '@netsim/core/network/node/Node.constants';
 import { makeProtocolStack } from '@netsim/core/protocol/makeProtocolStack';
 import { TraceReporter } from '@netsim/core/reporting/impls/TraceReporter/TraceReporter';
 import {
-  TRANSPORT_PROTOCOL,
-  type TransportProtocolKind,
-} from '@netsim/core/protocol/transport/TransportData';
+  STACK,
+  type StackKind,
+} from '@netsim/core/protocol/ProtocolStack.constants';
 import type { Ethernet2Frame } from '@netsim/core/protocol/data-link/impl/Ethernet2/Ethernet2.frame';
 import { IPV4_HEADER_LENGTH } from '@netsim/core/protocol/network/impl/IPv4/IPv4.constants';
 import type { IPv4Packet } from '@netsim/core/protocol/network/impl/IPv4/IPv4.packet';
@@ -48,7 +48,7 @@ const TTL = 10; // hops
 const MAX_MESSAGE_SIZE = MTU - IPV4_HEADER_LENGTH - UDP_HEADER_LENGTH;
 
 type TestSimulationConfig = Pick<SimulationConfig, 'network'> & {
-  transport?: TransportProtocolKind;
+  stack?: StackKind;
   routing: RoutingPolicy;
   ttl?: number;
   traffic?: SimulationConfig['traffic'];
@@ -56,12 +56,12 @@ type TestSimulationConfig = Pick<SimulationConfig, 'network'> & {
 };
 
 // a UDP over IPv4 stack over the given routing, with no traffic unless asked
-const makeSimulation = ({ ttl = TTL, transport = TRANSPORT_PROTOCOL.UDP, network, routing, traffic = { generators: [] }, observers }: TestSimulationConfig) => (
+const makeSimulation = ({ ttl = TTL, stack = STACK.UDP_IPV4, network, routing, traffic = { generators: [] }, observers }: TestSimulationConfig) => (
   new Simulation({
     seed: SEED,
     network,
     stack: makeProtocolStack({
-      transport,
+      stack,
       mtu: MTU,
       ttl,
       routing,

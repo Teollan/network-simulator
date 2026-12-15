@@ -3,7 +3,7 @@ import { toast } from 'sonner';
 import { ROUTING_POLICY } from '@netsim/core/routing/routing.constants';
 import { makeRoutingPolicy } from '@netsim/core/routing/makeRoutingPolicy';
 import { makeProtocolStack } from '@netsim/core/protocol/makeProtocolStack';
-import { TRANSPORT_PROTOCOL } from '@netsim/core/protocol/transport/TransportData';
+import { STACK } from '@netsim/core/protocol/ProtocolStack.constants';
 import { Simulation } from '@netsim/core/simulation/Simulation';
 import type { SimulationConfig } from '@netsim/core/simulation/simulationConfig.schema';
 import {
@@ -29,8 +29,8 @@ interface SimulationStore {
 
 export const useSimulationStore = create<SimulationStore>()((set, get) => ({
   simulationConfig: {
-    transportProtocolId: TRANSPORT_PROTOCOL.TCP,
-    routingPolicyId: ROUTING_POLICY.HOT_POTATO,
+    stackId: STACK.TCP_IPV4,
+    routingPolicyId: ROUTING_POLICY.LOCAL_ADAPTIVE,
     runUntil: DEFAULT_RUN_UNTIL,
     maxPacketSize: DEFAULT_MAX_PACKET_SIZE,
     maxHops: DEFAULT_MAX_HOPS,
@@ -53,7 +53,7 @@ export const useSimulationStore = create<SimulationStore>()((set, get) => ({
     const { network } = networkLayout;
     const {
       seed = getRandomSeed(),
-      transportProtocolId,
+      stackId,
       routingPolicyId,
       runUntil,
       maxPacketSize,
@@ -73,7 +73,7 @@ export const useSimulationStore = create<SimulationStore>()((set, get) => ({
       seed,
       network,
       stack: makeProtocolStack({
-        transport: transportProtocolId,
+        stack: stackId,
         mtu: maxPacketSize,
         ttl: maxHops,
         routing,

@@ -6,6 +6,7 @@ import { TRANSPORT_PROTOCOL } from '@netsim/core/protocol/transport/TransportDat
 export const TRAFFIC_CLASS = {
   DATA: 'data',
   CONTROL: 'control',
+  LINK: 'link',
 } as const;
 
 export type TrafficClass = typeof TRAFFIC_CLASS[keyof typeof TRAFFIC_CLASS];

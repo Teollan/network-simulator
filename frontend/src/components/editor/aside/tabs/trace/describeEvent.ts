@@ -18,7 +18,12 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { ApplicationData } from '@netsim/core/protocol/application/impl/SimulationApplicationProtocol/SimulationApplicationProtocol.data';
+import { LAPB_FRAME } from '@netsim/core/protocol/data-link/impl/LAPB/LAPB.constants';
 import { LAYER } from '@netsim/core/protocol/Layer';
+import {
+  PTI,
+  PTI_MASK,
+} from '@netsim/core/protocol/network/impl/X.25/X25.constants';
 import type { AnyProtocol } from '@netsim/core/protocol/ProtocolStack';
 import {
   SIMULATION_EVENT,
@@ -58,18 +63,47 @@ const unitOf = (transport: AnyProtocol | null, pdu: unknown) => {
   return messageId ? `${unit} of message ${messageId}` : unit;
 };
 
-// IPv4 numbers packets per source, so the source is part of the name; other packets go unnamed
-const packetOf = (packet: unknown) => {
-  const { source, id } = (packet ?? {}) as {
-    source?: StatefulNode;
-    id?: unknown
-  };
-
-  return source && id !== undefined ? `packet ${source.label}#${id}` : 'packet';
+const X25_PACKET_LABEL: Record<number, string> = {
+  [PTI.CALL_REQUEST]: 'X.25 Call Request',
+  [PTI.CALL_ACCEPTED]: 'X.25 Call Accepted',
 };
 
-// the packet a frame carries
-const framedPacketOf = (frame: unknown) => packetOf((frame as { data?: unknown } | null)?.data);
+const LAPB_FRAME_LABEL: Record<number, string> = Object.fromEntries(
+  Object.entries(LAPB_FRAME).map(([name, type]) => [type, `LAPB ${name}`]),
+);
+
+// IPv4 numbers packets per source, so the source is part of the name; X.25 names a packet by its channel
+const packetOf = (packet: unknown) => {
+  const { source, id, pti, lcgn, lcn } = (packet ?? {}) as {
+    source?: StatefulNode;
+    id?: unknown;
+    pti?: number;
+    lcgn?: number;
+    lcn?: number;
+  };
+
+  if (source && id !== undefined) {
+    return `packet ${source.label}#${id}`;
+  }
+
+  if (pti !== undefined) {
+    const label = (pti & PTI_MASK.DATA) === PTI.DATA ? 'X.25 data packet' : X25_PACKET_LABEL[pti] ?? 'X.25 packet';
+
+    return `${label} on channel ${lcgn}:${lcn}`;
+  }
+
+  return 'packet';
+};
+
+// the packet a frame carries, or the frame itself when it carries none (LAPB's supervisory and unnumbered frames)
+const framedPacketOf = (frame: unknown) => {
+  const { data, type } = (frame ?? {}) as {
+    data?: unknown;
+    type?: number
+  };
+
+  return data === undefined && type !== undefined ? LAPB_FRAME_LABEL[type] ?? 'frame' : packetOf(data);
+};
 
 export const describeEvent = (event: SimulationEvent): EventDescription => {
   switch (event.kind) {

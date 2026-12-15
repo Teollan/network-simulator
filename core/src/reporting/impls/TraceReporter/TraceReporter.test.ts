@@ -3,7 +3,7 @@ import {
   expect,
   it,
 } from 'vitest';
-import { TRANSPORT_PROTOCOL } from '@netsim/core/protocol/transport/TransportData';
+import { STACK } from '@netsim/core/protocol/ProtocolStack.constants';
 import { TraceReporter } from '@netsim/core/reporting/impls/TraceReporter/TraceReporter';
 import { runSingleLink } from '@netsim/core/testing/runSingleLink';
 
@@ -12,7 +12,7 @@ describe('TraceReporter', () => {
     const trace = new TraceReporter();
 
     const simulation = runSingleLink({
-      transport: TRANSPORT_PROTOCOL.TCP,
+      stack: STACK.TCP_IPV4,
       size: 1024,
       observers: [trace],
     });

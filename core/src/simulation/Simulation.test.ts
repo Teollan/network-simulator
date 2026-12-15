@@ -17,9 +17,9 @@ import {
   type RecordedRun,
 } from '@netsim/core/testing/makeRecordedSimulation';
 import {
-  TRANSPORT_PROTOCOL,
-  type TransportProtocolKind,
-} from '@netsim/core/protocol/transport/TransportData';
+  STACK,
+  type StackKind,
+} from '@netsim/core/protocol/ProtocolStack.constants';
 import type { SimulationApplicationLowerBoundary } from '@netsim/core/protocol/application/impl/SimulationApplicationProtocol/SimulationApplicationProtocol.services';
 import type { Ethernet2Frame } from '@netsim/core/protocol/data-link/impl/Ethernet2/Ethernet2.frame';
 import { getEthernet2FrameLength } from '@netsim/core/protocol/data-link/impl/Ethernet2/Ethernet2.helpers';
@@ -70,19 +70,19 @@ const messages = (sourceId: number, destinationId: number): TrafficGeneratorConf
 });
 
 type TestSimulationConfig = Pick<SimulationConfig, 'network' | 'traffic'> & {
-  transport?: TransportProtocolKind;
+  stack?: StackKind;
   routing: RoutingPolicy;
   seed?: number;
   ttl?: number;
 };
 
 // a UDP over IPv4 stack over the given routing
-const makeSimulation = ({ seed = SEED, ttl = TTL, transport = TRANSPORT_PROTOCOL.UDP, network, routing, traffic }: TestSimulationConfig) => (
+const makeSimulation = ({ seed = SEED, ttl = TTL, stack = STACK.UDP_IPV4, network, routing, traffic }: TestSimulationConfig) => (
   makeRecordedSimulation({
     seed,
     network,
     stack: makeProtocolStack({
-      transport,
+      stack,
       mtu: MTU,
       ttl,
       routing,
@@ -887,7 +887,7 @@ describe('Simulation: TCP', () => {
     ]);
 
     const simulation = makeSimulation({
-      transport: TRANSPORT_PROTOCOL.TCP,
+      stack: STACK.TCP_IPV4,
       network,
       routing: directRouting,
       traffic: {

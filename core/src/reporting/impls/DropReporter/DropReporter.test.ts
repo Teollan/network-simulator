@@ -3,7 +3,7 @@ import {
   expect,
   it,
 } from 'vitest';
-import { TRANSPORT_PROTOCOL } from '@netsim/core/protocol/transport/TransportData';
+import { STACK } from '@netsim/core/protocol/ProtocolStack.constants';
 import { DropReporter } from '@netsim/core/reporting/impls/DropReporter/DropReporter';
 import { runSingleLink } from '@netsim/core/testing/runSingleLink';
 import { PACKET_DROP_REASON } from '@netsim/core/simulation/events/SimulationEvent';
@@ -13,7 +13,7 @@ describe('DropReporter', () => {
     const drops = new DropReporter();
 
     runSingleLink({
-      transport: TRANSPORT_PROTOCOL.TCP,
+      stack: STACK.TCP_IPV4,
       size: 1024,
       bitErrorRate: 3e-4,
       observers: [drops],

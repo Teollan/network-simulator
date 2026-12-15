@@ -4,7 +4,7 @@ import { makeProtocolStack } from '@netsim/core/protocol/makeProtocolStack';
 import { IPV4_HEADER_LENGTH } from '@netsim/core/protocol/network/impl/IPv4/IPv4.constants';
 import { TCP_HEADER_LENGTH } from '@netsim/core/protocol/transport/impl/TCP/TCP.constants';
 import { UDP_HEADER_LENGTH } from '@netsim/core/protocol/transport/impl/UDP/UDP.constants';
-import type { TransportProtocolKind } from '@netsim/core/protocol/transport/TransportData';
+import type { StackKind } from '@netsim/core/protocol/ProtocolStack.constants';
 import type { RoutingPolicy } from '@netsim/core/routing/RoutingPolicy';
 import { Simulation } from '@netsim/core/simulation/Simulation';
 import type { SimulationObserver } from '@netsim/core/simulation/SimulationObserver';
@@ -24,14 +24,14 @@ const directRouting: RoutingPolicy = {
 };
 
 export interface RunOptions {
-  transport: TransportProtocolKind;
+  stack: StackKind;
   size: number; // bytes
   bitErrorRate?: number;
   observers?: SimulationObserver[];
 }
 
 // A -> B over one line, a single message at t = 0
-export const runSingleLink = ({ transport, size, bitErrorRate = 0, observers }: RunOptions) => {
+export const runSingleLink = ({ stack, size, bitErrorRate = 0, observers }: RunOptions) => {
   const network = new Network();
   const region = network.createRegion({ label: 'R' });
 
@@ -51,7 +51,7 @@ export const runSingleLink = ({ transport, size, bitErrorRate = 0, observers }: 
     seed: SEED,
     network,
     stack: makeProtocolStack({
-      transport,
+      stack,
       mtu: MTU,
       ttl: 10,
       routing: directRouting,

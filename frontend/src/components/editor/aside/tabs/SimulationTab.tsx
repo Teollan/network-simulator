@@ -18,10 +18,10 @@ import {
   SelectValue,
 } from '@netsim/frontend/components/ui/Select';
 import {
-  TRANSPORT_PROTOCOL,
-  TRANSPORT_PROTOCOL_LABEL,
-  type TransportProtocolKind,
-} from '@netsim/core/protocol/transport/TransportData';
+  STACK,
+  STACK_LABEL,
+  type StackKind,
+} from '@netsim/core/protocol/ProtocolStack.constants';
 import {
   ROUTING_POLICY,
   ROUTING_POLICY_LABEL,
@@ -34,7 +34,7 @@ import {
 import { useNetworkStore } from '@netsim/frontend/stores/useNetworkStore';
 import { useSimulationStore } from '@netsim/frontend/stores/useSimulationStore';
 
-const TRANSPORT_PROTOCOL_IDS = Object.values(TRANSPORT_PROTOCOL) as TransportProtocolKind[];
+const STACK_IDS = Object.values(STACK) as StackKind[];
 const ROUTING_POLICY_IDS = Object.values(ROUTING_POLICY) as RoutingPolicyKind[];
 
 export const SimulationTab = () => {
@@ -95,12 +95,12 @@ export const SimulationTab = () => {
         </div>
 
         <div className="flex flex-col gap-2">
-          <Label htmlFor="transport-protocol">
-            Transport protocol
+          <Label htmlFor="protocol-stack">
+            Protocol stack
           </Label>
 
           <Controller
-            name="transportProtocolId"
+            name="stackId"
             control={control}
             render={({ field }) => (
               <Select
@@ -108,7 +108,7 @@ export const SimulationTab = () => {
                 onValueChange={field.onChange}
               >
                 <SelectTrigger
-                  id="transport-protocol"
+                  id="protocol-stack"
                   className="w-full"
                   onBlur={field.onBlur}
                 >
@@ -116,12 +116,12 @@ export const SimulationTab = () => {
                 </SelectTrigger>
 
                 <SelectContent>
-                  {TRANSPORT_PROTOCOL_IDS.map((protocolId) => (
+                  {STACK_IDS.map((stackId) => (
                     <SelectItem
-                      key={protocolId}
-                      value={protocolId}
+                      key={stackId}
+                      value={stackId}
                     >
-                      {TRANSPORT_PROTOCOL_LABEL[protocolId]}
+                      {STACK_LABEL[stackId]}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -130,8 +130,8 @@ export const SimulationTab = () => {
           />
 
           <FieldError
-            id="transport-protocol-error"
-            error={errors.transportProtocolId}
+            id="protocol-stack-error"
+            error={errors.stackId}
           />
         </div>
 

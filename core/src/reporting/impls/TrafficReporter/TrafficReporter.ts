@@ -1,8 +1,18 @@
 import type { Ethernet2Frame } from '@netsim/core/protocol/data-link/impl/Ethernet2/Ethernet2.frame';
+import { LAPB_FRAME } from '@netsim/core/protocol/data-link/impl/LAPB/LAPB.constants';
+import type { LapbFrame } from '@netsim/core/protocol/data-link/impl/LAPB/LAPB.frame';
+import { getLapbFrameLength } from '@netsim/core/protocol/data-link/impl/LAPB/LAPB.helpers';
 import { LAYER } from '@netsim/core/protocol/Layer';
 import { IPV4_HEADER_LENGTH } from '@netsim/core/protocol/network/impl/IPv4/IPv4.constants';
 import type { IPv4Packet } from '@netsim/core/protocol/network/impl/IPv4/IPv4.packet';
 import type { IPv4UpperBoundary } from '@netsim/core/protocol/network/impl/IPv4/IPv4.services';
+import {
+  PTI,
+  PTI_MASK,
+  X25_HEADER_LENGTH,
+} from '@netsim/core/protocol/network/impl/X.25/X25.constants';
+import type { X25Packet } from '@netsim/core/protocol/network/impl/X.25/X25.packet';
+import type { Transmission } from '@netsim/core/protocol/physical/impl/SimulationPhysicalProtocol/SimulationPhysicalProtocol.transmission';
 import { SEGMENT_KIND } from '@netsim/core/protocol/transport/impl/TCP/TCP.constants';
 import { classifySegment } from '@netsim/core/protocol/transport/impl/TCP/TCP.helpers';
 import type { TcpSegment } from '@netsim/core/protocol/transport/impl/TCP/TCP.segment';
@@ -27,9 +37,10 @@ export interface Tally {
 export type TallyByClass = Record<TrafficClass, Tally>;
 
 export interface TrafficReport {
-  // packets put into the network by their source, retransmissions included
+  // packets the sources' transports handed the network, retransmissions included
   originated: TallyByClass;
-  // the same, counted once per link they crossed: what the links actually carried
+  // every packet, counted once per link it crossed: what the links actually carried, including the network's own
+  // control packets (X.25 call set-up) and, as link traffic, the frames that carry no packet (bytes are the frame's)
   transmitted: TallyByClass;
   // of the originated bytes: application payload sent for the first time vs everything else
   // (headers, control packets and every retransmitted copy)
@@ -51,12 +62,22 @@ const makeTallies = (): TallyByClass => ({
     packets: 0,
     bytes: 0,
   },
+  [TRAFFIC_CLASS.LINK]: {
+    packets: 0,
+    bytes: 0,
+  },
 });
 
 const copyTallies = (tallies: TallyByClass): TallyByClass => ({
   [TRAFFIC_CLASS.DATA]: { ...tallies[TRAFFIC_CLASS.DATA] },
   [TRAFFIC_CLASS.CONTROL]: { ...tallies[TRAFFIC_CLASS.CONTROL] },
+  [TRAFFIC_CLASS.LINK]: { ...tallies[TRAFFIC_CLASS.LINK] },
 });
+
+const NETWORK_HEADER_LENGTH: Record<string, number> = {
+  'network::ipv4': IPV4_HEADER_LENGTH,
+  'network::x25': X25_HEADER_LENGTH,
+};
 
 export class TrafficReporter implements Reporter<TrafficReport> {
   private readonly originated = makeTallies();
@@ -79,7 +100,7 @@ export class TrafficReporter implements Reporter<TrafficReport> {
         if (protocol.layer === LAYER.NETWORK && protocol.above) {
           const { data, context } = request as IPv4UpperBoundary['request'];
 
-          this.countOriginated(protocol.above.id, data, IPV4_HEADER_LENGTH + context.length);
+          this.countOriginated(protocol.above.id, data, NETWORK_HEADER_LENGTH[protocol.id] + context.length);
         }
         break;
       }
@@ -91,12 +112,9 @@ export class TrafficReporter implements Reporter<TrafficReport> {
         }
         break;
 
-      case SIMULATION_EVENT.PHYSICAL_TX_START: {
-        const { data: packet } = event.data.transmission.frame as Ethernet2Frame<IPv4Packet>;
-
-        this.count(this.transmitted, packet.protocol, packet.data, packet.length);
+      case SIMULATION_EVENT.PHYSICAL_TX_START:
+        this.countTransmitted(event.data.transmission);
         break;
-      }
 
       // only TCP sets timers at the transport layer, and only to retransmit
       case SIMULATION_EVENT.TIMER:
@@ -159,8 +177,50 @@ export class TrafficReporter implements Reporter<TrafficReport> {
     return false;
   }
 
+  // the data link that put the frame on the line tells how to read it
+  private countTransmitted(transmission: Transmission) {
+    const dataLink = transmission.sender.above;
+    // one stack per simulation: the transport is the one above the data link's network
+    const transport = dataLink?.above?.above?.id ?? '';
+
+    switch (dataLink?.id) {
+      case 'data_link::ethernet2': {
+        const { data: packet } = transmission.frame as Ethernet2Frame<IPv4Packet>;
+
+        this.count(this.transmitted, packet.protocol, packet.data, packet.length);
+        break;
+      }
+
+      case 'data_link::lapb': {
+        const frame = transmission.frame as LapbFrame<X25Packet>;
+
+        if (frame.type !== LAPB_FRAME.I || !frame.data) {
+          this.tally(this.transmitted, TRAFFIC_CLASS.LINK, transmission.length);
+          break;
+        }
+
+        const packet = frame.data;
+        const length = transmission.length - getLapbFrameLength(0);
+
+        if ((packet.pti & PTI_MASK.DATA) === PTI.DATA) {
+          this.count(this.transmitted, transport, packet.data, length);
+        } else {
+          this.tally(this.transmitted, TRAFFIC_CLASS.CONTROL, length);
+        }
+        break;
+      }
+
+      default:
+        this.tally(this.transmitted, TRAFFIC_CLASS.LINK, transmission.length);
+    }
+  }
+
   private count(tallies: TallyByClass, transport: string, data: unknown, length: number) {
-    const tally = tallies[classifyTransportData(transport, data)];
+    this.tally(tallies, classifyTransportData(transport, data), length);
+  }
+
+  private tally(tallies: TallyByClass, trafficClass: TrafficClass, length: number) {
+    const tally = tallies[trafficClass];
 
     tally.packets++;
     tally.bytes += length;

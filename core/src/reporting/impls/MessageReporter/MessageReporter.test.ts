@@ -4,7 +4,7 @@ import {
   it,
 } from 'vitest';
 import { LAYER } from '@netsim/core/protocol/Layer';
-import { TRANSPORT_PROTOCOL } from '@netsim/core/protocol/transport/TransportData';
+import { STACK } from '@netsim/core/protocol/ProtocolStack.constants';
 import { MessageReporter } from '@netsim/core/reporting/impls/MessageReporter/MessageReporter';
 import { TraceReporter } from '@netsim/core/reporting/impls/TraceReporter/TraceReporter';
 import { runSingleLink } from '@netsim/core/testing/runSingleLink';
@@ -16,7 +16,7 @@ describe('MessageReporter', () => {
     const trace = new TraceReporter();
 
     runSingleLink({
-      transport: TRANSPORT_PROTOCOL.TCP,
+      stack: STACK.TCP_IPV4,
       size: 1024,
       observers: [messages, trace],
     });
@@ -39,7 +39,7 @@ describe('MessageReporter', () => {
     const messages = new MessageReporter();
 
     runSingleLink({
-      transport: TRANSPORT_PROTOCOL.UDP,
+      stack: STACK.UDP_IPV4,
       size: 32,
       bitErrorRate: 1,
       observers: [messages],
