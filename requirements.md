@@ -42,9 +42,9 @@ Time & traffic model (all params configurable in UI + scenario config, with defa
 [x]: processing delay per node (constant)
 
 Transmission modes:
-[]: virtual circuit: setup (request/confirm) -> data over fixed path; a virtual call is set up on first use and never cleared
+[x]: virtual circuit: setup (request/confirm) -> data over fixed path; a virtual call is set up on first use and never cleared
 [x]: VC state: per-node circuit table (incoming line, LCN) -> (outgoing line, LCN); logical channel numbers are local to each line and rewritten at every hop; entries created on call setup
-[]: VC setup request is routed by the local adaptive rule (see Routing); the path it takes is then fixed for the circuit
+[x]: VC setup request is routed by the local adaptive rule (see Routing); the path it takes is then fixed for the circuit
 [x]: datagram: each packet routed independently, may arrive out of order
 [x]: message fragmentation into packets of configurable size (packet size independent of message size)
 [x]: reassembly at destination (incl. out-of-order arrival in datagram mode)

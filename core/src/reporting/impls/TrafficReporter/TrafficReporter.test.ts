@@ -127,8 +127,8 @@ describe('TrafficReporter', () => {
     const HEADERS = X25_HEADER_LENGTH + TCP_HEADER_LENGTH; // 23 B
     const SEGMENTS = Math.ceil(SIZE / X25_MSS); // 10
     const CONTROL_PACKETS = 3 + SEGMENTS;
-    // Call Request, with the address block, and Call Accepted
-    const CALL_SET_UP_BYTES = (X25_HEADER_LENGTH + 3) + X25_HEADER_LENGTH;
+    // Call Request, with the address block and a route of just the caller, and Call Accepted
+    const CALL_SET_UP_BYTES = (X25_HEADER_LENGTH + 3 + 1 + 1) + X25_HEADER_LENGTH;
 
     const traffic = new TrafficReporter();
 

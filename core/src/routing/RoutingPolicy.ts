@@ -6,6 +6,7 @@ export interface RoutingOptions {
   host: StatefulNode;
   previous: StatefulNode | null;
   destination: StatefulNode;
+  exclude?: StatefulNode[];
 }
 
 export interface RoutingPolicy {

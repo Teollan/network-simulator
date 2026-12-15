@@ -78,12 +78,15 @@ const makeSimulation = ({ ttl = TTL, stack = STACK.UDP_IPV4, network, routing, t
 // A       D
 //   \   /
 //     C
+// withWorkstation adds a workstation W on a line of its own to A
 const makeDiamond = ({
   congestionAvoidanceFactor = 1,
   abType = LINK_TYPE.FULL_DUPLEX,
+  withWorkstation = false,
 }: {
   congestionAvoidanceFactor?: number;
   abType?: LinkType;
+  withWorkstation?: boolean;
 } = {}) => {
   const network = new Network();
   const region = network.createRegion({ label: 'R' });
@@ -118,6 +121,20 @@ const makeDiamond = ({
     },
   ]);
 
+  if (withWorkstation) {
+    const [w] = network.createManyNodes([{
+      label: 'W',
+      regionId: region.id,
+      type: NODE_TYPE.WORKSTATION,
+    }]);
+
+    network.createManyLinks([{
+      sourceId: a.id,
+      targetId: w.id,
+      weight: 1,
+    }]);
+  }
+
   const policy = new LocalAdaptiveRP({ congestionAvoidanceFactor });
 
   const simulation = makeSimulation({
@@ -127,12 +144,18 @@ const makeDiamond = ({
 
   const node = (label: string) => simulation.network.getNodes().find((node) => node.label === label)!;
 
-  const route = (thisNode: StatefulNode, destination: StatefulNode, source: StatefulNode | null = null) => (
+  const route = (
+    thisNode: StatefulNode,
+    destination: StatefulNode,
+    source: StatefulNode | null = null,
+    exclude: StatefulNode[] = [],
+  ) => (
     policy.route({
       host: thisNode,
       previous: source,
       destination,
       topology: simulation.network,
+      exclude,
     })
   );
 
@@ -143,6 +166,7 @@ const makeDiamond = ({
     B: node('B'),
     C: node('C'),
     D: node('D'),
+    W: node('W'),
   };
 };
 
@@ -296,6 +320,30 @@ describe('LocalAdaptiveRP: next hop', () => {
     const { route, A, B, D } = makeDiamond();
 
     expect(route(A, D)).toEqual([B]);
+  });
+
+  it('should never pick an excluded neighbor, taking the next best one instead', () => {
+    const { route, A, B, C, D } = makeDiamond();
+
+    expect(route(A, D, null, [B])).toEqual([C]);
+  });
+
+  it('should find no route when every neighbor is excluded', () => {
+    const { route, A, B, C, D } = makeDiamond();
+
+    expect(route(A, D, null, [B, C])).toEqual([]);
+  });
+
+  it('should never route through a workstation it is not sending to', () => {
+    const { route, A, B, C, D } = makeDiamond({ withWorkstation: true });
+
+    expect(route(A, D, null, [B, C])).toEqual([]);
+  });
+
+  it('should still route to a workstation it is sending to', () => {
+    const { route, A, W } = makeDiamond({ withWorkstation: true });
+
+    expect(route(A, W)).toEqual([W]);
   });
 
   it('should go straight to the destination when it is the cheapest neighbor', () => {

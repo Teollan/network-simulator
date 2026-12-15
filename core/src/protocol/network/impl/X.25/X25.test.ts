@@ -197,7 +197,8 @@ function lci({ lcgn, lcn }: Lci): string {
 
 // Packets as a neighbour would send them
 
-function callRequest(on: Lci, called: StatefulNode, calling: StatefulNode): X25Packet {
+// route: the nodes the call went through so far, the caller first
+function callRequest(on: Lci, called: StatefulNode, calling: StatefulNode, route = [calling]): X25Packet {
   return {
     gfi: 0x1,
     lcgn: on.lcgn,
@@ -207,7 +208,13 @@ function callRequest(on: Lci, called: StatefulNode, calling: StatefulNode): X25P
       called: called.id,
       calling: calling.id,
     },
+    facilities: { transit: route.map(({ id }) => id) },
   };
+}
+
+// header, address block (lengths octet and two addresses), facilities (length octet and one octet per node)
+function callRequestLength(routeLength: number): number {
+  return X25_HEADER_LENGTH + 3 + 1 + routeLength;
 }
 
 function callAccepted(on: Lci): X25Packet {
@@ -621,6 +628,79 @@ describe('X.25 packet layer', () => {
         kind: SIMULATION_EVENT.DROP,
         data: { reason: PACKET_DROP_REASON.NO_ROUTE },
       });
+    });
+
+    // X.25 has no hop limit, so a Call Request that routing sent around a cycle would come back as a new call on a new
+    // channel and go around again, forever. Routing steers clear of the nodes the call went through, so this only
+    // catches a policy that does not: the route the Call Request carries shows it was here already
+    it('should drop a Call Request that comes back around a loop instead of switching the call again', () => {
+      const routing = makeRouting(S);
+      const r = makeX25(R, routing);
+
+      receive(r, callRequest(channel(1), B, A), A); // switched on towards S
+
+      routing.route.mockClear();
+
+      // S routes it back: the same call, on a channel S picked on its own line to R
+      const events = receive(r, callRequest(channel(7), B, A, [A, R, S]), S);
+
+      expect(packets(events).filter(isCallRequest)).toEqual([]);
+      expect(routing.route).not.toHaveBeenCalled();
+      expect(events.map(({ kind }) => kind)).toEqual([SIMULATION_EVENT.DROP]);
+    });
+
+    it('should drop its own Call Request when routing brings it back', () => {
+      const routing = makeRouting(R);
+      const a = makeX25(A, routing);
+
+      placeCall(a, makeDatagram(A, B, 1));
+      routing.route.mockClear();
+
+      const events = receive(a, callRequest(channel(7), B, A, [A, R]), R);
+
+      expect(packets(events)).toEqual([]);
+      expect(routing.route).not.toHaveBeenCalled();
+      expect(events).toMatchObject([{
+        kind: SIMULATION_EVENT.DROP,
+        data: { reason: PACKET_DROP_REASON.LOOP },
+      }]);
+    });
+  });
+
+  describe('route recording', () => {
+    it('should list itself as the first node a call it places goes through', () => {
+      const request = placeCall(makeX25(A), makeDatagram(A, B, 1));
+
+      expect(request.facilities).toEqual({ transit: [A.id] });
+    });
+
+    it('should add itself to the route of a call it switches', () => {
+      const r = makeX25(R, makeRouting(B));
+
+      const [forwarded] = packets(receive(r, callRequest(channel(1), B, A, [A, S]), S));
+
+      expect(forwarded.facilities).toEqual({ transit: [A.id, S.id, R.id] });
+    });
+
+    it('should keep a call away from every node it already went through', () => {
+      const routing = makeRouting(B);
+      const r = makeX25(R, routing);
+
+      receive(r, callRequest(channel(1), B, A, [A, S]), S);
+
+      expect(routing.route).toHaveBeenCalledWith(expect.objectContaining({
+        exclude: expect.arrayContaining([A, S]),
+      }));
+    });
+
+    it('should count the route in a Call Request\'s length, one octet per node', () => {
+      const r = makeX25(R, makeRouting(B));
+
+      const [placed] = sent(send(makeX25(A), makeDatagram(A, B, 1)));
+      const [switched] = sent(receive(r, callRequest(channel(1), B, A, [A, S]), S));
+
+      expect(placed.length).toBe(callRequestLength(1));
+      expect(switched.length).toBe(callRequestLength(3));
     });
   });
 

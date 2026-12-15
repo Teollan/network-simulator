@@ -1,3 +1,4 @@
+import { isWorkstation } from '@netsim/core/network/node/Node.helpers';
 import { type Link } from '@netsim/core/network/Link';
 import type {
   RoutingOptions,
@@ -134,12 +135,15 @@ export class LocalAdaptiveRP implements RoutingPolicy {
   route(options: RoutingOptions) {
     const { previous, destination, host } = options;
 
+    const excluded = new Set(options.exclude);
+    const isAllowed = (node: StatefulNode) => !excluded.has(node) && (node === destination || !isWorkstation(node));
+
     const candidates = host
       .getAdjacentNodes()
-      .filter((node) => node !== previous);
+      .filter((node) => node !== previous && isAllowed(node));
 
     if (!candidates.length) {
-      return previous ? [previous] : [];
+      return previous && isAllowed(previous) ? [previous] : [];
     }
 
     const [nextHop] = candidates

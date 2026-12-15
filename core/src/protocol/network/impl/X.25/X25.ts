@@ -33,8 +33,11 @@ export interface X25Config {
 // run the same procedures as equal peers, with a fixed tie-break (lower node id takes channels from the top)
 // standing in for the DTE/DCE roles, as X.75 does between networks
 //
-// TODO: add circuit teardown (Clear Request / Clear Confirmation, removing the circuit-table entries on every node).
-// Not needed for the assignment: a virtual call is set up on first use and kept open for the rest of the run
+// TODO: add call clearing (Clear Request / Clear Confirmation, removing the circuit-table entries on every node).
+// A virtual call is set up on first use and kept open for the rest of the run, so it is not needed to tear calls
+// down, but without it a call that runs into a dead end is lost for good: the caller holds its data forever and every
+// node on the way keeps a dead channel. Clearing one hop back would let the previous node try its next best
+// neighbor instead (crankback), which adaptive routing needs, since it detours around queues into dead ends
 export class X25 implements Protocol<X25UpperBoundary, X25LowerBoundary> {
   readonly id = 'network::x25';
   readonly layer = LAYER.NETWORK;
@@ -69,6 +72,8 @@ export class X25 implements Protocol<X25UpperBoundary, X25LowerBoundary> {
         called: context.destination.id,
         calling: this.host.id,
       },
+      // the call it places, if any, starts here
+      facilities: { transit: [this.host.id] },
       data,
     };
 
@@ -80,6 +85,10 @@ export class X25 implements Protocol<X25UpperBoundary, X25LowerBoundary> {
   }
 
   onIndication({ data: packet, context }: X25LowerBoundary['indication']): RelativeSimulationEvent[] {
+    if (packet.pti === PTI.CALL_REQUEST && this.isLooping(packet)) {
+      return [makeDropEvent(this, packet, PACKET_DROP_REASON.LOOP)];
+    }
+
     const ingress = this.ensureIngressChannel(packet, context.previous);
 
     const isDte = this.isDteFor(packet, ingress);
@@ -98,15 +107,18 @@ export class X25 implements Protocol<X25UpperBoundary, X25LowerBoundary> {
 
   routeCallRequest(ingress: X25Channel, packet: X25Packet, length: number): RelativeSimulationEvent[] {
     const destination = this.topology.getNode(packet.address!.called);
+    const transit = packet.facilities!.transit;
 
     const next = this.routing.route({
       host: this.host,
       previous: ingress.peer,
       destination,
       topology: this.topology,
+      exclude: transit.map((id) => this.topology.getNode(id)),
     }).at(0);
 
     if (!next) {
+      // TODO: clear the call back to the previous node for it to try another neighbor, see the class TODO
       return [makeDropEvent(this, packet, PACKET_DROP_REASON.NO_ROUTE)];
     }
 
@@ -115,7 +127,10 @@ export class X25 implements Protocol<X25UpperBoundary, X25LowerBoundary> {
     this.circuits.set(ingress, egress);
     this.circuits.set(egress, ingress);
 
-    return egress.onPacketOut(packet, length);
+    return egress.onPacketOut({
+      ...packet,
+      facilities: { transit: [...transit, this.host.id] },
+    }, length);
   }
 
   switchPacket(ingress: X25Channel, packet: X25Packet, length: number): RelativeSimulationEvent[] {
@@ -198,6 +213,24 @@ export class X25 implements Protocol<X25UpperBoundary, X25LowerBoundary> {
     }
 
     return ingress;
+  }
+
+  private isLooping({ address, facilities }: X25Packet): boolean {
+    const isHostCalling = address!.calling === this.host.id;
+    const isHostCalled = address!.called === this.host.id;
+
+    // if a call has reached its called address it is always consumed
+    if (isHostCalled) {
+      return false;
+    }
+
+    // if a call has reached its calling address it is looping
+    if (isHostCalling) {
+      return true;
+    }
+
+    // routing keeps a call away from the nodes it went through, so this only catches a policy that does not
+    return facilities!.transit.includes(this.host.id);
   }
 
   private isDteFor(packet: X25Packet, ingress: X25Channel): boolean {

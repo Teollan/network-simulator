@@ -11,7 +11,7 @@ export class CallRequestSent extends X25ChannelState {
     super(channel, 'CALL_REQUEST_SENT');
   }
 
-  onDataOut({ address: _, ...packet }: X25Packet, length: number): void {
+  onDataOut({ address: _, facilities: __, ...packet }: X25Packet, length: number): void {
     this.channel.hold(packet, length);
   }
 

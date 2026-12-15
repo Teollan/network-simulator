@@ -31,6 +31,7 @@ export const PACKET_DROP_REASON = {
   NO_ROUTE: 'no-route',
   BUFFER_OVERFLOW: 'buffer-overflow',
   CORRUPTED: 'corrupted',
+  LOOP: 'loop',
 } as const;
 
 export type PacketDropReason = typeof PACKET_DROP_REASON[keyof typeof PACKET_DROP_REASON];

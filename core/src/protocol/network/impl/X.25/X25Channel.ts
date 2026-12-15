@@ -11,6 +11,7 @@ import {
 } from '@netsim/core/protocol/network/impl/X.25/X25.constants';
 import type {
   X25AddressBlock,
+  X25Facilities,
   X25Packet,
 } from '@netsim/core/protocol/network/impl/X.25/X25.packet';
 import type { RelativeSimulationEvent } from '@netsim/core/simulation/events/SimulationEvent';
@@ -97,14 +98,17 @@ export class X25Channel {
     this.state = new State(this);
   }
 
-  requestCall(address: X25AddressBlock): void {
+  requestCall(address: X25AddressBlock, facilities: X25Facilities): void {
     this.forward({
       gfi: GFI_MODULO_8,
       lcgn: this.lcgn,
       lcn: this.lcn,
       pti: PTI.CALL_REQUEST,
       address,
-    }, X25_HEADER_LENGTH + 3); // address lengths octet and the two 8-bit addresses
+      facilities,
+    }, X25_HEADER_LENGTH
+      + 3 // address lengths octet and the two 8-bit addresses
+      + 1 + facilities.transit.length); // facilities length octet and one octet per node
   }
 
   acceptCall(request: X25Packet): void {

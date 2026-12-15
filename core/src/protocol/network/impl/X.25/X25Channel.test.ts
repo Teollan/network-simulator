@@ -50,6 +50,7 @@ const callRequest: X25Packet = {
     called: 3,
     calling: 1,
   },
+  facilities: { transit: [1] },
 };
 
 const callAccepted: X25Packet = {

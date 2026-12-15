@@ -13,14 +13,14 @@ export class Ready extends X25ChannelState {
     super(channel, 'READY');
   }
 
-  onCallRequestOut({ address }: X25Packet): void {
-    this.channel.requestCall(address!);
+  onCallRequestOut({ address, facilities }: X25Packet): void {
+    this.channel.requestCall(address!, facilities!);
     this.channel.become(CallRequestSent);
   }
 
-  onDataOut({ address, ...packet }: X25Packet, length: number): void {
+  onDataOut({ address, facilities, ...packet }: X25Packet, length: number): void {
     this.channel.hold(packet, length);
-    this.channel.requestCall(address!);
+    this.channel.requestCall(address!, facilities!);
     this.channel.become(CallRequestSent);
   }
 
