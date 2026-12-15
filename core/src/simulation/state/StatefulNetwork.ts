@@ -9,17 +9,15 @@ import {
   type IsBusy,
   type StatefulLink,
 } from '@netsim/core/simulation/state/StatefulLink';
-import {
-  StatefulNode,
-  type Stack,
-} from '@netsim/core/simulation/state/StatefulNode';
+import type { ProtocolStack } from '@netsim/core/protocol/ProtocolStack';
+import { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 
 export class StatefulNetwork {
   private readonly nodes: StatefulNode[] = [];
   private readonly links: StatefulLink<IsBusy>[] = [];
 
-  constructor(network: Network, stack: Stack) {
-    this.nodes = network.getNodes().map((node) => new StatefulNode(node, stack));
+  constructor(network: Network, makeStack: (host: StatefulNode, topology: StatefulNetwork) => ProtocolStack) {
+    this.nodes = network.getNodes().map((node) => new StatefulNode(node, (host) => makeStack(host, this)));
     this.links = network.getLinks().map(makeStatefulLink);
 
     for (const source of this.nodes) {

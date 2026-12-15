@@ -167,10 +167,9 @@ export class LAPB implements Protocol<LapbUpperBoundary, LapbLowerBoundary> {
     }
   }
 
-  // One stack per simulation, so the peer runs LAPB too.
-  // TODO: read it off the peer's stack once nodes hold the new protocols
+  // TODO: this sucks
   private peerOf(peer: StatefulNode): LAPB {
-    return peer.dataLinkProtocol as unknown as LAPB;
+    return peer.stack.dataLink as unknown as LAPB;
   }
 
   private dataLinkTo(peer: StatefulNode): LapbDataLink {

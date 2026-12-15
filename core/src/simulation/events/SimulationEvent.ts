@@ -1,9 +1,4 @@
-import type { DataLinkData } from '@netsim/core/protocol/data-link/DataLinkData';
 import type { Transmission } from '@netsim/core/protocol/physical/impl/SimulationPhysicalProtocol/SimulationPhysicalProtocol.transmission';
-import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
-import type { ApplicationData } from '@netsim/core/protocol/application/impl/SimulationApplicationProtocol/SimulationApplicationProtocol.data';
-import type { TransportData } from '@netsim/core/protocol/transport/TransportData';
-import type { NetworkData } from '@netsim/core/protocol/network/NetworkData';
 import type {
   ConfirmEventData,
   DropEventData,
@@ -21,22 +16,6 @@ export const SIMULATION_EVENT = {
   TIMER: 'sim::timer',
   TIMER_CANCEL: 'sim::timer_cancel',
   DROP: 'sim::drop',
-
-  APPLICATION_RECEIVE: 'application::receive',
-
-  TRANSPORT_SEND: 'transport::send',
-  TRANSPORT_RECEIVE: 'transport::receive',
-  TRANSPORT_TIMEOUT: 'transport::timeout',
-
-  NETWORK_SEND: 'network::send',
-  NETWORK_ROUTE: 'network::route',
-  NETWORK_DROP: 'network::drop',
-  NETWORK_RECEIVE: 'network::receive',
-
-  DATA_LINK_FORWARD: 'data_link::forward',
-  DATA_LINK_PUMP: 'data_link::pump',
-  DATA_LINK_RECEIVE: 'data_link::receive',
-  DATA_LINK_TIMEOUT: 'data_link::timeout',
 
   PHYSICAL_TX_START: 'physical::tx_start',
   PHYSICAL_TX_END: 'physical::tx_end',
@@ -64,63 +43,6 @@ export type SimulationEventData<K extends SimulationEventKind> = {
   [SIMULATION_EVENT.TIMER]: TimerEventData;
   [SIMULATION_EVENT.TIMER_CANCEL]: TimerEventData;
   [SIMULATION_EVENT.DROP]: DropEventData;
-
-  [SIMULATION_EVENT.APPLICATION_RECEIVE]: {
-    thisNode: StatefulNode;
-    message: ApplicationData;
-  };
-
-  [SIMULATION_EVENT.TRANSPORT_SEND]: {
-    source: StatefulNode,
-    destination: StatefulNode,
-    data: ApplicationData;
-  };
-  [SIMULATION_EVENT.TRANSPORT_RECEIVE]: {
-    host: StatefulNode,
-    data: TransportData;
-  };
-  [SIMULATION_EVENT.TRANSPORT_TIMEOUT]: {
-    host: StatefulNode,
-    timerId: number;
-  }
-
-  [SIMULATION_EVENT.NETWORK_SEND]: {
-    host: StatefulNode;
-    data: TransportData;
-  };
-  [SIMULATION_EVENT.NETWORK_ROUTE]: {
-    host: StatefulNode;
-    previous: StatefulNode | null;
-    data: NetworkData;
-  }
-  [SIMULATION_EVENT.NETWORK_DROP]: {
-    data: NetworkData;
-    host: StatefulNode;
-    reason: PacketDropReason;
-  };
-  [SIMULATION_EVENT.NETWORK_RECEIVE]: {
-    previous: StatefulNode | null;
-    host: StatefulNode;
-    data: NetworkData;
-  };
-
-  [SIMULATION_EVENT.DATA_LINK_FORWARD]: {
-    host: StatefulNode;
-    next: StatefulNode;
-    data: NetworkData;
-  };
-  [SIMULATION_EVENT.DATA_LINK_PUMP]: {
-    source: StatefulNode;
-    destination: StatefulNode;
-    listenBeforeTalk: boolean;
-  };
-  [SIMULATION_EVENT.DATA_LINK_RECEIVE]: {
-    frame: DataLinkData;
-  };
-  [SIMULATION_EVENT.DATA_LINK_TIMEOUT]: {
-    host: StatefulNode;
-    timerId: number;
-  };
 
   [SIMULATION_EVENT.PHYSICAL_TX_START]: {
     transmission: Transmission;

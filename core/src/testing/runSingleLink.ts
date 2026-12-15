@@ -1,9 +1,9 @@
 import { Network } from '@netsim/core/network/Network';
 import { NODE_TYPE } from '@netsim/core/network/node/Node.constants';
 import { makeProtocolStack } from '@netsim/core/protocol/makeProtocolStack';
-import { IPV4_HEADER_LENGTH } from '@netsim/core/protocol/network/impl/IPv4/IPv4';
-import { TCP_HEADER_LENGTH } from '@netsim/core/protocol/transport/impl/TCP/TCP';
-import { UDP_HEADER_LENGTH } from '@netsim/core/protocol/transport/impl/UDP/UDP';
+import { IPV4_HEADER_LENGTH } from '@netsim/core/protocol/network/impl/IPv4/IPv4.constants';
+import { TCP_HEADER_LENGTH } from '@netsim/core/protocol/transport/impl/TCP/TCP.constants';
+import { UDP_HEADER_LENGTH } from '@netsim/core/protocol/transport/impl/UDP/UDP.constants';
 import type { TransportProtocolKind } from '@netsim/core/protocol/transport/TransportData';
 import type { RoutingPolicy } from '@netsim/core/routing/RoutingPolicy';
 import { Simulation } from '@netsim/core/simulation/Simulation';

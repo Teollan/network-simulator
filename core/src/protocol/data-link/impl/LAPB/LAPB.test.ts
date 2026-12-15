@@ -135,8 +135,8 @@ function makeLine({
 
     lapb.above = NETWORK;
     lapb.below = physical;
-    // where LAPB finds its peer's instance until nodes hold the new protocols
-    (node as unknown as { dataLinkProtocol: LAPB }).dataLinkProtocol = lapb;
+    // where LAPB finds its peer's instance
+    (node as unknown as { stack: { dataLink: LAPB } }).stack = { dataLink: lapb };
 
     const end = {
       node,

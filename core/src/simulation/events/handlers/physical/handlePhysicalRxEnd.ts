@@ -7,7 +7,6 @@ import {
   makeConfirmEvent,
   makeIndicationEvent,
 } from '@netsim/core/simulation/events/SimulationEvent.helpers';
-import { physicalProtocolOf } from '@netsim/core/simulation/events/handlers/physical/physicalProtocolOf';
 import type { Simulation } from '@netsim/core/simulation/Simulation';
 
 export function handlePhysicalRxEnd(
@@ -19,7 +18,7 @@ export function handlePhysicalRxEnd(
 
   const link = source.getLinkTo(destination);
 
-  simulation.schedule(makeIndicationEvent(physicalProtocolOf(destination), {
+  simulation.schedule(makeIndicationEvent(destination.stack.physical, {
     data: frame,
     context: {
       previous: source,

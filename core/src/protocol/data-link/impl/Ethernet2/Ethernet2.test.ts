@@ -92,8 +92,8 @@ function makeLine(type: LinkType = LINK_TYPE.FULL_DUPLEX, bufferSize: BufferSize
 
     ethernet.above = NETWORK;
     ethernet.below = physical;
-    // where Ethernet II finds its peer's instance until nodes hold the new protocols
-    (node as unknown as { dataLinkProtocol: Ethernet2 }).dataLinkProtocol = ethernet;
+    // where Ethernet II finds its peer's instance
+    (node as unknown as { stack: { dataLink: Ethernet2 } }).stack = { dataLink: ethernet };
 
     const end = {
       node,

@@ -73,7 +73,7 @@ function makeLine({
   const makeNode = (id: number, physicalProtocol: unknown) => {
     const node = {
       id,
-      physicalProtocol, // where the medium finds a node's end until nodes hold the new protocols
+      stack: { physical: physicalProtocol }, // where the medium finds a node's end of the line
       getLinkTo: () => link.getProxy(node),
     } as unknown as StatefulNode;
 

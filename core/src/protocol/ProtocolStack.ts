@@ -2,7 +2,9 @@ import type {
   Protocol,
   Service,
 } from '@netsim/core/protocol/Protocol';
+import type { StatefulNetwork } from '@netsim/core/simulation/state/StatefulNetwork';
 import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
+import type { TrafficGenerator } from '@netsim/core/traffic/generator/TrafficGenerator';
 
 export type AnyProtocol = Protocol<Service, Service>;
 
@@ -38,4 +40,14 @@ export function linkProtocolStack(stack: ProtocolStack): ProtocolStack {
   stack.physical.below = null;
 
   return stack;
+}
+
+export interface ProtocolStackContext {
+  topology: StatefulNetwork;
+  generators: TrafficGenerator[];
+}
+
+export interface ProtocolStackFactory {
+  make(host: StatefulNode, context: ProtocolStackContext): ProtocolStack;
+  init?(topology: StatefulNetwork): void;
 }

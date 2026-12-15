@@ -1,4 +1,5 @@
-import { Simulation } from '@netsim/core/simulation/Simulation';
+import type { Network } from '@netsim/core/network/Network';
+import { isWorkstation } from '@netsim/core/network/node/Node.helpers';
 import type {
   DestinationConfig,
   SizeConfig,
@@ -18,7 +19,8 @@ import {
 import { Random } from 'random';
 
 export function makeTrafficGenerator(
-  simulation: Simulation,
+  seed: number,
+  network: Network,
 ) {
   return (config: TrafficGeneratorConfig, idx: number): TrafficGenerator => {
     switch (config.kind) {
@@ -27,16 +29,16 @@ export function makeTrafficGenerator(
           sourceId: config.sourceId,
           period: config.period,
           phase: config.phase,
-          sizeGeneratorFn: makeSizeGenerator(config.size, idx, simulation),
-          destinationGeneratorFn: makeDestinationGenerator(config.destination, config.sourceId, idx, simulation),
+          sizeGeneratorFn: makeSizeGenerator(config.size, idx, seed),
+          destinationGeneratorFn: makeDestinationGenerator(config.destination, config.sourceId, idx, seed, network),
         });
       case 'poisson':
         return new PoissonTrafficGenerator({
           sourceId: config.sourceId,
           lambda: config.rate,
-          random: new Random(`${simulation.seed}/traffic/generator::${idx}`),
-          sizeGeneratorFn: makeSizeGenerator(config.size, idx, simulation),
-          destinationGeneratorFn: makeDestinationGenerator(config.destination, config.sourceId, idx, simulation),
+          random: new Random(`${seed}/traffic/generator::${idx}`),
+          sizeGeneratorFn: makeSizeGenerator(config.size, idx, seed),
+          destinationGeneratorFn: makeDestinationGenerator(config.destination, config.sourceId, idx, seed, network),
         });
       case 'scripted':
         return new ScriptedTrafficGenerator({
@@ -48,7 +50,7 @@ export function makeTrafficGenerator(
 
 }
 
-const makeSizeGenerator = (config: SizeConfig, idx: number, simulation: Simulation): Generator<number> => {
+const makeSizeGenerator = (config: SizeConfig, idx: number, seed: number): Generator<number> => {
   switch (config.kind) {
     case 'constant':
       return makeConstantGenerator(config.size);
@@ -56,7 +58,7 @@ const makeSizeGenerator = (config: SizeConfig, idx: number, simulation: Simulati
       return makeIntegerGenerator(
         config.min,
         config.max,
-        new Random(`${simulation.seed}/traffic/generator::${idx}/size`),
+        new Random(`${seed}/traffic/generator::${idx}/size`),
       );
   }
 };
@@ -65,17 +67,23 @@ const makeDestinationGenerator = (
   config: DestinationConfig,
   sourceId: number,
   idx: number,
-  simulation: Simulation,
+  seed: number,
+  network: Network,
 ): Generator<number> => {
   switch (config.kind) {
     case 'constant':
-      return makeConstantGenerator(simulation.network.getNode(config.destinationId).id);
+      if (!network.getNodes().some(({ id }) => id === config.destinationId)) {
+        throw Error(`Node with id [${config.destinationId}] does not exist!`);
+      }
+
+      return makeConstantGenerator(config.destinationId);
     case 'uniform':
       return makePoolGenerator(
-        simulation.network.getWorkstations()
+        network.getNodes()
+          .filter(isWorkstation)
           .map(pick('id'))
           .filter((id) => id !== sourceId),
-        new Random(`${simulation.seed}/traffic/generator::${idx}/destination`),
+        new Random(`${seed}/traffic/generator::${idx}/destination`),
       );
   }
 };

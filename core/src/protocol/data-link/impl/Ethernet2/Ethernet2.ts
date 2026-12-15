@@ -153,10 +153,9 @@ export class Ethernet2 implements Protocol<Ethernet2UpperBoundary, Ethernet2Lowe
     return this.peerOf(peer).transmitNextTo(this.host, TURNAROUND_DELAY) ?? this.pickSameDirection(peer);
   }
 
-  // One stack per simulation, so the peer runs Ethernet II too.
-  // TODO: read it off the peer's stack once nodes hold the new protocols
+  // TODO: this sucks
   private peerOf(peer: StatefulNode): Ethernet2 {
-    return peer.dataLinkProtocol as unknown as Ethernet2;
+    return peer.stack.dataLink as unknown as Ethernet2;
   }
 
   private bufferTo(peer: StatefulNode): Queue<QueuedFrame> {

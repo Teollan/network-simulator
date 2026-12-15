@@ -1,8 +1,3 @@
-import type { TcpSegment } from '@netsim/core/protocol/transport/impl/TCP/TCP';
-import type { UdpDatagram } from '@netsim/core/protocol/transport/impl/UDP/UDP';
-
-export type TransportData = UdpDatagram | TcpSegment;
-
 export const TRANSPORT_PROTOCOL = {
   TCP: 'transport::tcp',
   UDP: 'transport::udp',
