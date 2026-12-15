@@ -18,8 +18,10 @@ import {
 } from '@netsim/core/protocol/data-link/impl/Ethernet2/Ethernet2.constants';
 import type { Ethernet2Frame } from '@netsim/core/protocol/data-link/impl/Ethernet2/Ethernet2.frame';
 import { getEthernet2FrameLength } from '@netsim/core/protocol/data-link/impl/Ethernet2/Ethernet2.helpers';
-import type { Ethernet2UpperBoundary } from '@netsim/core/protocol/data-link/impl/Ethernet2/Ethernet2.services';
-import type { Transmission } from '@netsim/core/protocol/physical/Transmission';
+import type {
+  Ethernet2LowerBoundary,
+  Ethernet2UpperBoundary,
+} from '@netsim/core/protocol/data-link/impl/Ethernet2/Ethernet2.services';
 import type {
   Protocol,
   Service,
@@ -42,8 +44,8 @@ import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 // - on a half-duplex line the other end gets its turn after each frame, paying the turnaround
 // - best effort: a corrupted frame is dropped silently, nothing is acknowledged or retransmitted
 //
-// The physical layer is simulation events: a frame goes out as a PHYSICAL_TX_START carrying a transmission,
-// comes in at the far end as an indication, and the line frees up when the transmission's line timer fires.
+// Each end's physical layer is a placeholder: a frame goes out as a request to it, the test hands the frame to the far
+// end as the physical layer's indication, and frees the line with the physical layer's confirm.
 
 const BUFFER_SIZE = 4;
 
@@ -53,7 +55,12 @@ const NETWORK = { id: 'network' } as unknown as Protocol<Service, Ethernet2Upper
 interface Node {
   node: StatefulNode;
   ethernet: Ethernet2;
+  physical: Protocol<Ethernet2LowerBoundary, Service>;
 }
+
+// which end a physical layer placeholder belongs to, and which end runs on a node
+const nodesByPhysical = new Map<unknown, Node>();
+const nodesByNode = new Map<StatefulNode, Node>();
 
 // Two nodes on one line, each running Ethernet II, plus C, which is not connected to either
 function makeLine(type: LinkType = LINK_TYPE.FULL_DUPLEX, bufferSize: BufferSize = { default: BUFFER_SIZE }) {
@@ -81,15 +88,23 @@ function makeLine(type: LinkType = LINK_TYPE.FULL_DUPLEX, bufferSize: BufferSize
     } as unknown as StatefulNode;
 
     const ethernet = new Ethernet2(node);
+    const physical = { id: `physical:${id}` } as unknown as Protocol<Ethernet2LowerBoundary, Service>;
 
     ethernet.above = NETWORK;
+    ethernet.below = physical;
     // where Ethernet II finds its peer's instance until nodes hold the new protocols
     (node as unknown as { dataLinkProtocol: Ethernet2 }).dataLinkProtocol = ethernet;
 
-    return {
+    const end = {
       node,
       ethernet,
+      physical,
     };
+
+    nodesByPhysical.set(physical, end);
+    nodesByNode.set(node, end);
+
+    return end;
   };
 
   const A = makeNode(1);
@@ -123,17 +138,40 @@ function send(from: Node, to: Node, packet: Packet): RelativeSimulationEvent[] {
   });
 }
 
+// A frame an end asked its physical layer to send
+interface Transmission {
+  sender: Ethernet2;
+  receiver: Ethernet2;
+  source: StatefulNode;
+  destination: StatefulNode;
+  frame: Ethernet2Frame;
+  length: number;
+}
+
 // the frames put on the line, with how long after the event each one starts
 function transmissions(events: RelativeSimulationEvent[]): { transmission: Transmission;
   delay: number }[] {
-  return events.flatMap((event) => (
-    event.kind === SIMULATION_EVENT.PHYSICAL_TX_START
-      ? [{
-        transmission: event.data.transmission,
-        delay: event.eta,
-      }]
-      : []
-  ));
+  return events.flatMap((event) => {
+    if (event.kind !== SIMULATION_EVENT.REQUEST) {
+      return [];
+    }
+
+    const from = nodesByPhysical.get(event.data.protocol)!;
+    const { data, context } = event.data.request as Ethernet2LowerBoundary['request'];
+    const to = nodesByNode.get(context.next)!;
+
+    return [{
+      transmission: {
+        sender: from.ethernet,
+        receiver: to.ethernet,
+        source: from.node,
+        destination: to.node,
+        frame: data,
+        length: context.length,
+      },
+      delay: event.eta,
+    }];
+  });
 }
 
 function frameOf({ frame }: Transmission): Ethernet2Frame<Packet> {
@@ -152,13 +190,16 @@ function transmissionOf(from: Node, to: Node, packet: Packet): Transmission {
   return transmission;
 }
 
-// the physical layer telling the transmission's sender the line is free again
+// the sender's physical layer confirming the frame is off the line, which is free again
 function clear(transmission: Transmission): RelativeSimulationEvent[] {
-  return transmission.sender.onTimer!(transmission.lineTimerId);
+  return transmission.sender.onConfirm({
+    data: transmission.frame,
+    context: { next: transmission.destination },
+  });
 }
 
 // the physical layer handing the transmission's frame to the far end
-function arrive(transmission: Transmission, corrupted = transmission.corrupted): RelativeSimulationEvent[] {
+function arrive(transmission: Transmission, corrupted = false): RelativeSimulationEvent[] {
   return transmission.receiver.onIndication({
     data: transmission.frame,
     context: {
@@ -218,10 +259,23 @@ describe('Ethernet II', () => {
       expect(transmissionOf(A, B, makePacket(length)).length).toBe(getEthernet2FrameLength(length));
     });
 
-    it('should send frames intact', () => {
+    it('should hand the frame to its own physical layer, sized and addressed to the next hop', () => {
       const { A, B } = makeLine();
 
-      expect(transmissionOf(A, B, makePacket()).corrupted).toBe(false);
+      const [event] = send(A, B, makePacket(100));
+
+      expect(event).toMatchObject({
+        kind: SIMULATION_EVENT.REQUEST,
+        data: {
+          protocol: A.physical,
+          request: {
+            context: {
+              next: B.node,
+              length: getEthernet2FrameLength(100),
+            },
+          },
+        },
+      });
     });
 
     it('should send from itself to the peer\'s Ethernet II', () => {
@@ -251,7 +305,7 @@ describe('Ethernet II', () => {
 
       const events = send(A, B, makePacket());
 
-      expect(events.map(({ kind }) => kind)).toEqual([SIMULATION_EVENT.PHYSICAL_TX_START]);
+      expect(events.map(({ kind }) => kind)).toEqual([SIMULATION_EVENT.REQUEST]);
       expect(events[0].eta).toBe(0);
       expect(A.ethernet.getQueueLength(B.node)).toBe(0);
     });
@@ -362,19 +416,6 @@ describe('Ethernet II', () => {
       expect(isBusy(A, B)).toBe(false);
     });
 
-    it('should ignore a line timer it does not know, or one that already fired', () => {
-      const { A, B, isBusy } = makeLine();
-
-      const transmission = transmissionOf(A, B, makePacket());
-
-      send(A, B, makePacket());
-      clear(transmission);
-
-      expect(clear(transmission)).toEqual([]);
-      expect(A.ethernet.onTimer(42)).toEqual([]);
-      expect(isBusy(A, B)).toBe(true);
-    });
-
     describe('on a full-duplex line', () => {
       it('should let both directions send at once', () => {
         const { A, B } = makeLine(LINK_TYPE.FULL_DUPLEX);
@@ -438,6 +479,7 @@ describe('Ethernet II', () => {
 
         const [reply] = transmissions(clear(first.transmission));
 
+        // B's frame goes to B's own physical layer, so B is the one told when it is off the line
         expect(reply.transmission.sender).toBe(B.ethernet);
 
         // B's frame is through: B hands the line back to A, whose frame has waited

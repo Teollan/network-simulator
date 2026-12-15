@@ -1,15 +1,12 @@
 import { LINK_TYPE } from '@netsim/core/network/Link';
 import { LAPB_DEFAULT_WINDOW } from '@netsim/core/protocol/data-link/impl/LAPB/LAPB.constants';
-import type { LapbFrame } from '@netsim/core/protocol/data-link/impl/LAPB/LAPB.frame';
 import { getLapbFrameLength } from '@netsim/core/protocol/data-link/impl/LAPB/LAPB.helpers';
-import type { LapbUpperBoundary } from '@netsim/core/protocol/data-link/impl/LAPB/LAPB.services';
-import {
-  LapbDataLink,
-  type OutgoingFrame,
-} from '@netsim/core/protocol/data-link/impl/LAPB/LapbDataLink';
+import type {
+  LapbLowerBoundary,
+  LapbUpperBoundary,
+} from '@netsim/core/protocol/data-link/impl/LAPB/LAPB.services';
+import { LapbDataLink } from '@netsim/core/protocol/data-link/impl/LAPB/LapbDataLink';
 import { LAYER } from '@netsim/core/protocol/Layer';
-import type { PhysicalService } from '@netsim/core/protocol/physical/Physical.services';
-import type { Transmission } from '@netsim/core/protocol/physical/Transmission';
 import type {
   Protocol,
   Service,
@@ -18,6 +15,7 @@ import {
   type RelativeSimulationEvent,
   SIMULATION_EVENT,
 } from '@netsim/core/simulation/events/SimulationEvent';
+import { makeRequestEvent } from '@netsim/core/simulation/events/SimulationEvent.helpers';
 import { TURNAROUND_DELAY } from '@netsim/core/simulation/simulation.constants';
 import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 import { Serial } from '@netsim/core/util/Serial';
@@ -27,35 +25,24 @@ export interface LapbConfig {
   k?: number; // the most I frames outstanding, at most 7
 }
 
-// a transmission, with the timer events building its frame caused
-interface TakenTransmission {
-  transmission: Transmission;
-  events: RelativeSimulationEvent[];
-}
-
-interface NextTransmission extends TakenTransmission {
-  delay: number;
-}
-
 // TODO: I have no ide WTF is going on here. I need to read it properly.
 // LAPB, basic (modulo 8) operation, ITU-T X.25 (10/96) clause 2: one data link per line, set up on first use,
 // numbered and acknowledged I frames, REJ and T1 recovery. Line control is the same as Ethernet II's:
 // one queue per line, deferring to a busy line, turn-taking on half-duplex lines
-export class LAPB implements Protocol<LapbUpperBoundary, PhysicalService<LapbFrame>> {
+export class LAPB implements Protocol<LapbUpperBoundary, LapbLowerBoundary> {
   readonly id = 'data_link::lapb';
   readonly layer = LAYER.DATA_LINK;
 
   above: Protocol<Service, LapbUpperBoundary> | null = null;
-  below: Protocol<PhysicalService<LapbFrame>, Service> | null = null; // stays empty: see PhysicalService
+  below: Protocol<LapbLowerBoundary, Service> | null = null;
 
   private readonly host: StatefulNode;
   private readonly t1: number;
   private readonly k: number;
 
-  private readonly timers = new Serial(); // T1s and line timers alike, so their ids never clash
+  private readonly timers = new Serial(); // T1s
   private dataLinks = new Map<StatefulNode, LapbDataLink>(); // one per line, by peer
-  private dataLinksByTimerId = new Map<number, LapbDataLink>(); // T1s
-  private linesByTimerId = new Map<number, StatefulNode>(); // line timers, fired once a line is free again
+  private dataLinksByTimerId = new Map<number, LapbDataLink>();
 
   constructor(host: StatefulNode, config: LapbConfig) {
     this.host = host;
@@ -69,7 +56,7 @@ export class LAPB implements Protocol<LapbUpperBoundary, PhysicalService<LapbFra
     return this.settle(dataLink, dataLink.send(data, context.length));
   }
 
-  onIndication({ data: frame, context }: PhysicalService<LapbFrame>['indication']): RelativeSimulationEvent[] {
+  onIndication({ data: frame, context }: LapbLowerBoundary['indication']): RelativeSimulationEvent[] {
     // a frame failing the FCS check is discarded and nothing is done about it (§2.3.5.3)
     if (context.corrupted) {
       return [];
@@ -80,15 +67,12 @@ export class LAPB implements Protocol<LapbUpperBoundary, PhysicalService<LapbFra
     return this.settle(dataLink, dataLink.receive(frame, context.length - getLapbFrameLength(0)));
   }
 
+  // the frame is off the line, which is free again
+  onConfirm({ context }: LapbLowerBoundary['confirm']): RelativeSimulationEvent[] {
+    return this.pump(context.next, false);
+  }
+
   onTimer(timerId: number): RelativeSimulationEvent[] {
-    const peer = this.linesByTimerId.get(timerId);
-
-    if (peer) {
-      this.linesByTimerId.delete(timerId);
-
-      return this.pump(peer, false);
-    }
-
     const dataLink = this.dataLinksByTimerId.get(timerId);
 
     if (!dataLink) {
@@ -102,8 +86,9 @@ export class LAPB implements Protocol<LapbUpperBoundary, PhysicalService<LapbFra
     return this.dataLinkTo(peer).queueLength;
   }
 
-  // the next frame for the line to the peer, for when the peer's end takes its turn on a half-duplex line
-  takeNextTransmissionTo(peer: StatefulNode): TakenTransmission | null {
+  // asks this end's physical layer to send the next frame for the line to the peer, also when the peer's end
+  // hands it the turn on a half-duplex line; with the timer events building the frame caused, null if nothing is owed
+  transmitNextTo(peer: StatefulNode, delay: number): RelativeSimulationEvent[] | null {
     const dataLink = this.dataLinkTo(peer);
     const next = dataLink.takeNextFrame();
 
@@ -111,12 +96,19 @@ export class LAPB implements Protocol<LapbUpperBoundary, PhysicalService<LapbFra
       return null;
     }
 
+    if (!this.below) {
+      throw Error('LAPB protocol is not connected to a physical layer!');
+    }
+
     this.track(dataLink, next.events);
 
-    return {
-      transmission: this.transmissionOf(next, peer),
-      events: next.events,
-    };
+    return [...next.events, makeRequestEvent(this.below, {
+      data: next.frame,
+      context: {
+        next: peer,
+        length: next.length,
+      },
+    }, delay)];
   }
 
   // a data link asks for the line in the middle of handling an event, so the line is asked for once it is done
@@ -151,54 +143,17 @@ export class LAPB implements Protocol<LapbUpperBoundary, PhysicalService<LapbFra
 
     link.isBusy = true;
 
-    return [...next.events, {
-      kind: SIMULATION_EVENT.PHYSICAL_TX_START,
-      data: { transmission: next.transmission },
-      eta: next.delay,
-    }];
+    return next;
   }
 
-  private pickSameDirection(peer: StatefulNode): NextTransmission | null {
-    const next = this.takeNextTransmissionTo(peer);
-
-    return next
-      ? {
-        ...next,
-        delay: 0,
-      }
-      : null;
+  private pickSameDirection(peer: StatefulNode): RelativeSimulationEvent[] | null {
+    return this.transmitNextTo(peer, 0);
   }
 
   // Turn-taking: the other side goes first if it has frames waiting,
   // paying the turnaround for both ends to switch between transmit and receive
-  private pickHalfDuplexHandover(peer: StatefulNode): NextTransmission | null {
-    const opposite = this.peerOf(peer).takeNextTransmissionTo(this.host);
-
-    if (opposite) {
-      return {
-        ...opposite,
-        delay: TURNAROUND_DELAY,
-      };
-    }
-
-    return this.pickSameDirection(peer);
-  }
-
-  private transmissionOf({ frame, length }: OutgoingFrame, peer: StatefulNode): Transmission {
-    const lineTimerId = this.timers.next();
-
-    this.linesByTimerId.set(lineTimerId, peer);
-
-    return {
-      sender: this,
-      receiver: this.peerOf(peer),
-      source: this.host,
-      destination: peer,
-      frame,
-      length,
-      lineTimerId,
-      corrupted: false,
-    };
+  private pickHalfDuplexHandover(peer: StatefulNode): RelativeSimulationEvent[] | null {
+    return this.peerOf(peer).transmitNextTo(this.host, TURNAROUND_DELAY) ?? this.pickSameDirection(peer);
   }
 
   // remembers which data link runs each T1

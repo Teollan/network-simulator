@@ -25,10 +25,6 @@ import type { TrafficConfig } from '@netsim/core/traffic/generator/generator.typ
 import type { TrafficGenerator } from '@netsim/core/traffic/generator/TrafficGenerator';
 import { makeTrafficGenerator } from '@netsim/core/traffic/generator/makeTrafficGenerator';
 import { Gremlin } from '@netsim/core/gremlin/Gremlin';
-import { handlePhysicalCorruption } from '@netsim/core/simulation/events/handlers/physical/handlePhysicalCorruption';
-import { handlePhysicalTxStart } from '@netsim/core/simulation/events/handlers/physical/handlePhysicalTxStart';
-import { handlePhysicalTxEnd } from '@netsim/core/simulation/events/handlers/physical/handlePhysicalTxEnd';
-import { handlePhysicalRxEnd } from '@netsim/core/simulation/events/handlers/physical/handlePhysicalRxEnd';
 import { handleDataLinkPump } from '@netsim/core/simulation/events/handlers/data-link/handleDataLinkPump';
 import { handleNetworkRoute } from '@netsim/core/simulation/events/handlers/network/handleNetworkRoute';
 import { handleTransportSend } from '@netsim/core/simulation/events/handlers/transport/handleTransportSend';
@@ -42,6 +38,10 @@ import { handleResponse } from '@netsim/core/simulation/events/handlers/handleRe
 import { handleConfirm } from '@netsim/core/simulation/events/handlers/handleConfirm';
 import { handleTimer } from '@netsim/core/simulation/events/handlers/handleTimer';
 import { handleTimerCancel } from '@netsim/core/simulation/events/handlers/handleTimerCancel';
+import { handlePhysicalCorruption } from '@netsim/core/simulation/events/handlers/physical/handlePhysicalCorruption';
+import { handlePhysicalRxEnd } from '@netsim/core/simulation/events/handlers/physical/handlePhysicalRxEnd';
+import { handlePhysicalTxEnd } from '@netsim/core/simulation/events/handlers/physical/handlePhysicalTxEnd';
+import { handlePhysicalTxStart } from '@netsim/core/simulation/events/handlers/physical/handlePhysicalTxStart';
 
 export interface SimulationConfig {
   seed: number;

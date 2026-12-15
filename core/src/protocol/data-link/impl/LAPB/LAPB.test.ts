@@ -23,8 +23,10 @@ import {
 } from '@netsim/core/protocol/data-link/impl/LAPB/LAPB.constants';
 import type { LapbFrame } from '@netsim/core/protocol/data-link/impl/LAPB/LAPB.frame';
 import { getLapbFrameLength } from '@netsim/core/protocol/data-link/impl/LAPB/LAPB.helpers';
-import type { LapbUpperBoundary } from '@netsim/core/protocol/data-link/impl/LAPB/LAPB.services';
-import type { Transmission } from '@netsim/core/protocol/physical/Transmission';
+import type {
+  LapbLowerBoundary,
+  LapbUpperBoundary,
+} from '@netsim/core/protocol/data-link/impl/LAPB/LAPB.services';
 import type {
   Protocol,
   Service,
@@ -59,9 +61,9 @@ import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 // timer recovery always retransmits rather than polling with RR; after a reset the outstanding I frames are sent
 // again under new numbers, since our packet layer has no recovery of its own
 //
-// The physical layer is simulation events: a frame goes out as a PHYSICAL_TX_START carrying a transmission, comes in
-// at the far end as an indication, and the line frees up when the transmission's line timer fires. The tests log what
-// each end does and run its line by firing those line timers, so they never schedule anything.
+// Each end's physical layer is a placeholder: a frame goes out as a request to it, the test hands the frame to the far
+// end as the physical layer's indication, and frees the line with the physical layer's confirm. The tests log what each
+// end does and run its line by confirming each frame, so they never schedule anything.
 
 const T1 = 100;
 const BUFFER_SIZE = 16;
@@ -72,8 +74,23 @@ const NETWORK = { id: 'network' } as unknown as Protocol<Service, LapbUpperBound
 interface End {
   node: StatefulNode;
   lapb: LAPB;
+  physical: Protocol<LapbLowerBoundary, Service>;
   other: End; // the end at the other side of the line
   log: RelativeSimulationEvent[]; // everything this end did since the last flush
+}
+
+// which end a physical layer placeholder belongs to
+const endsByPhysical = new Map<unknown, End>();
+
+// A frame an end asked its physical layer to send
+interface Transmission {
+  sender: LAPB;
+  receiver: LAPB;
+  source: StatefulNode;
+  destination: StatefulNode;
+  frame: LapbFrame;
+  length: number;
+  delay: number; // how long after the event the frame starts
 }
 
 // Two nodes on one line, each running LAPB. A has the lower id, so it is the DTE end
@@ -114,15 +131,23 @@ function makeLine({
       k,
     });
 
+    const physical = { id: `physical:${id}` } as unknown as Protocol<LapbLowerBoundary, Service>;
+
     lapb.above = NETWORK;
+    lapb.below = physical;
     // where LAPB finds its peer's instance until nodes hold the new protocols
     (node as unknown as { dataLinkProtocol: LAPB }).dataLinkProtocol = lapb;
 
-    return {
+    const end = {
       node,
       lapb,
+      physical,
       log: [],
     } as unknown as End;
+
+    endsByPhysical.set(physical, end);
+
+    return end;
   };
 
   const A = makeEnd(1);
@@ -159,7 +184,20 @@ function ofKind<K extends SimulationEventKind>(
 }
 
 function transmissionsOf(events: RelativeSimulationEvent[]): Transmission[] {
-  return ofKind(events, SIMULATION_EVENT.PHYSICAL_TX_START).map(({ data }) => data.transmission);
+  return ofKind(events, SIMULATION_EVENT.REQUEST).map(({ data, eta }) => {
+    const from = endsByPhysical.get(data.protocol)!;
+    const { data: frame, context } = data.request as LapbLowerBoundary['request'];
+
+    return {
+      sender: from.lapb,
+      receiver: from.other.lapb,
+      source: from.node,
+      destination: context.next,
+      frame,
+      length: context.length,
+      delay: eta,
+    };
+  });
 }
 
 function framesOf(events: RelativeSimulationEvent[]): LapbFrame[] {
@@ -220,9 +258,16 @@ function timeout(end: End, timerId: number): RelativeSimulationEvent[] {
   return run(end, end.lapb.onTimer(timerId));
 }
 
-// the line is free again after the transmission
+// the physical layer confirming the frame is off the line, which is free again
+function confirm(transmission: Transmission): RelativeSimulationEvent[] {
+  return transmission.sender.onConfirm({
+    data: transmission.frame,
+    context: { next: transmission.destination },
+  });
+}
+
 function clear(end: End, transmission: Transmission): RelativeSimulationEvent[] {
-  return run(end, end.lapb.onTimer(transmission.lineTimerId));
+  return run(end, confirm(transmission));
 }
 
 // Runs a full-duplex line from one end until it has nothing more to send: takes what the end did since the last
@@ -243,7 +288,7 @@ function flush(from: End, _to: End) {
 
     transmissions.push(current);
 
-    const step = from.lapb.onTimer(current.lineTimerId);
+    const step = confirm(current);
 
     actions.push(...step);
     [current] = transmissionsOf(step).filter(({ sender }) => sender === from.lapb);
@@ -407,7 +452,7 @@ describe('LAPB', () => {
       }
     });
 
-    it('should send intact frames from this end to the next hop', () => {
+    it('should hand its frames to its own physical layer, addressed to the next hop', () => {
       const { A, B } = makeLine();
 
       const [transmission] = open(A, B, [makePacket()]).sent.transmissions;
@@ -417,7 +462,6 @@ describe('LAPB', () => {
         receiver: B.lapb,
         source: A.node,
         destination: B.node,
-        corrupted: false,
       });
     });
   });
@@ -1254,19 +1298,6 @@ describe('LAPB', () => {
       expect(isBusy(A, B)).toBe(false);
     });
 
-    it('should ignore a line timer it does not know, or one that already fired', () => {
-      const { A, B, isBusy } = makeLine();
-
-      const [sabm] = transmissionsOf(sendAll(A, B, [makePacket()]));
-
-      clear(A, sabm);
-      sendAll(A, B, [makePacket()]); // still setting up, so nothing goes out
-
-      expect(clear(A, sabm)).toEqual([]);
-      expect(A.lapb.onTimer(42)).toEqual([]);
-      expect(isBusy(A, B)).toBe(false);
-    });
-
     it('should let both directions send at once on a full-duplex line', () => {
       const { A, B } = makeLine();
 
@@ -1291,14 +1322,14 @@ describe('LAPB', () => {
 
         receive(B, sabm.frame as LapbFrame); // B owes a UA, but the line is A's
 
-        const [handover] = ofKind(clear(A, sabm), SIMULATION_EVENT.PHYSICAL_TX_START);
+        const [handover] = transmissionsOf(clear(A, sabm));
 
-        expect(handover.data.transmission).toMatchObject({
+        expect(handover).toMatchObject({
           sender: B.lapb,
           source: B.node,
           frame: { type: LAPB_FRAME.UA },
         });
-        expect(handover.eta).toBe(TURNAROUND_DELAY);
+        expect(handover.delay).toBe(TURNAROUND_DELAY);
       });
 
       it('should run T1 for the other end when its frame goes out on a handover', () => {

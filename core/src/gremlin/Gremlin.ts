@@ -1,4 +1,4 @@
-import type { Transmission } from '@netsim/core/protocol/physical/Transmission';
+import type { Transmission } from '@netsim/core/protocol/physical/impl/SimulationPhysicalProtocol/SimulationPhysicalProtocol.transmission';
 import { Random } from 'random';
 
 export class Gremlin {

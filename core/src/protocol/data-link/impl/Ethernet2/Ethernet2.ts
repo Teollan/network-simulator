@@ -2,10 +2,11 @@ import { LINK_TYPE } from '@netsim/core/network/Link';
 import { ETHERNET2_MAX_PAYLOAD_LENGTH } from '@netsim/core/protocol/data-link/impl/Ethernet2/Ethernet2.constants';
 import type { Ethernet2Frame } from '@netsim/core/protocol/data-link/impl/Ethernet2/Ethernet2.frame';
 import { getEthernet2FrameLength } from '@netsim/core/protocol/data-link/impl/Ethernet2/Ethernet2.helpers';
-import type { Ethernet2UpperBoundary } from '@netsim/core/protocol/data-link/impl/Ethernet2/Ethernet2.services';
+import type {
+  Ethernet2LowerBoundary,
+  Ethernet2UpperBoundary,
+} from '@netsim/core/protocol/data-link/impl/Ethernet2/Ethernet2.services';
 import { LAYER } from '@netsim/core/protocol/Layer';
-import type { PhysicalService } from '@netsim/core/protocol/physical/Physical.services';
-import type { Transmission } from '@netsim/core/protocol/physical/Transmission';
 import type {
   Protocol,
   Service,
@@ -13,46 +14,35 @@ import type {
 import {
   PACKET_DROP_REASON,
   type RelativeSimulationEvent,
-  SIMULATION_EVENT,
 } from '@netsim/core/simulation/events/SimulationEvent';
 import {
   makeDropEvent,
   makeIndicationEvent,
+  makeRequestEvent,
 } from '@netsim/core/simulation/events/SimulationEvent.helpers';
 import { TURNAROUND_DELAY } from '@netsim/core/simulation/simulation.constants';
 import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 import { Queue } from '@netsim/core/util/Queue';
-import { Serial } from '@netsim/core/util/Serial';
 
 interface QueuedFrame {
   frame: Ethernet2Frame;
   length: number; // bytes, the whole frame
 }
 
-interface NextTransmission {
-  transmission: Transmission;
-  delay: number;
-}
-
 // TODO: implement CSMA/CD backoff
-// TODO: move TX/RX to Physical layer
 // Ethernet II (DIX) framing: best effort, a frame failing the FCS check is dropped silently and never retransmitted.
 // Queues one buffer per outgoing line and takes turns on half-duplex lines, deferring to a busy line instead of
 // colliding (no CSMA/CD backoff)
-export class Ethernet2 implements Protocol<Ethernet2UpperBoundary, PhysicalService<Ethernet2Frame>> {
+export class Ethernet2 implements Protocol<Ethernet2UpperBoundary, Ethernet2LowerBoundary> {
   readonly id = 'data_link::ethernet2';
   readonly layer = LAYER.DATA_LINK;
 
   above: Protocol<Service, Ethernet2UpperBoundary> | null = null;
-  below: Protocol<PhysicalService<Ethernet2Frame>, Service> | null = null; // stays empty: see PhysicalService
+  below: Protocol<Ethernet2LowerBoundary, Service> | null = null;
 
   private readonly host: StatefulNode;
 
   private buffers = new Map<StatefulNode, Queue<QueuedFrame>>(); // one per outgoing line, by peer
-
-  // each transmission names a timer of its sender's, fired once the line is free for the sender's next frame
-  private readonly lineTimers = new Serial();
-  private readonly linesByTimerId = new Map<number, StatefulNode>();
 
   constructor(host: StatefulNode) {
     this.host = host;
@@ -83,7 +73,7 @@ export class Ethernet2 implements Protocol<Ethernet2UpperBoundary, PhysicalServi
     return this.pump(next, true);
   }
 
-  onIndication({ data: frame, context }: PhysicalService<Ethernet2Frame>['indication']): RelativeSimulationEvent[] {
+  onIndication({ data: frame, context }: Ethernet2LowerBoundary['indication']): RelativeSimulationEvent[] {
     if (context.corrupted) {
       return [makeDropEvent(this, frame.data, PACKET_DROP_REASON.CORRUPTED)];
     }
@@ -98,28 +88,34 @@ export class Ethernet2 implements Protocol<Ethernet2UpperBoundary, PhysicalServi
     })];
   }
 
-  // the line to a peer is free again
-  onTimer(timerId: number): RelativeSimulationEvent[] {
-    const peer = this.linesByTimerId.get(timerId);
-
-    if (!peer) {
-      return [];
-    }
-
-    this.linesByTimerId.delete(timerId);
-
-    return this.pump(peer, false);
+  onConfirm({ context }: Ethernet2LowerBoundary['confirm']): RelativeSimulationEvent[] {
+    return this.pump(context.next, false);
   }
 
   getQueueLength(peer: StatefulNode): number {
     return this.bufferTo(peer).length;
   }
 
-  // the next frame for the line to the peer, for when the peer's end takes its turn on a half-duplex line
-  takeNextTransmissionTo(peer: StatefulNode): Transmission | null {
+  // asks this end's physical layer to send the next frame for the line to the peer, also when the peer's end
+  // hands it the turn on a half-duplex line; null if nothing is waiting
+  transmitNextTo(peer: StatefulNode, delay: number): RelativeSimulationEvent | null {
     const next = this.bufferTo(peer).pop();
 
-    return next ? this.transmissionOf(next) : null;
+    if (!next) {
+      return null;
+    }
+
+    if (!this.below) {
+      throw Error('Ethernet II protocol is not connected to a physical layer!');
+    }
+
+    return makeRequestEvent(this.below, {
+      data: next.frame,
+      context: {
+        next: peer,
+        length: next.length,
+      },
+    }, delay);
   }
 
   private pump(peer: StatefulNode, listenBeforeTalk: boolean): RelativeSimulationEvent[] {
@@ -144,56 +140,17 @@ export class Ethernet2 implements Protocol<Ethernet2UpperBoundary, PhysicalServi
 
     link.isBusy = true;
 
-    return [{
-      kind: SIMULATION_EVENT.PHYSICAL_TX_START,
-      data: { transmission: next.transmission },
-      eta: next.delay,
-    }];
+    return [next];
   }
 
-  private pickSameDirection(peer: StatefulNode): NextTransmission | null {
-    const transmission = this.takeNextTransmissionTo(peer);
-
-    if (!transmission) {
-      return null;
-    }
-
-    return {
-      transmission,
-      delay: 0,
-    };
+  private pickSameDirection(peer: StatefulNode): RelativeSimulationEvent | null {
+    return this.transmitNextTo(peer, 0);
   }
 
   // Turn-taking: the other side goes first if it has frames waiting,
   // paying the turnaround for both ends to switch between transmit and receive
-  private pickHalfDuplexHandover(peer: StatefulNode): NextTransmission | null {
-    const oppositeDirection = this.peerOf(peer).takeNextTransmissionTo(this.host);
-
-    if (oppositeDirection) {
-      return {
-        transmission: oppositeDirection,
-        delay: TURNAROUND_DELAY,
-      };
-    }
-
-    return this.pickSameDirection(peer);
-  }
-
-  private transmissionOf({ frame, length }: QueuedFrame): Transmission {
-    const lineTimerId = this.lineTimers.next();
-
-    this.linesByTimerId.set(lineTimerId, frame.destination);
-
-    return {
-      sender: this,
-      receiver: this.peerOf(frame.destination),
-      source: frame.source,
-      destination: frame.destination,
-      frame,
-      length,
-      lineTimerId,
-      corrupted: false,
-    };
+  private pickHalfDuplexHandover(peer: StatefulNode): RelativeSimulationEvent | null {
+    return this.peerOf(peer).transmitNextTo(this.host, TURNAROUND_DELAY) ?? this.pickSameDirection(peer);
   }
 
   // One stack per simulation, so the peer runs Ethernet II too.

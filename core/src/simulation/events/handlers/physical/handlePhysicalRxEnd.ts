@@ -4,9 +4,10 @@ import type {
   SimulationEvent,
 } from '@netsim/core/simulation/events/SimulationEvent';
 import {
+  makeConfirmEvent,
   makeIndicationEvent,
-  makeTimerEvent,
 } from '@netsim/core/simulation/events/SimulationEvent.helpers';
+import { physicalProtocolOf } from '@netsim/core/simulation/events/handlers/physical/physicalProtocolOf';
 import type { Simulation } from '@netsim/core/simulation/Simulation';
 
 export function handlePhysicalRxEnd(
@@ -14,11 +15,11 @@ export function handlePhysicalRxEnd(
   simulation: Simulation,
 ) {
   const { transmission } = event.data;
-  const { sender, receiver, source, destination, frame, length, corrupted, lineTimerId } = transmission;
+  const { sender, source, destination, frame, length, corrupted } = transmission;
 
   const link = source.getLinkTo(destination);
 
-  simulation.schedule(makeIndicationEvent(receiver, {
+  simulation.schedule(makeIndicationEvent(physicalProtocolOf(destination), {
     data: frame,
     context: {
       previous: source,
@@ -29,6 +30,9 @@ export function handlePhysicalRxEnd(
 
   // A half-duplex line is free only once the signal has cleared it
   if (link.type === LINK_TYPE.HALF_DUPLEX) {
-    simulation.schedule(makeTimerEvent(sender, lineTimerId, 0));
+    simulation.schedule(makeConfirmEvent(sender, {
+      data: frame,
+      context: { next: destination },
+    }));
   }
 }

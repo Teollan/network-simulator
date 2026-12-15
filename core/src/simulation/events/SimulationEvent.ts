@@ -1,5 +1,5 @@
 import type { DataLinkData } from '@netsim/core/protocol/data-link/DataLinkData';
-import type { Transmission } from '@netsim/core/protocol/physical/Transmission';
+import type { Transmission } from '@netsim/core/protocol/physical/impl/SimulationPhysicalProtocol/SimulationPhysicalProtocol.transmission';
 import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 import type { TrafficGenerator } from '@netsim/core/traffic/generator/TrafficGenerator';
 import type {

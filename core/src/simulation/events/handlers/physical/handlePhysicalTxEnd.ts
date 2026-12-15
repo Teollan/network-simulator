@@ -3,7 +3,7 @@ import {
   SIMULATION_EVENT,
   type SimulationEvent,
 } from '@netsim/core/simulation/events/SimulationEvent';
-import { makeTimerEvent } from '@netsim/core/simulation/events/SimulationEvent.helpers';
+import { makeConfirmEvent } from '@netsim/core/simulation/events/SimulationEvent.helpers';
 import type { Simulation } from '@netsim/core/simulation/Simulation';
 import { PROPAGATION_DELAY_BY_MEDIUM } from '@netsim/core/simulation/simulation.constants';
 
@@ -12,13 +12,16 @@ export function handlePhysicalTxEnd(
   simulation: Simulation,
 ) {
   const { transmission } = event.data;
-  const { sender, source, destination, lineTimerId } = transmission;
+  const { sender, source, destination, frame } = transmission;
 
   const link = source.getLinkTo(destination);
 
   // A full-duplex direction is free as soon as the last bit is on the wire
   if (link.type === LINK_TYPE.FULL_DUPLEX) {
-    simulation.schedule(makeTimerEvent(sender, lineTimerId, 0));
+    simulation.schedule(makeConfirmEvent(sender, {
+      data: frame,
+      context: { next: destination },
+    }));
   }
 
   if (simulation.gremlin.rollForCorruption(transmission)) {
