@@ -4,7 +4,7 @@ import {
   SIMULATION_EVENT,
   type SimulationEvent,
 } from '@netsim/core/simulation/events/SimulationEvent';
-import { notNull } from '@netsim/core/util/functional';
+import { exists } from '@netsim/core/util/functional';
 
 export interface FrameInFlight {
   id: string;
@@ -45,7 +45,7 @@ export class Timeline {
       }
 
       return [txStartEvent, rxEndEvent] as const;
-    }).filter(notNull);
+    }).filter(exists);
 
     this.corruptionTimeByTransmission = new Map(
       this.trace

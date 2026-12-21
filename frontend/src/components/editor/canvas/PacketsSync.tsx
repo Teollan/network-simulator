@@ -12,30 +12,29 @@ import { usePlaybackClockStore } from '@netsim/frontend/stores/usePlaybackClockS
 import { usePlaybackStore } from '@netsim/frontend/stores/usePlaybackStore';
 
 interface PacketsSyncProps {
-  setEdges: Dispatch<SetStateAction<Edge[]>>;
+  setEdges: Dispatch<SetStateAction<Edge<FloatingEdgeData>[]>>;
 }
 
-// a leaf that re-renders on every animation frame,
-// so the rest of the canvas doesn't have to
 export const PacketsSync = ({ setEdges }: PacketsSyncProps) => {
   const { time } = usePlaybackClockStore();
   const { timeline } = usePlaybackStore();
 
   useEffect(() => {
-    const framesInFlightByLinkId = timeline?.snapshotAt(time).framesInFlightByLinkId;
+    const snapshot = timeline?.snapshotAt(time);
+    const frames = snapshot?.framesInFlightByLinkId;
 
     setEdges((edges) => edges.map((edge) => {
-      const previousPackets = (edge.data as FloatingEdgeData | undefined)?.packets ?? [];
-      const framesInFlight = framesInFlightByLinkId?.get(Number(edge.id)) ?? [];
+      const previousPackets = edge.data?.packets ?? [];
+      const framesInFlight = frames?.get(Number(edge.id)) ?? [];
 
-      // keeps the same edge object, so React Flow skips re-rendering idle edges
       if (!previousPackets.length && !framesInFlight.length) {
         return edge;
       }
 
       const packets = framesInFlight.map<EdgePacket>(({ id, transmission, progress, isCorrupted }) => ({
         id,
-        progress: transmission.source.id === Number(edge.source) ? progress : 1 - progress,
+        sourceId: transmission.source.id.toString(),
+        progress,
         isCorrupted,
       }));
 
@@ -45,9 +44,9 @@ export const PacketsSync = ({ setEdges }: PacketsSyncProps) => {
           ...edge.data,
           packets,
         },
-      };
+      } as Edge<FloatingEdgeData>;
     }));
-  }, [time, timeline, setEdges]);
+  }, [setEdges, timeline, time]);
 
   return null;
 };

@@ -1,3 +1,3 @@
-export const EDGE_TYPE = {
-  GROUND_CONNECTION: 'ground-connection',
+export const EDGE = {
+  DEFAULT: 'default',
 } as const;

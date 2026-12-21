@@ -6,7 +6,7 @@ import type {
 import { getNodeCenter } from '@netsim/frontend/components/editor/canvas/edge/getNodeCenter';
 import { NODE_TYPE } from '@netsim/frontend/components/editor/canvas/node/node.constants';
 
-export interface OutlineSegment {
+export interface Segment {
   start: XYPosition;
   end: XYPosition;
 }
@@ -32,7 +32,7 @@ const getOutlineDistance = (node: InternalNode<Node>, direction: XYPosition): nu
 export const getOutlineSegment = (
   sourceNode: InternalNode<Node>,
   targetNode: InternalNode<Node>,
-): OutlineSegment | null => {
+): Segment | null => {
   const sourceCenter = getNodeCenter(sourceNode);
   const targetCenter = getNodeCenter(targetNode);
 

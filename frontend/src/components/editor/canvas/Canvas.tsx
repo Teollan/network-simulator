@@ -17,16 +17,17 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { LoaderCircle } from 'lucide-react';
-import FloatingEdge from '@netsim/frontend/components/editor/canvas/edge/FloatingEdge';
+import { FloatingEdge } from '@netsim/frontend/components/editor/canvas/edge/FloatingEdge';
 import { networkNodeToFlowNode } from '@netsim/frontend/modules/graph/model/networkNodeToFlowNode';
-import { networkLinkToFlowEdge } from '@netsim/frontend/modules/graph/model/networkLinkToFlowEdge';
-import { EDGE_TYPE } from '@netsim/frontend/components/editor/canvas/edge/edge.constants';
+import { linkToEdge } from '@netsim/frontend/modules/graph/model/linkToEdge';
+import { EDGE } from '@netsim/frontend/components/editor/canvas/edge/edge.constants';
 import { useNetworkStore } from '@netsim/frontend/stores/useNetworkStore';
 import { NODE_TYPES } from '@netsim/frontend/components/editor/canvas/node/node.constants';
 import { PacketsSync } from '@netsim/frontend/components/editor/canvas/PacketsSync';
+import type { FloatingEdgeData } from '@netsim/frontend/components/editor/canvas/edge/edge.types';
 
 const EDGE_TYPES = {
-  [EDGE_TYPE.GROUND_CONNECTION]: FloatingEdge,
+  [EDGE.DEFAULT]: FloatingEdge,
 };
 
 const CanvasFlow = () => {
@@ -34,10 +35,10 @@ const CanvasFlow = () => {
   const { fitView } = useReactFlow();
 
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
-  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge<FloatingEdgeData>>([]);
 
   const onConnect = useCallback((connection: Connection) => (
-    setEdges((eds) => addEdge(connection, eds))
+    setEdges((edge) => addEdge(connection, edge))
   ), [setEdges]);
 
   useEffect(() => {
@@ -56,7 +57,7 @@ const CanvasFlow = () => {
       return networkNodeToFlowNode(node, position);
     }));
 
-    setEdges(network.getLinks().map(networkLinkToFlowEdge));
+    setEdges(network.getLinks().map(linkToEdge));
 
     fitView();
   }, [networkLayout, setNodes, setEdges, fitView]);
