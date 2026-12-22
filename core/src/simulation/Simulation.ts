@@ -1,4 +1,4 @@
-import type { Network } from '@netsim/core/network/Network';
+import type { Topology } from '@netsim/core/network/Topology';
 import {
   byTimeAndSerial,
   SIMULATION_EVENT,
@@ -29,7 +29,7 @@ import { handlePhysicalTxStart } from '@netsim/core/simulation/events/handlers/p
 
 export interface SimulationConfig {
   seed: number;
-  network: Network;
+  network: Topology;
   stack: ProtocolStackFactory;
   traffic: TrafficConfig; // TODO: DI it properly
   observers?: SimulationObserver[];

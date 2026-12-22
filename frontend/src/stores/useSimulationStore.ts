@@ -16,7 +16,7 @@ import { getRandomSeed } from '@netsim/core/random/getRandomSeed';
 import { DropReporter } from '@netsim/core/reporting/impls/DropReporter/DropReporter';
 import { TraceReporter } from '@netsim/core/reporting/impls/TraceReporter/TraceReporter';
 import { TrafficReporter } from '@netsim/core/reporting/impls/TrafficReporter/TrafficReporter';
-import { useNetworkStore } from '@netsim/frontend/stores/useNetworkStore';
+import { useTopologyStore } from '@netsim/frontend/stores/useTopologyStore';
 import { useTraceStore } from '@netsim/frontend/stores/useTraceStore';
 import { useTrafficStore } from '@netsim/frontend/stores/useTrafficStore';
 import { pick } from '@netsim/core/util/functional';
@@ -46,13 +46,13 @@ export const useSimulationStore = create<SimulationStore>()((set, get) => ({
   })),
 
   runSimulation: () => {
-    const { networkLayout } = useNetworkStore.getState();
+    const { layout } = useTopologyStore.getState();
 
-    if (!networkLayout) {
+    if (!layout) {
       return;
     }
 
-    const { network } = networkLayout;
+    const { topology } = layout;
     const {
       seed = getRandomSeed(),
       stackId,
@@ -74,7 +74,7 @@ export const useSimulationStore = create<SimulationStore>()((set, get) => ({
 
     const simulation = new Simulation({
       seed,
-      network,
+      network: topology,
       stack: makeProtocolStack({
         stack: stackId,
         mtu: maxPacketSize,

@@ -26,7 +26,7 @@ import {
   type TopologyBuilderAction,
 } from '@netsim/core/network/builder/TopologySpec';
 import { NODE_TYPE } from '@netsim/core/network/node/Node.constants';
-import { useNetworkStore } from '@netsim/frontend/stores/useNetworkStore';
+import { useTopologyStore } from '@netsim/frontend/stores/useTopologyStore';
 
 const networkFormSchema = z.object({
   seed: z.int('Must be a whole number').nonnegative('Must not be negative').optional(),
@@ -44,7 +44,7 @@ const regionLabelsOf = (actions: TopologyBuilderAction[]): string[] => actions.f
 export const TopologyTab = () => {
   const {
     spec,
-    networkLayout,
+    layout,
     isGenerating,
     setSpec,
     addAction,
@@ -52,16 +52,15 @@ export const TopologyTab = () => {
     removeAction,
     moveAction,
     resetActions,
-    generateNetwork,
-  } = useNetworkStore();
+    generateTopology,
+  } = useTopologyStore();
 
   const [dialogTarget, setDialogTarget] = useState<DialogTarget>(null);
-  // INFO: kept apart from the target, so the dialog keeps its content while it animates out
   const [lastTarget, setLastTarget] = useState<number | 'new'>('new');
 
   const regions = regionLabelsOf(spec.actions);
   const editedAction = lastTarget === 'new' ? null : spec.actions.at(lastTarget) ?? null;
-  // INFO: a region being edited may keep its own label
+
   const takenRegions = regionLabelsOf(spec.actions.filter((action) => action !== editedAction));
 
   const openDialog = (target: number | 'new') => {
@@ -91,13 +90,13 @@ export const TopologyTab = () => {
 
   const onSubmit = ({ seed }: NetworkForm) => {
     setSpec({ seed });
-    void generateNetwork();
+    void generateTopology();
   };
 
-  const nodes = networkLayout?.network.getNodes() ?? [];
+  const nodes = layout?.topology.getNodes() ?? [];
   const routerCount = nodes.filter(({ type }) => type === NODE_TYPE.ROUTER).length;
   const workstationCount = nodes.filter(({ type }) => type === NODE_TYPE.WORKSTATION).length;
-  const linkCount = networkLayout?.network.getLinks().length ?? 0;
+  const linkCount = layout?.topology.getLinks().length ?? 0;
   const actualDegree = nodes.length ? (2 * linkCount) / nodes.length : 0;
 
   return (
@@ -206,9 +205,9 @@ export const TopologyTab = () => {
         {`${routerCount} routers · ${workstationCount} workstations · ${linkCount} links · degree ${actualDegree.toFixed(2)}`}
       </p>
 
-      {networkLayout && (
+      {layout && (
         <p className="text-xs text-muted-foreground">
-          {`seed ${networkLayout.seed}`}
+          {`seed ${layout.seed}`}
         </p>
       )}
     </AsideSection>

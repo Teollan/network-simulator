@@ -7,7 +7,7 @@ import {
   LINK_TYPE,
   type LinkType,
 } from '@netsim/core/network/Link';
-import { Network } from '@netsim/core/network/Network';
+import { Topology } from '@netsim/core/network/Topology';
 import { TopologyBuilder } from '@netsim/core/network/builder/TopologyBuilder';
 import { DEFAULT_TOPOLOGY_SPEC } from '@netsim/core/network/network.constants';
 import { NODE_TYPE } from '@netsim/core/network/node/Node.constants';
@@ -86,7 +86,7 @@ const makeDiamond = ({
   abType?: LinkType;
   withWorkstation?: boolean;
 } = {}) => {
-  const network = new Network();
+  const network = new Topology();
   const region = network.createRegion({ label: 'R' });
 
   const [a, b, c, d] = network.createManyNodes(['A', 'B', 'C', 'D'].map((label) => ({
@@ -202,7 +202,7 @@ describe('LocalAdaptiveRP: routing tables', () => {
 
   // Triangle: the cheapest path A -> B -> C (1 + 1) is longer than the direct line (10)
   it('should prefer a cheaper path over a direct line', () => {
-    const network = new Network();
+    const network = new Topology();
     const region = network.createRegion({ label: 'R' });
 
     const [a, b, c] = network.createManyNodes(['A', 'B', 'C'].map((label) => ({
@@ -252,7 +252,7 @@ describe('LocalAdaptiveRP: routing tables', () => {
   });
 
   it('should count every hop the same under the hop metric', () => {
-    const network = new Network();
+    const network = new Topology();
     const region = network.createRegion({ label: 'R' });
 
     const [a, b, c] = network.createManyNodes(['A', 'B', 'C'].map((label) => ({
@@ -395,7 +395,7 @@ describe('LocalAdaptiveRP: next hop', () => {
   });
 
   it('should send a packet back from a dead end', () => {
-    const network = new Network();
+    const network = new Topology();
     const region = network.createRegion({ label: 'R' });
 
     const [a, b] = network.createManyNodes(['A', 'B'].map((label) => ({
@@ -433,7 +433,7 @@ describe('LocalAdaptiveRP: on the default topology', () => {
     trace.filter((event): event is Extract<SimulationEvent, { kind: K }> => event.kind === kind)
   );
 
-  const getWorkstationIds = (network: Network) => (
+  const getWorkstationIds = (network: Topology) => (
     network.getNodes().filter((node) => node.type === NODE_TYPE.WORKSTATION).map(({ id }) => id)
   );
 

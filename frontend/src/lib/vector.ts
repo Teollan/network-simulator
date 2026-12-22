@@ -3,6 +3,13 @@ export interface Vector {
   y: number;
 }
 
+export function zero(): Vector {
+  return {
+    x: 0,
+    y: 0,
+  };
+};
+
 export function add(v1: Vector, v2: Vector): Vector {
   return {
     x: v1.x + v2.x,

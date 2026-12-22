@@ -1,4 +1,4 @@
-import { Network } from '@netsim/core/network/Network';
+import { Topology } from '@netsim/core/network/Topology';
 import { NODE_TYPE } from '@netsim/core/network/node/Node.constants';
 import { makeProtocolStack } from '@netsim/core/protocol/makeProtocolStack';
 import { IPV4_HEADER_LENGTH } from '@netsim/core/protocol/network/impl/IPv4/IPv4.constants';
@@ -32,7 +32,7 @@ export interface RunOptions {
 
 // A -> B over one line, a single message at t = 0
 export const runSingleLink = ({ stack, size, bitErrorRate = 0, observers }: RunOptions) => {
-  const network = new Network();
+  const network = new Topology();
   const region = network.createRegion({ label: 'R' });
 
   const [a, b] = network.createManyNodes(['A', 'B'].map((label) => ({

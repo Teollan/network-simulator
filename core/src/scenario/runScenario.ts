@@ -1,4 +1,4 @@
-import type { Network } from '@netsim/core/network/Network';
+import type { Topology } from '@netsim/core/network/Topology';
 import { TopologyBuilder } from '@netsim/core/network/builder/TopologyBuilder';
 import { makeProtocolStack } from '@netsim/core/protocol/makeProtocolStack';
 import {
@@ -28,7 +28,7 @@ export interface ScenarioResult {
   drops: DropReport;
 }
 
-export function buildScenarioNetwork({ seed, topology }: Scenario): Network {
+export function buildScenarioNetwork({ seed, topology }: Scenario): Topology {
   return new TopologyBuilder(topology.seed ?? seed).build(topology);
 }
 

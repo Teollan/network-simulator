@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Network } from '@netsim/core/network/Network';
+import type { Topology } from '@netsim/core/network/Topology';
 import { NODE_TYPE } from '@netsim/core/network/node/Node.constants';
 import type { TrafficGeneratorConfig } from '@netsim/core/traffic/generator/generator.typedefs';
 import { Serial } from '@netsim/core/util/Serial';
@@ -16,7 +16,7 @@ interface TrafficStore {
   addGenerator: (config: TrafficGeneratorConfig) => void;
   updateGenerator: (id: number, config: TrafficGeneratorConfig) => void;
   removeGenerator: (id: number) => void;
-  pruneGenerators: (network: Network) => void;
+  pruneGenerators: (network: Topology) => void;
 }
 
 const entriesSerial = new Serial();

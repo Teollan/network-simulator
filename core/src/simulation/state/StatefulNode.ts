@@ -13,7 +13,7 @@ interface DataByDestination {
 export class StatefulNode implements Node {
   readonly id: number;
   readonly label: string;
-  readonly regionId: number;
+  readonly regionId: number | null;
   readonly type: NodeType;
   readonly bufferSize: BufferSize;
 

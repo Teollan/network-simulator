@@ -7,6 +7,6 @@ export interface Node {
   id: number;
   label: string;
   type: NodeType;
-  regionId: number;
+  regionId: number | null;
   bufferSize: BufferSize;
 }

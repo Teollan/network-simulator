@@ -11,7 +11,7 @@ import { Accordion } from '@netsim/frontend/components/ui/Accordion';
 import { Button } from '@netsim/frontend/components/ui/Button';
 import { NODE_TYPE } from '@netsim/core/network/node/Node.constants';
 import type { TrafficGeneratorConfig } from '@netsim/core/traffic/generator/generator.typedefs';
-import { useNetworkStore } from '@netsim/frontend/stores/useNetworkStore';
+import { useTopologyStore } from '@netsim/frontend/stores/useTopologyStore';
 import {
   useTrafficStore,
   type TrafficGeneratorEntry,
@@ -20,7 +20,8 @@ import {
 type DialogTarget = TrafficGeneratorEntry | 'new' | null;
 
 export const TrafficTab = () => {
-  const { networkLayout } = useNetworkStore();
+  const { layout } = useTopologyStore();
+
   const {
     generators,
     addGenerator,
@@ -31,7 +32,7 @@ export const TrafficTab = () => {
   const [dialogTarget, setDialogTarget] = useState<DialogTarget>(null);
   const [lastTarget, setLastTarget] = useState<TrafficGeneratorEntry | 'new'>('new');
 
-  const workstations = networkLayout?.network.getNodes({ type: NODE_TYPE.WORKSTATION }) ?? [];
+  const workstations = layout?.topology.getNodes({ type: NODE_TYPE.WORKSTATION }) ?? [];
   const labelById = new Map(workstations.map(({
     id,
     label,

@@ -31,7 +31,7 @@ import {
   simulationConfigSchema,
   type SimulationConfig,
 } from '@netsim/core/simulation/simulationConfig.schema';
-import { useNetworkStore } from '@netsim/frontend/stores/useNetworkStore';
+import { useTopologyStore } from '@netsim/frontend/stores/useTopologyStore';
 import { useSimulationStore } from '@netsim/frontend/stores/useSimulationStore';
 import { DEFAULT_RETRANSMISSION_TIMEOUT } from '@netsim/core/simulation/simulation.constants';
 
@@ -45,7 +45,7 @@ export const SimulationTab = () => {
     runSimulation,
   } = useSimulationStore();
 
-  const { networkLayout } = useNetworkStore();
+  const { layout: networkLayout } = useTopologyStore();
 
   const {
     control,

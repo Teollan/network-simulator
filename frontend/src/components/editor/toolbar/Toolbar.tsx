@@ -18,16 +18,16 @@ import {
   SelectValue,
 } from '@netsim/frontend/components/ui/Select';
 import { Separator } from '@netsim/frontend/components/ui/Separator';
-import { useNetworkStore } from '@netsim/frontend/stores/useNetworkStore';
+import { useTopologyStore } from '@netsim/frontend/stores/useTopologyStore';
 import { usePlaybackStore } from '@netsim/frontend/stores/usePlaybackStore';
 import { useSimulationStore } from '@netsim/frontend/stores/useSimulationStore';
 
 export const Toolbar = () => {
   const {
-    networkLayout,
-    generateNetwork,
+    layout,
+    generateTopology,
     isGenerating,
-  } = useNetworkStore();
+  } = useTopologyStore();
 
   const { runSimulation } = useSimulationStore();
 
@@ -50,7 +50,7 @@ export const Toolbar = () => {
       <Button
         variant="outline"
         size="sm"
-        onClick={generateNetwork}
+        onClick={generateTopology}
         disabled={isGenerating}
       >
         <RefreshCw />
@@ -60,7 +60,7 @@ export const Toolbar = () => {
       <Button
         size="sm"
         onClick={runSimulation}
-        disabled={!networkLayout}
+        disabled={!layout}
       >
         <Zap />
         Run

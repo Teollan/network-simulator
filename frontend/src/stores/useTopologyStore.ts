@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { toast } from 'sonner';
-import type { Network } from '@netsim/core/network/Network';
+import { Topology } from '@netsim/core/network/Topology';
 import { DEFAULT_TOPOLOGY_SPEC } from '@netsim/core/network/network.constants';
 import {
   layoutNetwork,
@@ -14,16 +14,25 @@ import type {
   TopologySpec,
 } from '@netsim/core/network/builder/TopologySpec';
 import { getRandomSeed } from '@netsim/core/random/getRandomSeed';
+import type { Vector } from '@netsim/frontend/lib/vector';
+import type {
+  CreateLinkFields,
+  UpdateLinkFields,
+} from '@netsim/core/network/Link';
+import type {
+  CreateNodeFields,
+  UpdateNodeFields,
+} from '@netsim/core/network/node/Node.typedefs';
 
-interface NetworkLayout {
-  network: Network;
+interface Layout {
+  topology: Topology;
   positions: LayoutPositions;
   seed: number;
 }
 
-interface NetworkStore {
+interface TopologyStore {
   spec: TopologySpec;
-  networkLayout: NetworkLayout | null;
+  layout: Layout | null;
   isGenerating: boolean;
 
   setSpec: (spec: Partial<TopologySpec>) => void;
@@ -32,12 +41,20 @@ interface NetworkStore {
   removeAction: (idx: number) => void;
   moveAction: (idx: number, offset: number) => void;
   resetActions: () => void;
-  generateNetwork: () => Promise<void>;
+  generateTopology: () => Promise<void>;
+
+  addNode: (node: CreateNodeFields, at: Vector) => void;
+  editNode: (node: UpdateNodeFields) => void;
+  deleteNode: (id: number) => void;
+
+  addLink: (link: CreateLinkFields) => void;
+  editLink: (link: UpdateLinkFields) => void;
+  deleteLink: (id: number) => void;
 }
 
-export const useNetworkStore = create<NetworkStore>()((set, get) => ({
+export const useTopologyStore = create<TopologyStore>()((set, get) => ({
   spec: DEFAULT_TOPOLOGY_SPEC,
-  networkLayout: null,
+  layout: null,
   isGenerating: false,
 
   setSpec: (spec) => set((state) => ({
@@ -94,7 +111,7 @@ export const useNetworkStore = create<NetworkStore>()((set, get) => ({
     },
   })),
 
-  generateNetwork: async () => {
+  generateTopology: async () => {
     const {
       isGenerating,
       spec,
@@ -112,8 +129,8 @@ export const useNetworkStore = create<NetworkStore>()((set, get) => ({
       const positions = await layoutNetwork(network);
 
       set({
-        networkLayout: {
-          network,
+        layout: {
+          topology: network,
           positions,
           seed,
         },
@@ -132,6 +149,110 @@ export const useNetworkStore = create<NetworkStore>()((set, get) => ({
       set({ isGenerating: false });
     }
   },
+
+  addNode: (node, at) => {
+    const { layout } = get();
+
+    if (!layout) {
+      const topology = new Topology();
+      const created = topology.createNode(node);
+
+      const positions = new Map([[created.id, at]]);
+
+      set({
+        layout: {
+          topology,
+          positions,
+          seed: getRandomSeed(),
+        },
+      });
+
+      return;
+    }
+
+    const created = layout.topology.createNode(node);
+
+    layout.positions.set(created.id, at);
+
+    set({
+      layout: { ...layout },
+    });
+  },
+
+  editNode: (node) => {
+    const { layout } = get();
+
+    if (!layout) {
+      throw new Error('Cannot edit node without a topology');
+    }
+
+    layout.topology.updateNode(node);
+
+    set({
+      layout: { ...layout },
+    });
+
+    useTrafficStore.getState().pruneGenerators(layout.topology);
+  },
+
+  deleteNode: (id) => {
+    const { layout } = get();
+
+    if (!layout) {
+      throw new Error('Cannot delete node without a topology');
+    }
+
+    layout.topology.deleteNode(id);
+    layout.positions.delete(id);
+
+    set({
+      layout: { ...layout },
+    });
+
+    useTrafficStore.getState().pruneGenerators(layout.topology);
+  },
+
+  addLink: (link) => {
+    const { layout } = get();
+
+    if (!layout) {
+      throw new Error('Cannot add link without a topology');
+    }
+
+    layout.topology.createLink(link);
+
+    set({
+      layout: { ...layout },
+    });
+  },
+
+  editLink: (link) => {
+    const { layout } = get();
+
+    if (!layout) {
+      throw new Error('Cannot edit link without a topology');
+    }
+
+    layout.topology.updateLink(link);
+
+    set({
+      layout: { ...layout },
+    });
+  },
+
+  deleteLink: (id) => {
+    const { layout } = get();
+
+    if (!layout) {
+      throw new Error('Cannot delete link without a topology');
+    }
+
+    layout.topology.deleteLink(id);
+
+    set({
+      layout: { ...layout },
+    });
+  },
 }));
 
-void useNetworkStore.getState().generateNetwork();
+void useTopologyStore.getState().generateTopology();

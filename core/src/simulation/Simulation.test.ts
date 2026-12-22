@@ -3,7 +3,7 @@ import {
   expect,
   it,
 } from 'vitest';
-import { Network } from '@netsim/core/network/Network';
+import { Topology } from '@netsim/core/network/Topology';
 import {
   LINK_MEDIUM,
   LINK_TYPE,
@@ -100,7 +100,7 @@ const directRouting: RoutingPolicy = {
 };
 
 const runExchange = (linkType: LinkType) => {
-  const network = new Network();
+  const network = new Topology();
   const region = network.createRegion({ label: 'R' });
 
   const [a, b] = network.createManyNodes([
@@ -330,7 +330,7 @@ describe('Simulation: buffer overflow', () => {
   // A -> B only, with a single-frame output queue at A: all packets reach A's interface at the same time,
   // the first one goes straight onto the idle line and the second fills the queue, so the rest overflow
   const runOverflow = () => {
-    const network = new Network();
+    const network = new Topology();
     const region = network.createRegion({ label: 'R' });
 
     const [a, b] = network.createManyNodes([
@@ -410,7 +410,7 @@ describe('Simulation: hop limit', () => {
 
   // A -> B -> C, with B as a transit router two hops away from the destination
   const runChain = (ttl: number) => {
-    const network = new Network();
+    const network = new Topology();
     const region = network.createRegion({ label: 'R' });
 
     const [a, b, c] = network.createManyNodes([
@@ -494,7 +494,7 @@ describe('Simulation: periodic traffic', () => {
 
   // A sends to B every PERIOD from t = 0, so the run sees sends at 0, 5 and 10
   const runPeriodic = () => {
-    const network = new Network();
+    const network = new Topology();
     const region = network.createRegion({ label: 'R' });
 
     const [a, b] = network.createManyNodes([
@@ -580,7 +580,7 @@ describe('Simulation: poisson traffic', () => {
 
   // A sends to B or C, picked uniformly, at Poisson arrivals with RATE
   const runPoisson = (seed = SEED) => {
-    const network = new Network();
+    const network = new Topology();
     const region = network.createRegion({ label: 'R' });
 
     const [a, b, c] = network.createManyNodes([
@@ -689,7 +689,7 @@ describe('Simulation: link timing', () => {
     medium = LINK_MEDIUM.GROUND,
     isExchange = false,
   }: LinkOptions = {}) => {
-    const network = new Network();
+    const network = new Topology();
     const region = network.createRegion({ label: 'R' });
 
     const [a, b] = network.createManyNodes([
@@ -862,7 +862,7 @@ describe('Simulation: TCP', () => {
 
   // A -> B over one line, a single large message at t = 0
   const runTcp = (bitErrorRate: number) => {
-    const network = new Network();
+    const network = new Topology();
     const region = network.createRegion({ label: 'R' });
 
     const [a, b] = network.createManyNodes([

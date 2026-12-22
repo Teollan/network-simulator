@@ -8,8 +8,8 @@ export interface BufferSize {
   overrides?: Record<number, number> | null;
 }
 
-export type CreateNodeFields = Pick<Node, 'label' | 'regionId'>
-  & Partial<Pick<Node, 'type' | 'bufferSize'>>;
+export type CreateNodeFields = Pick<Node, 'label'>
+  & Partial<Pick<Node, 'type' | 'bufferSize' | 'regionId'>>;
 
 export type UpdateNodeFields = Pick<Node, 'id'>
   & Partial<Pick<Node, 'label' | 'type' | 'regionId' | 'bufferSize'>>;

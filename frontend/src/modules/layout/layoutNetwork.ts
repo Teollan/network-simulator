@@ -4,18 +4,18 @@ import type { XYPosition } from '@xyflow/react';
 import { networkLinkToElkEdge } from '@netsim/frontend/modules/layout/networkLinkToElkEdge';
 import { networkNodeToElkNode } from '@netsim/frontend/modules/layout/networkNodeToElkNode';
 import { ELK_LAYOUT_OPTIONS } from '@netsim/frontend/modules/layout/layout.constants';
-import type { Network } from '@netsim/core/network/Network';
+import type { Topology } from '@netsim/core/network/Topology';
 
 const elk = new Elk();
 
 export type LayoutPositions = Map<number, XYPosition>;
 
-export const layoutNetwork = async (network: Network): Promise<LayoutPositions> => {
+export const layoutNetwork = async (topology: Topology): Promise<LayoutPositions> => {
   const graph: ElkNode = {
     id: 'root',
     layoutOptions: ELK_LAYOUT_OPTIONS.STRESS,
-    children: network.getNodes().map(networkNodeToElkNode),
-    edges: network.getLinks().map(networkLinkToElkEdge),
+    children: topology.getNodes().map(networkNodeToElkNode),
+    edges: topology.getLinks().map(networkLinkToElkEdge),
   };
 
   const { children = [] } = await elk.layout(graph);

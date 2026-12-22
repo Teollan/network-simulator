@@ -1,4 +1,4 @@
-import type { Network } from '@netsim/core/network/Network';
+import type { Topology } from '@netsim/core/network/Topology';
 import { isWorkstation } from '@netsim/core/network/node/Node.helpers';
 import type {
   DestinationConfig,
@@ -20,7 +20,7 @@ import { Random } from 'random';
 
 export function makeTrafficGenerator(
   seed: number,
-  network: Network,
+  network: Topology,
 ) {
   return (config: TrafficGeneratorConfig, idx: number): TrafficGenerator => {
     switch (config.kind) {
@@ -68,7 +68,7 @@ const makeDestinationGenerator = (
   sourceId: number,
   idx: number,
   seed: number,
-  network: Network,
+  network: Topology,
 ): Generator<number> => {
   switch (config.kind) {
     case 'constant':

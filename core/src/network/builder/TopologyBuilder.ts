@@ -8,7 +8,7 @@ import {
   LINK_MEDIUM,
   LINK_TYPE,
 } from '@netsim/core/network/Link';
-import { Network } from '@netsim/core/network/Network';
+import { Topology } from '@netsim/core/network/Topology';
 import { NODE_TYPE } from '@netsim/core/network/node/Node.constants';
 import type { BufferSize } from '@netsim/core/network/node/Node.typedefs';
 import { Random } from 'random';
@@ -17,7 +17,7 @@ export class TopologyBuilder {
   readonly seed: number;
 
   private random: Random;
-  private topology: Network = new Network();
+  private topology: Topology = new Topology();
 
   constructor(seed: number) {
     this.seed = seed;
@@ -28,10 +28,10 @@ export class TopologyBuilder {
   // so building the same spec twice gives the same network
   public start() {
     this.random = new Random(this.seed);
-    this.topology = new Network();
+    this.topology = new Topology();
   }
 
-  public build(spec: TopologySpec): Network {
+  public build(spec: TopologySpec): Topology {
     this.start();
 
     for (const action of spec.actions) {
@@ -41,7 +41,7 @@ export class TopologyBuilder {
     return this.finish();
   }
 
-  public finish(): Network {
+  public finish(): Topology {
     return this.topology;
   }
 

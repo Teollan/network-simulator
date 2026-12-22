@@ -4,6 +4,7 @@ export const NODE_TYPE = {
 } as const;
 
 export const DEFAULT_NODE_FIELDS = {
+  regionId: null,
   type: NODE_TYPE.ROUTER,
   bufferSize: { default: 64 },
 };

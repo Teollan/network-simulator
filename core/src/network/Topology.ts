@@ -21,8 +21,9 @@ import type {
   Region,
 } from '@netsim/core/network/Region';
 import { Serial } from '@netsim/core/util/Serial';
+import { pick } from '@netsim/core/util/functional';
 
-export class Network {
+export class Topology {
   private regionsSerial = new Serial();
   private regions: Region[] = [];
 
@@ -83,6 +84,16 @@ export class Network {
   }
 
   // === NODE ===
+  getNode(id: number): Node {
+    const result = this.nodes.find((node) => node.id === id);
+
+    if (!result) {
+      throw Error(`Node with id [${id}] does not exist!`);
+    }
+
+    return result;
+  }
+
   getNodes(filters: NodeFilters = {}): Node[] {
     const { nodes } = this;
 
@@ -118,6 +129,20 @@ export class Network {
     );
   }
 
+  createNode(fields: CreateNodeFields): Node {
+    const { nodes, nodesSerial } = this;
+
+    const created = {
+      id: nodesSerial.next(),
+      ...DEFAULT_NODE_FIELDS,
+      ...fields,
+    };
+
+    nodes.push(created);
+
+    return created;
+  }
+
   createManyNodes(records: CreateNodeFields[]): Node[] {
     const { nodes, nodesSerial } = this;
 
@@ -132,17 +157,41 @@ export class Network {
     return created;
   }
 
-  updateManyNodes(records: UpdateNodeFields[]) {
+  updateNode(fields: UpdateNodeFields) {
     const { nodes } = this;
 
-    for (const fields of records) {
-      const index = nodes.findIndex((node) => node.id === fields.id);
+    const index = nodes.findIndex((node) => node.id === fields.id);
 
-      nodes[index] = {
-        ...nodes[index],
-        ...fields,
-      };
+    nodes[index] = {
+      ...nodes[index],
+      ...fields,
+    };
+  }
+
+  updateManyNodes(records: UpdateNodeFields[]) {
+    for (const fields of records) {
+      this.updateNode(fields);
     }
+  }
+
+  deleteNode(id: number): Node {
+    const { nodes, links } = this;
+
+    const index = nodes.findIndex((node) => node.id === id);
+
+    if (index === -1) {
+      throw new Error(`Node with id [${id}] does not exist`);
+    }
+
+    const deleted = nodes.splice(index, 1)[0];
+
+    const linksToDelete = links
+      .filter(isLinkWith(id))
+      .map(pick('id'));
+
+    this.deleteManyLinks(linksToDelete);
+
+    return deleted;
   }
 
   // === LINK ===
@@ -155,6 +204,22 @@ export class Network {
 
       return isDirect || isReverse;
     }) ?? null;
+  }
+
+  findLinksWith(nodeId: number): Link[] {
+    const { links } = this;
+
+    return links.filter(isLinkWith(nodeId));
+  }
+
+  getLink(id: number): Link {
+    const result = this.links.find((link) => link.id === id);
+
+    if (!result) {
+      throw Error(`Link with id [${id}] does not exist!`);
+    }
+
+    return result;
   }
 
   getLinks(filters: LinkFilters = {}): Link[] {
@@ -203,16 +268,38 @@ export class Network {
     return created;
   }
 
-  updateManyLinks(records: UpdateLinkFields[]) {
+  updateLink(fields: UpdateLinkFields) {
     const { links } = this;
 
-    for (const fields of records) {
-      const index = links.findIndex((link) => link.id === fields.id);
+    const index = links.findIndex((link) => link.id === fields.id);
 
-      links[index] = {
-        ...links[index],
-        ...fields,
-      };
+    links[index] = {
+      ...links[index],
+      ...fields,
+    };
+  }
+
+  updateManyLinks(records: UpdateLinkFields[]) {
+    for (const fields of records) {
+      this.updateLink(fields);
+    }
+  }
+
+  deleteLink(id: number): Link {
+    const { links } = this;
+
+    const index = links.findIndex((link) => link.id === id);
+
+    if (index === -1) {
+      throw new Error(`Link with id [${id}] does not exist`);
+    }
+
+    return links.splice(index, 1)[0];
+  }
+
+  deleteManyLinks(ids: number[]) {
+    for (const id of ids) {
+      this.deleteLink(id);
     }
   }
 }
