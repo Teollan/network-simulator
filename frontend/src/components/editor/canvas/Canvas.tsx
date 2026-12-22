@@ -37,10 +37,6 @@ import {
 } from '@netsim/frontend/stores/useCanvasStore';
 import { CanvasContextMenu } from '@netsim/frontend/components/editor/canvas/context-menu/CanvasContextMenu';
 import { ConnectingHint } from '@netsim/frontend/components/editor/canvas/ConnectingHint';
-import { EditNodeDialog } from '@netsim/frontend/components/editor/canvas/edit/EditNodeDialog';
-import { EditLinkDialog } from '@netsim/frontend/components/editor/canvas/edit/EditLinkDialog';
-import { DeleteLinkDialog } from '@netsim/frontend/components/editor/canvas/delete/DeleteLinkDialog';
-import { DeleteNodeDialog } from '@netsim/frontend/components/editor/canvas/delete/DeleteNodeDialog';
 
 const EDGE_TYPES = {
   [EDGE.DEFAULT]: FloatingEdge,
@@ -96,42 +92,51 @@ const CanvasFlow = () => {
     });
   }, [connecting, layout, endInteraction, addLink]);
 
-  const onPaneClick = useCallback(() => {
-    resetTarget();
-
+  const cancelConnecting = useCallback(() => {
     if (connecting) {
       endInteraction();
     }
-  }, [connecting, resetTarget, endInteraction]);
+  }, [connecting, endInteraction]);
+
+  const onPaneClick = useCallback(() => {
+    resetTarget();
+    cancelConnecting();
+  }, [resetTarget, cancelConnecting]);
 
   const onNodeDragStop: OnNodeDrag = useCallback((_, node) => {
     // TODO: change this to a store action instead of mutating the layout directly`
     layout?.positions.set(Number(node.id), node.position);
   }, [layout]);
 
-  const openPaneContextMenu = useCallback((event: MouseEvent | globalThis.MouseEvent) => (
+  const openPaneContextMenu = useCallback((event: MouseEvent | globalThis.MouseEvent) => {
+    cancelConnecting();
+
     setTarget({
       kind: 'pane',
       position: screenToFlowPosition({
         x: event.clientX,
         y: event.clientY,
       }),
-    })
-  ), [screenToFlowPosition, setTarget]);
+    });
+  }, [cancelConnecting, screenToFlowPosition, setTarget]);
 
-  const openNodeContextMenu = useCallback((_: MouseEvent, node: Node) => (
+  const openNodeContextMenu = useCallback((_: MouseEvent, node: Node) => {
+    cancelConnecting();
+
     setTarget({
       kind: 'node',
       nodeId: Number(node.id),
-    })
-  ), [setTarget]);
+    });
+  }, [cancelConnecting, setTarget]);
 
-  const openEdgeContextMenu = useCallback((_: MouseEvent, edge: Edge) => (
+  const openEdgeContextMenu = useCallback((_: MouseEvent, edge: Edge) => {
+    cancelConnecting();
+
     setTarget({
       kind: 'link',
       linkId: Number(edge.id),
-    })
-  ), [setTarget]);
+    });
+  }, [cancelConnecting, setTarget]);
 
   const fittedTopology = useRef<Topology | null>(null);
 
@@ -198,14 +203,6 @@ const CanvasFlow = () => {
           <Controls />
         </ReactFlow >
       </CanvasContextMenu>
-
-      <EditNodeDialog />
-
-      <EditLinkDialog />
-
-      <DeleteNodeDialog />
-
-      <DeleteLinkDialog />
     </div >
   );
 };

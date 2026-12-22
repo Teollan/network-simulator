@@ -1,3 +1,5 @@
+import NiceModal, { useModal } from '@ebay/nice-modal-react';
+import type { Node } from '@netsim/core/network/node/Node';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -9,59 +11,33 @@ import {
   AlertDialogTitle,
 } from '@netsim/frontend/components/ui/AlertDialog';
 import {
-  INTERACTION,
-  useCanvasStore,
-  useInteraction,
-} from '@netsim/frontend/stores/useCanvasStore';
-import { useTopologyStore } from '@netsim/frontend/stores/useTopologyStore';
-import { useRetained } from '@netsim/frontend/hooks/useRetained';
-import {
-  useCallback,
-  useMemo,
-} from 'react';
+  radixDialog,
+  radixDialogContent,
+} from '@netsim/frontend/lib/dialog';
 
-export const DeleteLinkDialog = () => {
-  const { layout, deleteLink } = useTopologyStore();
-  const { endInteraction } = useCanvasStore();
+interface DeleteLinkDialogProps {
+  source: Node;
+  target: Node;
+  onConfirm: () => void;
+}
 
-  const interaction = useInteraction(INTERACTION.DELETE_LINK);
-
-  const labels = useRetained(useMemo(() => {
-    if (!layout || !interaction) {
-      return null;
-    }
-
-    const link = layout.topology.getLink(interaction.linkId);
-    const source = layout.topology.getNode(link.sourceId);
-    const target = layout.topology.getNode(link.targetId);
-
-    return {
-      source: source.label,
-      target: target.label,
-    };
-  }, [layout, interaction]));
-
-  const confirm = useCallback(() => {
-    if (interaction) {
-      deleteLink(interaction.linkId);
-    }
-
-    endInteraction();
-  }, [endInteraction, deleteLink, interaction]);
+export const DeleteLinkDialog = NiceModal.create(({
+  source,
+  target,
+  onConfirm,
+}: DeleteLinkDialogProps) => {
+  const modal = useModal();
 
   return (
-    <AlertDialog
-      open={Boolean(interaction)}
-      onOpenChange={endInteraction}
-    >
-      <AlertDialogContent>
+    <AlertDialog {...radixDialog(modal)}>
+      <AlertDialogContent {...radixDialogContent(modal)}>
         <AlertDialogHeader>
           <AlertDialogTitle>
             Delete link?
           </AlertDialogTitle>
 
           <AlertDialogDescription>
-            {`The link between ${labels?.source} and ${labels?.target} will be removed.`}
+            {`The link between ${source.label} and ${target.label} will be removed.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
 
@@ -72,7 +48,7 @@ export const DeleteLinkDialog = () => {
 
           <AlertDialogAction
             variant="destructive"
-            onClick={confirm}
+            onClick={onConfirm}
           >
             Delete
           </AlertDialogAction>
@@ -80,4 +56,4 @@ export const DeleteLinkDialog = () => {
       </AlertDialogContent>
     </AlertDialog>
   );
-};
+});

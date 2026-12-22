@@ -1,12 +1,12 @@
+import { DeleteLinkDialog } from '@netsim/frontend/components/editor/canvas/delete/DeleteLinkDialog';
+import { EditLinkDialog } from '@netsim/frontend/components/editor/canvas/edit/EditLinkDialog';
 import {
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuSeparator,
 } from '@netsim/frontend/components/ui/ContextMenu';
-import {
-  INTERACTION,
-  useCanvasStore,
-} from '@netsim/frontend/stores/useCanvasStore';
+import { showDialog } from '@netsim/frontend/lib/dialog';
+import { useTopologyStore } from '@netsim/frontend/stores/useTopologyStore';
 import { useCallback } from 'react';
 
 interface Props {
@@ -15,22 +15,52 @@ interface Props {
 
 export const EdgeContextMenuContent = ({ linkId }: Props) => {
   const {
-    startInteraction,
-  } = useCanvasStore();
+    layout,
+    editLink,
+    deleteLink,
+  } = useTopologyStore();
 
-  const edit = useCallback(() => (
-    startInteraction({
-      kind: INTERACTION.EDIT_LINK,
-      linkId,
-    })
-  ), [linkId, startInteraction]);
+  const resolveLink = useCallback(() => {
+    if (!layout) {
+      return null;
+    }
 
-  const remove = useCallback(() => (
-    startInteraction({
-      kind: INTERACTION.DELETE_LINK,
-      linkId,
-    })
-  ), [linkId, startInteraction]);
+    const { topology } = layout;
+    const link = topology.getLink(linkId);
+
+    return {
+      link,
+      source: topology.getNode(link.sourceId),
+      target: topology.getNode(link.targetId),
+    };
+  }, [layout, linkId]);
+
+  const edit = useCallback(() => {
+    const resolved = resolveLink();
+
+    if (!resolved) {
+      return;
+    }
+
+    showDialog(EditLinkDialog, {
+      ...resolved,
+      onSubmit: editLink,
+    });
+  }, [resolveLink, editLink]);
+
+  const remove = useCallback(() => {
+    const resolved = resolveLink();
+
+    if (!resolved) {
+      return;
+    }
+
+    showDialog(DeleteLinkDialog, {
+      source: resolved.source,
+      target: resolved.target,
+      onConfirm: () => deleteLink(linkId),
+    });
+  }, [resolveLink, linkId, deleteLink]);
 
   return (
     <ContextMenuContent>

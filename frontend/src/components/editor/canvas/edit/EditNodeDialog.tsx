@@ -1,3 +1,5 @@
+import NiceModal, { useModal } from '@ebay/nice-modal-react';
+import type { Node } from '@netsim/core/network/node/Node';
 import type { UpdateNodeFields } from '@netsim/core/network/node/Node.typedefs';
 import { NodeEditForm } from '@netsim/frontend/components/editor/canvas/edit/NodeEditForm';
 import {
@@ -8,61 +10,45 @@ import {
   DialogTitle,
 } from '@netsim/frontend/components/ui/Dialog';
 import {
-  INTERACTION,
-  useCanvasStore,
-  useInteraction,
-} from '@netsim/frontend/stores/useCanvasStore';
-import { useTopologyStore } from '@netsim/frontend/stores/useTopologyStore';
-import { useRetained } from '@netsim/frontend/hooks/useRetained';
-import {
-  useCallback,
-  useMemo,
-} from 'react';
+  radixDialog,
+  radixDialogContent,
+} from '@netsim/frontend/lib/dialog';
 
-export const EditNodeDialog = () => {
-  const { layout, editNode } = useTopologyStore();
-  const { endInteraction } = useCanvasStore();
+interface EditNodeDialogProps {
+  node: Node;
+  onSubmit: (fields: UpdateNodeFields) => void;
+}
 
-  const interaction = useInteraction(INTERACTION.EDIT_NODE);
+export const EditNodeDialog = NiceModal.create(({
+  node,
+  onSubmit,
+}: EditNodeDialogProps) => {
+  const modal = useModal();
 
-  const node = useRetained(useMemo(() => {
-    if (!layout || !interaction) {
-      return null;
-    }
+  const submit = (fields: UpdateNodeFields) => {
+    onSubmit(fields);
 
-    return layout.topology.getNode(interaction.nodeId);
-  }, [layout, interaction]));
-
-  const submit = useCallback((fields: UpdateNodeFields) => {
-    editNode(fields);
-
-    endInteraction();
-  }, [endInteraction, editNode]);
+    void modal.hide();
+  };
 
   return (
-    <Dialog
-      open={Boolean(interaction)}
-      onOpenChange={endInteraction}
-    >
-      <DialogContent>
+    <Dialog {...radixDialog(modal)}>
+      <DialogContent {...radixDialogContent(modal)}>
         <DialogHeader>
           <DialogTitle>
             Edit node
           </DialogTitle>
 
           <DialogDescription>
-            {node?.label}
+            {node.label}
           </DialogDescription>
         </DialogHeader>
 
-        {node && (
-          <NodeEditForm
-            key={node.id}
-            node={node}
-            onSubmit={submit}
-          />
-        )}
+        <NodeEditForm
+          node={node}
+          onSubmit={submit}
+        />
       </DialogContent>
     </Dialog>
   );
-};
+});

@@ -2,31 +2,15 @@ import type { Vector } from '@netsim/frontend/lib/vector';
 import { create } from 'zustand';
 
 export const INTERACTION = {
-  EDIT_NODE: 'node::edit',
-  DELETE_NODE: 'node::delete',
   CONNECT_NODE: 'node::connect',
-  EDIT_LINK: 'link::edit',
-  DELETE_LINK: 'link::delete',
 } as const;
 
 export type InteractionKind = typeof INTERACTION[keyof typeof INTERACTION];
 
-export type Interaction = {
-  kind: typeof INTERACTION.EDIT_NODE;
-  nodeId: number;
-} | {
-  kind: typeof INTERACTION.DELETE_NODE;
-  nodeId: number;
-} | {
+export interface Interaction {
   kind: typeof INTERACTION.CONNECT_NODE;
   nodeId: number;
-} | {
-  kind: typeof INTERACTION.EDIT_LINK;
-  linkId: number;
-} | {
-  kind: typeof INTERACTION.DELETE_LINK;
-  linkId: number;
-};
+}
 
 export type Target = {
   kind: 'pane';

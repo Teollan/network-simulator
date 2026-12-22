@@ -1,4 +1,9 @@
-import type { UpdateLinkFields } from '@netsim/core/network/Link';
+import NiceModal, { useModal } from '@ebay/nice-modal-react';
+import type {
+  Link,
+  UpdateLinkFields,
+} from '@netsim/core/network/Link';
+import type { Node } from '@netsim/core/network/node/Node';
 import { LinkEditForm } from '@netsim/frontend/components/editor/canvas/edit/LinkEditForm';
 import {
   Dialog,
@@ -8,74 +13,49 @@ import {
   DialogTitle,
 } from '@netsim/frontend/components/ui/Dialog';
 import {
-  INTERACTION,
-  useCanvasStore,
-  useInteraction,
-} from '@netsim/frontend/stores/useCanvasStore';
-import { useTopologyStore } from '@netsim/frontend/stores/useTopologyStore';
-import { useRetained } from '@netsim/frontend/hooks/useRetained';
-import {
-  useCallback,
-  useMemo,
-} from 'react';
+  radixDialog,
+  radixDialogContent,
+} from '@netsim/frontend/lib/dialog';
 
-export const EditLinkDialog = () => {
-  const { layout, editLink } = useTopologyStore();
-  const { endInteraction } = useCanvasStore();
+interface EditLinkDialogProps {
+  link: Link;
+  source: Node;
+  target: Node;
+  onSubmit: (fields: UpdateLinkFields) => void;
+}
 
-  const interaction = useInteraction(INTERACTION.EDIT_LINK);
+export const EditLinkDialog = NiceModal.create(({
+  link,
+  source,
+  target,
+  onSubmit,
+}: EditLinkDialogProps) => {
+  const modal = useModal();
 
-  const details = useRetained(useMemo(() => {
-    if (!layout || !interaction) {
-      return null;
-    }
+  const submit = (fields: UpdateLinkFields) => {
+    onSubmit(fields);
 
-    const link = layout.topology.getLink(interaction.linkId);
-    const source = layout.topology.getNode(link.sourceId);
-    const target = layout.topology.getNode(link.targetId);
-
-    return {
-      link,
-      labels: {
-        source: source.label,
-        target: target.label,
-      },
-    };
-  }, [layout, interaction]));
-
-  const link = details?.link ?? null;
-  const labels = details?.labels ?? null;
-
-  const submit = useCallback((fields: UpdateLinkFields) => {
-    editLink(fields);
-
-    endInteraction();
-  }, [endInteraction, editLink]);
+    void modal.hide();
+  };
 
   return (
-    <Dialog
-      open={Boolean(interaction)}
-      onOpenChange={endInteraction}
-    >
-      <DialogContent>
+    <Dialog {...radixDialog(modal)}>
+      <DialogContent {...radixDialogContent(modal)}>
         <DialogHeader>
           <DialogTitle>
             Edit link
           </DialogTitle>
 
           <DialogDescription>
-            {labels && `${labels.source} – ${labels.target}`}
+            {`${source.label} – ${target.label}`}
           </DialogDescription>
         </DialogHeader>
 
-        {link && (
-          <LinkEditForm
-            key={link.id}
-            link={link}
-            onSubmit={submit}
-          />
-        )}
+        <LinkEditForm
+          link={link}
+          onSubmit={submit}
+        />
       </DialogContent>
     </Dialog>
   );
-};
+});

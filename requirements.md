@@ -48,6 +48,7 @@ Transmission modes:
 [x]: datagram: each packet routed independently, may arrive out of order
 [x]: message fragmentation into packets of configurable size (packet size independent of message size)
 [x]: reassembly at destination (incl. out-of-order arrival in datagram mode)
+[]: UDP mode: a message layer above UDP splits messages into datagrams that fit one packet (header: message id, chunk index, chunk count) and reassembles them at the destination in any order; no IP fragmentation
 
 Routing (local adaptive, as defined in lecture 12, slide 23: the node chooses routes on its own, without information from other nodes; route tables are loaded centrally in advance; a packet goes along the shortest path, taking the shortest output queue into account):
 [x]: nodes never exchange routing info at runtime; forwarding uses only the node's own table and its own output queues
@@ -91,8 +92,8 @@ Model & scenario files:
 []: Ability to record and save logs (simulation record, see Simulation)
 
 Tooling:
-[] Python scripts to plot the modeling data
-[] Python scripts for experiment sweeps (generate scenario JSONs, run CLI, collect results)
+[x] Python scripts to plot the modeling data
+[x] Python scripts for experiment sweeps (generate scenario JSONs, run CLI, collect results)
 [x] Command line tool to run scenario files
 
 Visualization:
@@ -100,7 +101,7 @@ Visualization:
 [x]: Visible connections between nodes with indications of packets traveling through them
 []: Connection heatmap: green-to-red gradient by link utilisation / queue fill
 [x]: Ability to setup, run the simulation and see the result
-[]: mouse editing: add, delete, select, drag nodes and links
+[x]: mouse editing: add, delete, select, drag nodes and links
 []: hover/select info: route table, link weight, buffer load
 []: route tables view for every node (by weight and by hops)
 []: step-by-step forwarding (watch each node's line choice: table cost + queue term, per packet)
