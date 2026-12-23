@@ -1,6 +1,6 @@
 import type { Link } from '@netsim/core/network/Link';
 
-export interface EdgePacket {
+export interface FrameOnTheLine {
   id: string;
   sourceId: string;
   progress: number; // 0 to 1
@@ -8,7 +8,7 @@ export interface EdgePacket {
 }
 
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
-export type FloatingEdgeData = {
-  model: Link;
-  packets: EdgePacket[];
+export type EdgeData = {
+  link: Link;
+  frames: FrameOnTheLine[];
 };

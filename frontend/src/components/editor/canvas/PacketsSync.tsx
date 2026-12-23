@@ -5,14 +5,14 @@ import {
 } from 'react';
 import type { Edge } from '@xyflow/react';
 import type {
-  EdgePacket,
-  FloatingEdgeData,
+  FrameOnTheLine,
+  EdgeData,
 } from '@netsim/frontend/components/editor/canvas/edge/edge.types';
 import { usePlaybackClockStore } from '@netsim/frontend/stores/usePlaybackClockStore';
 import { usePlaybackStore } from '@netsim/frontend/stores/usePlaybackStore';
 
 interface PacketsSyncProps {
-  setEdges: Dispatch<SetStateAction<Edge<FloatingEdgeData>[]>>;
+  setEdges: Dispatch<SetStateAction<Edge<EdgeData>[]>>;
 }
 
 export const PacketsSync = ({ setEdges }: PacketsSyncProps) => {
@@ -24,14 +24,14 @@ export const PacketsSync = ({ setEdges }: PacketsSyncProps) => {
     const frames = snapshot?.framesInFlightByLinkId;
 
     setEdges((edges) => edges.map((edge) => {
-      const previousPackets = edge.data?.packets ?? [];
+      const previousPackets = edge.data?.frames ?? [];
       const framesInFlight = frames?.get(Number(edge.id)) ?? [];
 
       if (!previousPackets.length && !framesInFlight.length) {
         return edge;
       }
 
-      const packets = framesInFlight.map<EdgePacket>(({ id, transmission, progress, isCorrupted }) => ({
+      const packets = framesInFlight.map<FrameOnTheLine>(({ id, transmission, progress, isCorrupted }) => ({
         id,
         sourceId: transmission.source.id.toString(),
         progress,
@@ -42,9 +42,9 @@ export const PacketsSync = ({ setEdges }: PacketsSyncProps) => {
         ...edge,
         data: {
           ...edge.data,
-          packets,
+          frames: packets,
         },
-      } as Edge<FloatingEdgeData>;
+      } as Edge<EdgeData>;
     }));
   }, [setEdges, timeline, time]);
 

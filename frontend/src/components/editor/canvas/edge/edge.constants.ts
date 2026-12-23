@@ -1,3 +1,4 @@
 export const EDGE = {
-  DEFAULT: 'default',
+  HALF_DUPLEX: 'half-duplex',
+  FULL_DUPLEX: 'full-duplex',
 } as const;

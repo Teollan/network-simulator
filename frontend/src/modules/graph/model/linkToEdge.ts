@@ -1,15 +1,18 @@
 import { EDGE } from '@netsim/frontend/components/editor/canvas/edge/edge.constants';
-import type { Link } from '@netsim/core/network/Link';
+import {
+  LINK_TYPE,
+  type Link,
+} from '@netsim/core/network/Link';
 import type { Edge } from '@xyflow/react';
-import type { FloatingEdgeData } from '@netsim/frontend/components/editor/canvas/edge/edge.types';
+import type { EdgeData } from '@netsim/frontend/components/editor/canvas/edge/edge.types';
 
-export const linkToEdge = (link: Link): Edge<FloatingEdgeData> => ({
+export const linkToEdge = (link: Link): Edge<EdgeData> => ({
   id: link.id.toString(),
   source: link.sourceId.toString(),
   target: link.targetId.toString(),
-  type: EDGE.DEFAULT,
+  type: link.type === LINK_TYPE.FULL_DUPLEX ? EDGE.FULL_DUPLEX : EDGE.HALF_DUPLEX,
   data: {
-    model: link,
-    packets: [],
+    link: link,
+    frames: [],
   },
 });

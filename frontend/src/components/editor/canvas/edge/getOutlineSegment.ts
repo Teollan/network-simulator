@@ -3,7 +3,7 @@ import type {
   Node,
   XYPosition,
 } from '@xyflow/react';
-import { getNodeCenter } from '@netsim/frontend/components/editor/canvas/edge/getNodeCenter';
+import { getNodeCenter } from '@netsim/frontend/components/editor/canvas/node/getNodeCenter';
 import { NODE_TYPE } from '@netsim/frontend/components/editor/canvas/node/node.constants';
 
 export interface Segment {

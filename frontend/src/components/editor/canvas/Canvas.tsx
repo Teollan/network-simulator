@@ -22,14 +22,13 @@ import '@xyflow/react/dist/style.css';
 import { LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Topology } from '@netsim/core/network/Topology';
-import { FloatingEdge } from '@netsim/frontend/components/editor/canvas/edge/FloatingEdge';
 import { networkNodeToFlowNode } from '@netsim/frontend/modules/graph/model/networkNodeToFlowNode';
 import { linkToEdge } from '@netsim/frontend/modules/graph/model/linkToEdge';
 import { EDGE } from '@netsim/frontend/components/editor/canvas/edge/edge.constants';
 import { useTopologyStore } from '@netsim/frontend/stores/useTopologyStore';
 import { NODE_TYPES } from '@netsim/frontend/components/editor/canvas/node/node.constants';
 import { PacketsSync } from '@netsim/frontend/components/editor/canvas/PacketsSync';
-import type { FloatingEdgeData } from '@netsim/frontend/components/editor/canvas/edge/edge.types';
+import type { EdgeData } from '@netsim/frontend/components/editor/canvas/edge/edge.types';
 import {
   INTERACTION,
   useCanvasStore,
@@ -37,9 +36,12 @@ import {
 } from '@netsim/frontend/stores/useCanvasStore';
 import { CanvasContextMenu } from '@netsim/frontend/components/editor/canvas/context-menu/CanvasContextMenu';
 import { ConnectingHint } from '@netsim/frontend/components/editor/canvas/ConnectingHint';
+import { HalfDuplexEdge } from '@netsim/frontend/components/editor/canvas/edge/HalfDuplexEdge';
+import { FullDuplexEdge } from '@netsim/frontend/components/editor/canvas/edge/FullDuplexEdge';
 
 const EDGE_TYPES = {
-  [EDGE.DEFAULT]: FloatingEdge,
+  [EDGE.HALF_DUPLEX]: HalfDuplexEdge,
+  [EDGE.FULL_DUPLEX]: FullDuplexEdge,
 };
 
 const CanvasFlow = () => {
@@ -60,7 +62,7 @@ const CanvasFlow = () => {
   const { fitView, screenToFlowPosition } = useReactFlow();
 
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
-  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge<FloatingEdgeData>>([]);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge<EdgeData>>([]);
 
   const onConnect = useCallback((connection: Connection) => (
     setEdges((edge) => addEdge(connection, edge))
