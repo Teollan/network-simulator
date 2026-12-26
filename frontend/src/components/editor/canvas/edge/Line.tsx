@@ -13,11 +13,12 @@ import { getStraightPath } from '@xyflow/react';
 import { cn } from 'cn';
 
 const SLOT_OFFSET_ALONG = 25; // px
-const SLOT_OFFSET_AWAY = 20; // px
+const SLOT_OFFSET_AWAY = 15; // px
 const PACKET_RADIUS = 10; // px
 
 export interface LineProps {
   id: string;
+  weight?: number | null;
   start: Vector;
   end: Vector;
   isDashed?: boolean;
@@ -34,6 +35,7 @@ export interface LineProps {
 
 export const Line = ({
   id,
+  weight,
   start,
   end,
   isDashed = false,
@@ -47,7 +49,10 @@ export const Line = ({
   markerStart,
   style,
 }: LineProps) => {
-  const { shouldShowBuffers } = useCanvasStore();
+  const {
+    shouldShowBuffers,
+    shouldShowWeights,
+  } = useCanvasStore();
 
   const [path] = getStraightPath({
     sourceX: start.x,
@@ -57,10 +62,12 @@ export const Line = ({
   });
 
   const along = scale(unit(sub(end, start)), SLOT_OFFSET_ALONG);
-  const alway = scale(normal(unit(sub(end, start))), SLOT_OFFSET_AWAY);
+  const away = scale(normal(unit(sub(end, start))), SLOT_OFFSET_AWAY);
+  const mid = scale(add(start, end), 0.5);
 
-  const startSlot = add(start, add(along, alway));
-  const endSlot = add(end, scale(add(along, alway), -1));
+  const weightSlot = add(mid, away);
+  const startToEndBufferSlot = add(start, add(along, away));
+  const endToStartBufferSlot = add(end, scale(add(along, away), -1));
 
   return (
     <>
@@ -74,8 +81,20 @@ export const Line = ({
         strokeDasharray={isDashed ? '8 4' : undefined}
       />
 
+      {shouldShowWeights && exists(weight) && (
+        <g transform={`translate(${weightSlot.x}, ${weightSlot.y})`}>
+          <text
+            textAnchor="middle"
+            dominantBaseline="central"
+            className="fill-foreground text-xs font-mono"
+          >
+            {weight}
+          </text>
+        </g>
+      )}
+
       {shouldShowBuffers && exists(startToEndBufferSize) && (
-        <g transform={`translate(${startSlot.x}, ${startSlot.y})`}>
+        <g transform={`translate(${startToEndBufferSlot.x}, ${startToEndBufferSlot.y})`}>
           <text
             textAnchor="middle"
             dominantBaseline="central"
@@ -87,7 +106,7 @@ export const Line = ({
       )}
 
       {shouldShowBuffers && exists(endToStartBufferSize) && (
-        <g transform={`translate(${endSlot.x}, ${endSlot.y})`}>
+        <g transform={`translate(${endToStartBufferSlot.x}, ${endToStartBufferSlot.y})`}>
           <text
             textAnchor="middle"
             dominantBaseline="central"

@@ -38,6 +38,7 @@ export function HalfDuplexEdge({
   return (
     <Line
       id={id}
+      weight={data?.link.weight}
       start={segment.start}
       end={segment.end}
       isDashed={isDashed}

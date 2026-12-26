@@ -19,7 +19,12 @@ interface Props {
 
 export const PaneContextMenuContent = ({ position }: Props) => {
   const { addNode } = useTopologyStore();
-  const { shouldShowBuffers, setShowBuffers } = useCanvasStore();
+  const {
+    shouldShowBuffers,
+    setShowBuffers,
+    shouldShowWeights,
+    setShowWeights,
+  } = useCanvasStore();
 
   const addRouter = useCallback(() => {
     addNode({
@@ -60,6 +65,13 @@ export const PaneContextMenuContent = ({ position }: Props) => {
         onCheckedChange={setShowBuffers}
       >
         Show Buffers
+      </ContextMenuCheckboxItem>
+
+      <ContextMenuCheckboxItem
+        checked={shouldShowWeights}
+        onCheckedChange={setShowWeights}
+      >
+        Show Weights
       </ContextMenuCheckboxItem>
     </ContextMenuContent>
   );

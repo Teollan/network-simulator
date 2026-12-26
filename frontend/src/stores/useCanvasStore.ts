@@ -26,7 +26,9 @@ export type Target = {
 interface CanvasStore {
   target: Target | null;
   interaction: Interaction | null;
+
   shouldShowBuffers: boolean;
+  shouldShowWeights: boolean;
 
   setTarget: (target: Target) => void;
   resetTarget: () => void;
@@ -35,12 +37,15 @@ interface CanvasStore {
   endInteraction: () => void;
 
   setShowBuffers: (value: boolean) => void;
+  setShowWeights: (value: boolean) => void;
 }
 
 export const useCanvasStore = create<CanvasStore>()((set) => ({
   target: null,
   interaction: null,
-  shouldShowBuffers: true,
+
+  shouldShowBuffers: false,
+  shouldShowWeights: true,
 
   setTarget(target: Target) {
     set({ target });
@@ -60,6 +65,10 @@ export const useCanvasStore = create<CanvasStore>()((set) => ({
 
   setShowBuffers(value: boolean) {
     set({ shouldShowBuffers: value });
+  },
+
+  setShowWeights(value: boolean) {
+    set({ shouldShowWeights: value });
   },
 }));
 

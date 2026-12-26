@@ -62,6 +62,7 @@ export function FullDuplexEdge({
     <>
       <Line
         id={`${id}::direct`}
+        weight={data?.link.weight}
         start={directStart}
         end={directEnd}
         isDashed={isDashed}
