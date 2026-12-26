@@ -8,6 +8,7 @@ import {
   SIMULATION_EVENT,
   type RelativeSimulationEvent,
 } from '@netsim/core/simulation/events/SimulationEvent';
+import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 
 // Should *NOT* be exported
 declare const checked: unique symbol;
@@ -147,6 +148,28 @@ export function makeDropEvent(
       protocol,
       data,
       reason,
+    },
+    eta: 0,
+  };
+}
+
+export interface BufferChangeEventData {
+  protocol: Protocol<Service, Service>;
+  peer: StatefulNode;
+  length: number;
+}
+
+export function makeBufferChangeEvent(
+  protocol: Protocol<Service, Service>,
+  peer: StatefulNode,
+  length: number,
+): RelativeSimulationEvent<typeof SIMULATION_EVENT.BUFFER_CHANGE> {
+  return {
+    kind: SIMULATION_EVENT.BUFFER_CHANGE,
+    data: {
+      protocol,
+      peer,
+      length,
     },
     eta: 0,
   };

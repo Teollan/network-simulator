@@ -15,7 +15,10 @@ import {
   type RelativeSimulationEvent,
   SIMULATION_EVENT,
 } from '@netsim/core/simulation/events/SimulationEvent';
-import { makeRequestEvent } from '@netsim/core/simulation/events/SimulationEvent.helpers';
+import {
+  makeBufferChangeEvent,
+  makeRequestEvent,
+} from '@netsim/core/simulation/events/SimulationEvent.helpers';
 import { TURNAROUND_DELAY } from '@netsim/core/simulation/simulation.constants';
 import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 import { Serial } from '@netsim/core/util/Serial';
@@ -43,6 +46,7 @@ export class LAPB implements Protocol<LapbUpperBoundary, LapbLowerBoundary> {
   private readonly timers = new Serial(); // T1s
   private dataLinks = new Map<StatefulNode, LapbDataLink>(); // one per line, by peer
   private dataLinksByTimerId = new Map<number, LapbDataLink>();
+  private reportedLengths = new Map<StatefulNode, number>(); // queue lengths last put in the trace, by peer
 
   constructor(host: StatefulNode, config: LapbConfig) {
     this.host = host;
@@ -108,18 +112,16 @@ export class LAPB implements Protocol<LapbUpperBoundary, LapbLowerBoundary> {
         next: peer,
         length: next.length,
       },
-    }, delay)];
+    }, delay), ...this.reportBuffer(peer)];
   }
 
   // a data link asks for the line in the middle of handling an event, so the line is asked for once it is done
   private settle(dataLink: LapbDataLink, events: RelativeSimulationEvent[]): RelativeSimulationEvent[] {
     this.track(dataLink, events);
 
-    if (!dataLink.takePumpRequest()) {
-      return events;
-    }
+    const pumped = dataLink.takePumpRequest() ? this.pump(dataLink.peer, true) : [];
 
-    return [...events, ...this.pump(dataLink.peer, true)];
+    return [...events, ...pumped, ...this.reportBuffer(dataLink.peer)];
   }
 
   private pump(peer: StatefulNode, listenBeforeTalk: boolean): RelativeSimulationEvent[] {
@@ -165,6 +167,19 @@ export class LAPB implements Protocol<LapbUpperBoundary, LapbLowerBoundary> {
         this.dataLinksByTimerId.delete(event.data.timerId);
       }
     }
+  }
+
+  // a buffer change event for the trace if the line's queue has grown or shrunk since the last one
+  private reportBuffer(peer: StatefulNode): RelativeSimulationEvent[] {
+    const length = this.getQueueLength(peer);
+
+    if (length === (this.reportedLengths.get(peer) ?? 0)) {
+      return [];
+    }
+
+    this.reportedLengths.set(peer, length);
+
+    return [makeBufferChangeEvent(this, peer, length)];
   }
 
   // TODO: this sucks

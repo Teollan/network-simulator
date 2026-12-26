@@ -15,7 +15,10 @@ export interface FrameInFlight {
 
 export interface Snapshot {
   framesInFlightByLinkId: Map<number, FrameInFlight[]>
+  bufferSizesByLinkId: Map<number, Record<string, number>> // frames waiting, by the sending node's id
 }
+
+type BufferChangeEvent = SimulationEvent<typeof SIMULATION_EVENT.BUFFER_CHANGE>;
 
 type FrameEventPair = readonly [
   SimulationEvent<typeof SIMULATION_EVENT.PHYSICAL_TX_START>,
@@ -26,6 +29,7 @@ export class Timeline {
   private trace: SimulationEvent[];
   private frameEventPairs: FrameEventPair[];
   private corruptionTimeByTransmission: Map<Transmission, number>;
+  private bufferChangesByLinkId: Map<number, Map<number, BufferChangeEvent[]>>; // then by the sending node's id
 
   constructor(trace: SimulationEvent[]) {
     this.trace = trace;
@@ -52,12 +56,53 @@ export class Timeline {
         .filter(isEventOfKind(SIMULATION_EVENT.PHYSICAL_CORRUPTION))
         .map((event) => [event.data.transmission, event.time]),
     );
+
+    this.bufferChangesByLinkId = this.groupBufferChanges();
   }
 
   snapshotAt(time: number): Snapshot {
     return {
       framesInFlightByLinkId: this.findFramesInFlight(time),
+      bufferSizesByLinkId: this.findBufferSizes(time),
     };
+  }
+
+  private groupBufferChanges(): Map<number, Map<number, BufferChangeEvent[]>> {
+    const changesByLinkId = new Map<number, Map<number, BufferChangeEvent[]>>();
+
+    for (const event of this.trace.filter(isEventOfKind(SIMULATION_EVENT.BUFFER_CHANGE))) {
+      const { protocol: { host }, peer } = event.data;
+      const link = host.getLinkTo(peer);
+
+      const changesByNodeId = changesByLinkId.get(link.id) ?? new Map<number, BufferChangeEvent[]>();
+      const changes = changesByNodeId.get(host.id) ?? [];
+
+      changes.push(event);
+      changesByNodeId.set(host.id, changes);
+      changesByLinkId.set(link.id, changesByNodeId);
+    }
+
+    return changesByLinkId;
+  }
+
+  private findBufferSizes(time: number): Map<number, Record<string, number>> {
+    const sizesByLinkId = new Map<number, Record<string, number>>();
+
+    for (const [linkId, changesByNodeId] of this.bufferChangesByLinkId) {
+      const sizes: Record<string, number> = {};
+
+      for (const [nodeId, changes] of changesByNodeId) {
+        const lastChange = changes.findLast((event) => event.time <= time);
+
+        if (lastChange) {
+          sizes[nodeId] = lastChange.data.length;
+        }
+      }
+
+      sizesByLinkId.set(linkId, sizes);
+    }
+
+    return sizesByLinkId;
   }
 
   private findFramesInFlight(time: number): Map<number, FrameInFlight[]> {

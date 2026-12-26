@@ -38,10 +38,8 @@ export interface SimulationConfig {
 export class Simulation {
   private eventsSerial = new Serial();
   private events = new PriorityQueue<SimulationEvent>(byTimeAndSerial);
-  // serials of queued events that must not happen
   private cancelled = new Set<number>();
 
-  // events that happened so far; attach a TraceReporter to keep the events themselves
   private handledEventCount = 0;
   private clock = 0;
 
@@ -61,6 +59,7 @@ export class Simulation {
     [SIMULATION_EVENT.TIMER]: [handleTimer],
     [SIMULATION_EVENT.TIMER_CANCEL]: [handleTimerCancel],
     [SIMULATION_EVENT.DROP]: [],
+    [SIMULATION_EVENT.BUFFER_CHANGE]: [],
 
     [SIMULATION_EVENT.PHYSICAL_TX_START]: [handlePhysicalTxStart],
     [SIMULATION_EVENT.PHYSICAL_TX_END]: [handlePhysicalTxEnd],
@@ -151,7 +150,6 @@ export class Simulation {
     }
   }
 
-  // cancels every pending event of the kind that matches, e.g. a timer that is no longer needed
   cancel<K extends SimulationEventKind>(kind: K, matches: (event: SimulationEvent<K>) => boolean): void {
     for (const event of this.events.toArray()) {
       if (event.kind === kind && matches(event as SimulationEvent<K>)) {

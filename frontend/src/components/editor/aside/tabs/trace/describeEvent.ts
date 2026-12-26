@@ -253,6 +253,15 @@ export const describeEvent = (event: SimulationEvent): EventDescription => {
       };
     }
 
+    case SIMULATION_EVENT.BUFFER_CHANGE: {
+      const { protocol, peer, length } = event.data;
+
+      return {
+        icon: Layers,
+        title: `buffer ${protocol.host.label} → ${peer.label} now holds ${length}`,
+      };
+    }
+
     case SIMULATION_EVENT.PHYSICAL_TX_START: {
       const { frame, source, destination } = event.data.transmission;
 

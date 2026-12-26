@@ -5,8 +5,11 @@ import {
   ContextMenuSubTrigger,
   ContextMenuSubContent,
   ContextMenuItem,
+  ContextMenuCheckboxItem,
+  ContextMenuSeparator,
 } from '@netsim/frontend/components/ui/ContextMenu';
 import type { Vector } from '@netsim/frontend/lib/vector';
+import { useCanvasStore } from '@netsim/frontend/stores/useCanvasStore';
 import { useTopologyStore } from '@netsim/frontend/stores/useTopologyStore';
 import { useCallback } from 'react';
 
@@ -16,6 +19,7 @@ interface Props {
 
 export const PaneContextMenuContent = ({ position }: Props) => {
   const { addNode } = useTopologyStore();
+  const { shouldShowBuffers, setShowBuffers } = useCanvasStore();
 
   const addRouter = useCallback(() => {
     addNode({
@@ -48,6 +52,15 @@ export const PaneContextMenuContent = ({ position }: Props) => {
           </ContextMenuItem>
         </ContextMenuSubContent>
       </ContextMenuSub>
+
+      <ContextMenuSeparator />
+
+      <ContextMenuCheckboxItem
+        checked={shouldShowBuffers}
+        onCheckedChange={setShowBuffers}
+      >
+        Show Buffers
+      </ContextMenuCheckboxItem>
     </ContextMenuContent>
   );
 };

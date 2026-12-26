@@ -1,5 +1,6 @@
 import type { Transmission } from '@netsim/core/protocol/physical/impl/SimulationPhysicalProtocol/SimulationPhysicalProtocol.transmission';
 import type {
+  BufferChangeEventData,
   ConfirmEventData,
   DropEventData,
   IndicationEventData,
@@ -16,6 +17,7 @@ export const SIMULATION_EVENT = {
   TIMER: 'sim::timer',
   TIMER_CANCEL: 'sim::timer_cancel',
   DROP: 'sim::drop',
+  BUFFER_CHANGE: 'sim::buffer_change',
 
   PHYSICAL_TX_START: 'physical::tx_start',
   PHYSICAL_TX_END: 'physical::tx_end',
@@ -44,6 +46,7 @@ export type SimulationEventData<K extends SimulationEventKind> = {
   [SIMULATION_EVENT.TIMER]: TimerEventData;
   [SIMULATION_EVENT.TIMER_CANCEL]: TimerEventData;
   [SIMULATION_EVENT.DROP]: DropEventData;
+  [SIMULATION_EVENT.BUFFER_CHANGE]: BufferChangeEventData;
 
   [SIMULATION_EVENT.PHYSICAL_TX_START]: {
     transmission: Transmission;

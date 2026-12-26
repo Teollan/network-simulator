@@ -22,12 +22,20 @@ export const PacketsSync = ({ setEdges }: PacketsSyncProps) => {
   useEffect(() => {
     const snapshot = timeline?.snapshotAt(time);
     const frames = snapshot?.framesInFlightByLinkId;
+    const buffers = snapshot?.bufferSizesByLinkId;
 
     setEdges((edges) => edges.map((edge) => {
       const previousPackets = edge.data?.frames ?? [];
       const framesInFlight = frames?.get(Number(edge.id)) ?? [];
 
-      if (!previousPackets.length && !framesInFlight.length) {
+      const previousBufferSizes = edge.data?.bufferSizes ?? {};
+      const bufferSizes = buffers?.get(Number(edge.id)) ?? {};
+
+      const areBuffersUnchanged = [edge.source, edge.target].every((nodeId) => (
+        (previousBufferSizes[nodeId] ?? 0) === (bufferSizes[nodeId] ?? 0)
+      ));
+
+      if (!previousPackets.length && !framesInFlight.length && areBuffersUnchanged) {
         return edge;
       }
 
@@ -43,6 +51,7 @@ export const PacketsSync = ({ setEdges }: PacketsSyncProps) => {
         data: {
           ...edge.data,
           frames: packets,
+          bufferSizes,
         },
       } as Edge<EdgeData>;
     }));

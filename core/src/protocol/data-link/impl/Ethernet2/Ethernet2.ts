@@ -16,6 +16,7 @@ import {
   type RelativeSimulationEvent,
 } from '@netsim/core/simulation/events/SimulationEvent';
 import {
+  makeBufferChangeEvent,
   makeDropEvent,
   makeIndicationEvent,
   makeRequestEvent,
@@ -42,6 +43,7 @@ export class Ethernet2 implements Protocol<Ethernet2UpperBoundary, Ethernet2Lowe
   below: Protocol<Ethernet2LowerBoundary, Service> | null = null;
 
   private buffers = new Map<StatefulNode, Queue<QueuedFrame>>(); // one per outgoing line, by peer
+  private reportedLengths = new Map<StatefulNode, number>(); // buffer lengths last put in the trace, by peer
 
   constructor(host: StatefulNode) {
     this.host = host;
@@ -69,7 +71,7 @@ export class Ethernet2 implements Protocol<Ethernet2UpperBoundary, Ethernet2Lowe
       length: getEthernet2FrameLength(length),
     });
 
-    return this.pump(next, true);
+    return [...this.pump(next, true), ...this.reportBuffer(next)];
   }
 
   onIndication({ data: frame, context }: Ethernet2LowerBoundary['indication']): RelativeSimulationEvent[] {
@@ -97,7 +99,7 @@ export class Ethernet2 implements Protocol<Ethernet2UpperBoundary, Ethernet2Lowe
 
   // asks this end's physical layer to send the next frame for the line to the peer, also when the peer's end
   // hands it the turn on a half-duplex line; null if nothing is waiting
-  transmitNextTo(peer: StatefulNode, delay: number): RelativeSimulationEvent | null {
+  transmitNextTo(peer: StatefulNode, delay: number): RelativeSimulationEvent[] | null {
     const next = this.bufferTo(peer).pop();
 
     if (!next) {
@@ -108,13 +110,13 @@ export class Ethernet2 implements Protocol<Ethernet2UpperBoundary, Ethernet2Lowe
       throw Error('Ethernet II protocol is not connected to a physical layer!');
     }
 
-    return makeRequestEvent(this.below, {
+    return [makeRequestEvent(this.below, {
       data: next.frame,
       context: {
         next: peer,
         length: next.length,
       },
-    }, delay);
+    }, delay), ...this.reportBuffer(peer)];
   }
 
   private pump(peer: StatefulNode, listenBeforeTalk: boolean): RelativeSimulationEvent[] {
@@ -139,17 +141,31 @@ export class Ethernet2 implements Protocol<Ethernet2UpperBoundary, Ethernet2Lowe
 
     link.isBusy = true;
 
-    return [next];
+    return next;
   }
 
-  private pickSameDirection(peer: StatefulNode): RelativeSimulationEvent | null {
+  private pickSameDirection(peer: StatefulNode): RelativeSimulationEvent[] | null {
     return this.transmitNextTo(peer, 0);
   }
 
   // Turn-taking: the other side goes first if it has frames waiting,
   // paying the turnaround for both ends to switch between transmit and receive
-  private pickHalfDuplexHandover(peer: StatefulNode): RelativeSimulationEvent | null {
-    return this.peerOf(peer).transmitNextTo(this.host, TURNAROUND_DELAY) ?? this.pickSameDirection(peer);
+  private pickHalfDuplexHandover(peer: StatefulNode): RelativeSimulationEvent[] | null {
+    return this.peerOf(peer)
+      .transmitNextTo(this.host, TURNAROUND_DELAY) ?? this.pickSameDirection(peer);
+  }
+
+  // a buffer change event for the trace if the line's queue has grown or shrunk since the last one
+  private reportBuffer(peer: StatefulNode): RelativeSimulationEvent[] {
+    const length = this.getQueueLength(peer);
+
+    if (length === (this.reportedLengths.get(peer) ?? 0)) {
+      return [];
+    }
+
+    this.reportedLengths.set(peer, length);
+
+    return [makeBufferChangeEvent(this, peer, length)];
   }
 
   // TODO: this sucks

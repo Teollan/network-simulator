@@ -8,7 +8,7 @@ import {
   LINK_TYPE,
   type LinkType,
 } from '@netsim/core/network/Link';
-import type { BufferSize } from '@netsim/core/network/node/Node.typedefs';
+import type { BufferCapacity } from '@netsim/core/network/node/Node.typedefs';
 import { LAPB } from '@netsim/core/protocol/data-link/impl/LAPB/LAPB';
 import {
   LAPB_ADDRESS,
@@ -100,7 +100,7 @@ function makeLine({
   k,
 }: {
   type?: LinkType;
-  bufferSize?: BufferSize;
+  bufferSize?: BufferCapacity;
   k?: number;
 } = {}) {
   const link = makeStatefulLink({
@@ -1259,6 +1259,38 @@ describe('LAPB', () => {
       open(A, B, makePackets(LAPB_DEFAULT_WINDOW + 3));
 
       expect(A.lapb.getQueueLength(B.node)).toBe(3);
+    });
+
+    it('should report the queue whenever its length changes', () => {
+      const { A, B } = makeLine();
+
+      const lengths = (events: RelativeSimulationEvent[]) => (
+        ofKind(events, SIMULATION_EVENT.BUFFER_CHANGE).map(({ data }) => {
+          expect(data).toMatchObject({
+            protocol: A.lapb,
+            peer: B.node,
+          });
+
+          return data.length;
+        })
+      );
+
+      const { queued, setup, sent } = open(A, B, makePackets(2));
+
+      expect(lengths(queued)).toEqual([1, 2]); // held until the link is up
+      expect(lengths(setup.actions)).toEqual([1, 2]); // the same events: setup logs them, the SABM adds none
+      expect(lengths(sent.actions)).toEqual([1, 0]);
+    });
+
+    it('should report I frames that wait to go out again after a REJ', () => {
+      const { A, B } = makeLine();
+
+      open(A, B, makePackets(3));
+
+      const events = receive(A, rej(B, A, 0));
+
+      // back to the first of the three, which goes straight onto the idle line
+      expect(ofKind(events, SIMULATION_EVENT.BUFFER_CHANGE).map(({ data }) => data.length)).toEqual([2]);
     });
 
     it('should drop a packet that finds the buffer full', () => {

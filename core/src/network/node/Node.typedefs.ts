@@ -3,7 +3,7 @@ import type { NODE_TYPE } from '@netsim/core/network/node/Node.constants';
 
 export type NodeType = typeof NODE_TYPE[keyof typeof NODE_TYPE];
 
-export interface BufferSize {
+export interface BufferCapacity {
   default: number,
   overrides?: Record<number, number> | null;
 }

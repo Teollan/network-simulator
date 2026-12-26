@@ -1,6 +1,6 @@
 import type { Node } from '@netsim/core/network/node/Node';
 import type {
-  BufferSize,
+  BufferCapacity,
   NodeType,
 } from '@netsim/core/network/node/Node.typedefs';
 import type { ProtocolStack } from '@netsim/core/protocol/ProtocolStack';
@@ -15,7 +15,7 @@ export class StatefulNode implements Node {
   readonly label: string;
   readonly regionId: number | null;
   readonly type: NodeType;
-  readonly bufferSize: BufferSize;
+  readonly bufferSize: BufferCapacity;
 
   readonly stack: ProtocolStack;
 

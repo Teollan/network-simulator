@@ -1,5 +1,5 @@
 import type {
-  BufferSize,
+  BufferCapacity,
   NodeType,
 } from '@netsim/core/network/node/Node.typedefs';
 
@@ -8,5 +8,5 @@ export interface Node {
   label: string;
   type: NodeType;
   regionId: number | null;
-  bufferSize: BufferSize;
+  bufferSize: BufferCapacity;
 }

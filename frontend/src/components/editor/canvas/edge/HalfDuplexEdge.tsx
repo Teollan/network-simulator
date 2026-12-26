@@ -14,6 +14,8 @@ export function HalfDuplexEdge({
   id,
   source,
   target,
+  markerEnd,
+  style,
   data,
 }: EdgeProps<Edge<EdgeData>>) {
   const sourceNode = useInternalNode(source);
@@ -39,8 +41,15 @@ export function HalfDuplexEdge({
       start={segment.start}
       end={segment.end}
       isDashed={isDashed}
+      startToEndBufferSize={data?.bufferSizes[source] ?? 0}
+      startToEndBufferCapacity={data?.bufferCapacities[source]}
       startToEndFrames={framesFromSource}
+      endToStartBufferSize={data?.bufferSizes[target] ?? 0}
+      endToStartBufferCapacity={data?.bufferCapacities[target]}
       endToStartFrames={framesFromTarget}
+      markerStart={markerEnd}
+      markerEnd={markerEnd}
+      style={style}
     />
   );
 }

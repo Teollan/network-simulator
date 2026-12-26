@@ -10,7 +10,7 @@ import {
 } from '@netsim/core/network/Link';
 import { Topology } from '@netsim/core/network/Topology';
 import { NODE_TYPE } from '@netsim/core/network/node/Node.constants';
-import type { BufferSize } from '@netsim/core/network/node/Node.typedefs';
+import type { BufferCapacity } from '@netsim/core/network/node/Node.typedefs';
 import { Random } from 'random';
 
 export class TopologyBuilder {
@@ -303,7 +303,7 @@ export class TopologyBuilder {
   }
 }
 
-const withInterfaceBufferSize = (bufferSize: BufferSize, neighborId: number, size: number): BufferSize => {
+const withInterfaceBufferSize = (bufferSize: BufferCapacity, neighborId: number, size: number): BufferCapacity => {
   return {
     default: bufferSize.default,
     overrides: {

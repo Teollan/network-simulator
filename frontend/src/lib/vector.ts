@@ -10,12 +10,19 @@ export function zero(): Vector {
   };
 };
 
-export function add(v1: Vector, v2: Vector): Vector {
+export function add(a: Vector, b: Vector): Vector {
   return {
-    x: v1.x + v2.x,
-    y: v1.y + v2.y,
+    x: a.x + b.x,
+    y: a.y + b.y,
   };
 };
+
+export function sub(a: Vector, b: Vector): Vector {
+  return {
+    x: a.x - b.x,
+    y: a.y - b.y,
+  };
+}
 
 export function scale(v: Vector, scalar: number): Vector {
   return {
@@ -33,9 +40,16 @@ export function unit(v: Vector): Vector {
   };
 };
 
-export function normal(v: Vector): Vector {
-  return {
-    x: -v.y,
-    y: v.x,
-  };
+export function normal(v: Vector, direction: 'clockwise' | 'counterclockwise' = 'counterclockwise'): Vector {
+  if (direction === 'counterclockwise') {
+    return {
+      x: -v.y,
+      y: v.x,
+    };
+  } else {
+    return {
+      x: v.y,
+      y: -v.x,
+    };
+  }
 };

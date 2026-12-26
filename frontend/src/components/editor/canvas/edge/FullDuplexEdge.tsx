@@ -16,12 +16,14 @@ import {
   unit,
 } from '@netsim/frontend/lib/vector';
 
-const PATH_SPACING = 5; // px
+const PATH_SPACING = 7.5; // px
 
 export function FullDuplexEdge({
   id,
   source,
   target,
+  markerEnd,
+  style,
   data,
 }: EdgeProps<Edge<EdgeData>>) {
   const sourceNode = useInternalNode(source);
@@ -63,7 +65,11 @@ export function FullDuplexEdge({
         start={directStart}
         end={directEnd}
         isDashed={isDashed}
+        startToEndBufferSize={data?.bufferSizes[source] ?? 0}
+        startToEndBufferCapacity={data?.bufferCapacities[source]}
         startToEndFrames={directFrames}
+        markerEnd={markerEnd}
+        style={style}
       />
 
       <Line
@@ -71,7 +77,11 @@ export function FullDuplexEdge({
         start={reverseStart}
         end={reverseEnd}
         isDashed={isDashed}
+        startToEndBufferSize={data?.bufferSizes[target] ?? 0}
+        startToEndBufferCapacity={data?.bufferCapacities[target]}
         startToEndFrames={reverseFrames}
+        markerEnd={markerEnd}
+        style={style}
       />
     </>
   );

@@ -11,4 +11,6 @@ export interface FrameOnTheLine {
 export type EdgeData = {
   link: Link;
   frames: FrameOnTheLine[];
+  bufferSizes: Record<string, number>;
+  bufferCapacities: Record<string, number>;
 };

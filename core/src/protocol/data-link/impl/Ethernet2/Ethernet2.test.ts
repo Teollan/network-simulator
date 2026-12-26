@@ -8,7 +8,7 @@ import {
   LINK_TYPE,
   type LinkType,
 } from '@netsim/core/network/Link';
-import type { BufferSize } from '@netsim/core/network/node/Node.typedefs';
+import type { BufferCapacity } from '@netsim/core/network/node/Node.typedefs';
 import { Ethernet2 } from '@netsim/core/protocol/data-link/impl/Ethernet2/Ethernet2';
 import {
   ETHERNET2_FCS_LENGTH,
@@ -63,7 +63,7 @@ const nodesByPhysical = new Map<unknown, Node>();
 const nodesByNode = new Map<StatefulNode, Node>();
 
 // Two nodes on one line, each running Ethernet II, plus C, which is not connected to either
-function makeLine(type: LinkType = LINK_TYPE.FULL_DUPLEX, bufferSize: BufferSize = { default: BUFFER_SIZE }) {
+function makeLine(type: LinkType = LINK_TYPE.FULL_DUPLEX, bufferSize: BufferCapacity = { default: BUFFER_SIZE }) {
   const link = makeStatefulLink({
     id: 1,
     sourceId: 1,
@@ -149,8 +149,10 @@ interface Transmission {
 }
 
 // the frames put on the line, with how long after the event each one starts
-function transmissions(events: RelativeSimulationEvent[]): { transmission: Transmission;
-  delay: number }[] {
+function transmissions(events: RelativeSimulationEvent[]): {
+  transmission: Transmission;
+  delay: number
+}[] {
   return events.flatMap((event) => {
     if (event.kind !== SIMULATION_EVENT.REQUEST) {
       return [];
@@ -208,6 +210,19 @@ function arrive(transmission: Transmission, corrupted = false): RelativeSimulati
       corrupted,
     },
   });
+}
+
+// the buffer sizes reported, and whose buffer each one is
+function bufferChanges(events: RelativeSimulationEvent[]) {
+  return events.flatMap(({ kind, data }) => (
+    kind === SIMULATION_EVENT.BUFFER_CHANGE
+      ? [{
+        from: data.protocol,
+        to: data.peer,
+        length: data.length,
+      }]
+      : []
+  ));
 }
 
 describe('Ethernet II', () => {
@@ -356,8 +371,8 @@ describe('Ethernet II', () => {
 
       send(B, A, makePacket());
 
-      expect(kinds(send(B, A, makePacket()))).toEqual([]);
-      expect(kinds(send(B, A, makePacket()))).toEqual([]);
+      expect(kinds(send(B, A, makePacket()))).not.toContain(SIMULATION_EVENT.DROP);
+      expect(kinds(send(B, A, makePacket()))).not.toContain(SIMULATION_EVENT.DROP);
     });
 
     it('should refuse to queue for a node it is not connected to', () => {
@@ -371,6 +386,60 @@ describe('Ethernet II', () => {
         },
       })).toThrow();
       expect(() => A.ethernet.getQueueLength(C)).toThrow();
+    });
+  });
+
+  describe('reporting buffer changes', () => {
+    it('should report nothing for a packet that goes straight onto an idle line', () => {
+      const { A, B } = makeLine();
+
+      expect(bufferChanges(send(A, B, makePacket()))).toEqual([]);
+    });
+
+    it('should report the buffer filling up behind a busy line and draining again', () => {
+      const { A, B } = makeLine();
+      const buffer = {
+        from: A.ethernet,
+        to: B.node,
+      };
+
+      const first = transmissionOf(A, B, makePacket());
+
+      expect(bufferChanges(send(A, B, makePacket()))).toEqual([{
+        ...buffer,
+        length: 1,
+      }]);
+      expect(bufferChanges(send(A, B, makePacket()))).toEqual([{
+        ...buffer,
+        length: 2,
+      }]);
+      expect(bufferChanges(clear(first))).toEqual([{
+        ...buffer,
+        length: 1,
+      }]);
+    });
+
+    it('should report nothing for a dropped packet', () => {
+      const { A, B } = makeLine(LINK_TYPE.FULL_DUPLEX, { default: 1 });
+
+      sendAll(A, B, makePacket(), makePacket());
+
+      expect(bufferChanges(send(A, B, makePacket()))).toEqual([]);
+    });
+
+    it('should report the other end\'s buffer when a half-duplex line is handed over', () => {
+      const { A, B } = makeLine(LINK_TYPE.HALF_DUPLEX);
+
+      const first = transmissionOf(A, B, makePacket());
+
+      sendAll(A, B, makePacket());
+      sendAll(B, A, makePacket());
+
+      expect(bufferChanges(clear(first))).toEqual([{
+        from: B.ethernet,
+        to: A.node,
+        length: 0,
+      }]);
     });
   });
 
@@ -403,7 +472,7 @@ describe('Ethernet II', () => {
 
       sendAll(A, B, makePacket());
 
-      expect(send(A, B, makePacket())).toEqual([]);
+      expect(sendAll(A, B, makePacket())).toEqual([]);
       expect(A.ethernet.getQueueLength(B.node)).toBe(1);
     });
 
@@ -447,7 +516,7 @@ describe('Ethernet II', () => {
 
         sendAll(A, B, makePacket());
 
-        expect(send(B, A, makePacket())).toEqual([]);
+        expect(sendAll(B, A, makePacket())).toEqual([]);
         expect(B.ethernet.getQueueLength(A.node)).toBe(1);
       });
 

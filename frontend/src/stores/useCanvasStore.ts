@@ -26,17 +26,21 @@ export type Target = {
 interface CanvasStore {
   target: Target | null;
   interaction: Interaction | null;
+  shouldShowBuffers: boolean;
 
   setTarget: (target: Target) => void;
   resetTarget: () => void;
 
   startInteraction: (interaction: Interaction) => void;
   endInteraction: () => void;
+
+  setShowBuffers: (value: boolean) => void;
 }
 
 export const useCanvasStore = create<CanvasStore>()((set) => ({
   target: null,
   interaction: null,
+  shouldShowBuffers: true,
 
   setTarget(target: Target) {
     set({ target });
@@ -52,6 +56,10 @@ export const useCanvasStore = create<CanvasStore>()((set) => ({
 
   endInteraction() {
     set({ interaction: null });
+  },
+
+  setShowBuffers(value: boolean) {
+    set({ shouldShowBuffers: value });
   },
 }));
 

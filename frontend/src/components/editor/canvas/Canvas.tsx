@@ -158,7 +158,7 @@ const CanvasFlow = () => {
       return networkNodeToFlowNode(node, position);
     }));
 
-    setEdges(topology.getLinks().map(linkToEdge));
+    setEdges(topology.getLinks().map((link) => linkToEdge(link, topology)));
 
     if (fittedTopology.current !== topology) {
       fittedTopology.current = topology;
