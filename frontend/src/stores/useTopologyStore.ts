@@ -138,7 +138,7 @@ export const useTopologyStore = create<TopologyStore>()((set, get) => ({
       });
 
       useTraceStore.getState().clearEvents();
-      useTrafficStore.getState().pruneGenerators(network);
+      useTrafficStore.getState().syncGenerators(network);
     } catch (error) {
       console.error('Network generation failed', error);
 
@@ -167,6 +167,8 @@ export const useTopologyStore = create<TopologyStore>()((set, get) => ({
         },
       });
 
+      useTrafficStore.getState().syncGenerators(topology);
+
       return;
     }
 
@@ -177,6 +179,8 @@ export const useTopologyStore = create<TopologyStore>()((set, get) => ({
     set({
       layout: { ...layout },
     });
+
+    useTrafficStore.getState().syncGenerators(layout.topology);
   },
 
   editNode: (node) => {
@@ -192,7 +196,7 @@ export const useTopologyStore = create<TopologyStore>()((set, get) => ({
       layout: { ...layout },
     });
 
-    useTrafficStore.getState().pruneGenerators(layout.topology);
+    useTrafficStore.getState().syncGenerators(layout.topology);
   },
 
   deleteNode: (id) => {
@@ -209,7 +213,7 @@ export const useTopologyStore = create<TopologyStore>()((set, get) => ({
       layout: { ...layout },
     });
 
-    useTrafficStore.getState().pruneGenerators(layout.topology);
+    useTrafficStore.getState().syncGenerators(layout.topology);
   },
 
   addLink: (link) => {

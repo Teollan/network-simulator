@@ -13,7 +13,6 @@ import { z } from 'zod';
 import { FieldError } from '@netsim/frontend/components/ui/form/FieldError';
 import { NumberField } from '@netsim/frontend/components/ui/form/NumberField';
 import {
-  DEFAULT_MESSAGE_SIZE,
   TRAFFIC_GENERATOR_KIND_LABEL,
   type TrafficGeneratorFormValues,
 } from '@netsim/frontend/components/editor/aside/tabs/traffic/trafficGeneratorForm';
@@ -37,6 +36,7 @@ import type {
   TrafficGeneratorKind,
 } from '@netsim/core/traffic/generator/generator.typedefs';
 import { trafficGeneratorSchema } from '@netsim/core/traffic/generator/trafficGenerator.schema';
+import { DEFAULT_MESSAGE_SIZE } from '@netsim/core/traffic/traffic.constants';
 
 // The form holds every kind's fields at once (see TrafficGeneratorFormValues), a superset
 // of the schema's input; the schema picks the chosen kind's fields and strips the rest

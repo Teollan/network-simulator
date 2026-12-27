@@ -3,6 +3,10 @@ import type {
   TrafficGeneratorKind,
 } from '@netsim/core/traffic/generator/generator.typedefs';
 import type { Transmission } from '@netsim/core/traffic/Transmission';
+import {
+  DEFAULT_MESSAGE_RATE,
+  DEFAULT_MESSAGE_SIZE,
+} from '@netsim/core/traffic/traffic.constants';
 
 export interface TrafficGeneratorFormValues {
   kind: TrafficGeneratorKind;
@@ -32,15 +36,13 @@ export const TRAFFIC_GENERATOR_KIND_LABEL: Record<TrafficGeneratorKind, string> 
   scripted: 'Scripted',
 };
 
-export const DEFAULT_MESSAGE_SIZE = 1024;
-
 export const makeDefaultFormValues = (sourceId: number): TrafficGeneratorFormValues => ({
   kind: 'poisson',
   sourceId,
 
   period: 500,
   phase: 0,
-  rate: 0.002,
+  rate: DEFAULT_MESSAGE_RATE,
 
   destination: {
     kind: 'uniform',

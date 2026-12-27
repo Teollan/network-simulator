@@ -1,5 +1,11 @@
-import { Plus } from 'lucide-react';
-import { useState } from 'react';
+import {
+  Plus,
+  RotateCcw,
+} from 'lucide-react';
+import {
+  useCallback,
+  useState,
+} from 'react';
 import { AsideSection } from '@netsim/frontend/components/editor/aside/AsideSection';
 import { TrafficGeneratorCard } from '@netsim/frontend/components/editor/aside/tabs/traffic/TrafficGeneratorCard';
 import { TrafficGeneratorDialog } from '@netsim/frontend/components/editor/aside/tabs/traffic/TrafficGeneratorDialog';
@@ -27,6 +33,7 @@ export const TrafficTab = () => {
     addGenerator,
     updateGenerator,
     removeGenerator,
+    resetGenerators,
   } = useTrafficStore();
 
   const [dialogTarget, setDialogTarget] = useState<DialogTarget>(null);
@@ -60,6 +67,12 @@ export const TrafficTab = () => {
 
     setDialogTarget(null);
   };
+
+  const onReset = useCallback(() => {
+    if (layout) {
+      resetGenerators(layout.topology);
+    }
+  }, [layout, resetGenerators]);
 
   const canAdd = workstations.length >= 2;
 
@@ -103,15 +116,28 @@ export const TrafficTab = () => {
         </section>
       ))}
 
-      <Button
-        type="button"
-        variant="outline"
-        disabled={!canAdd}
-        onClick={() => openDialog('new')}
-      >
-        <Plus />
-        Add traffic generator
-      </Button>
+      <div className="flex gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          className="flex-1"
+          disabled={!canAdd}
+          onClick={() => openDialog('new')}
+        >
+          <Plus />
+          Add traffic generator
+        </Button>
+
+        <Button
+          type="button"
+          variant="ghost"
+          disabled={!layout}
+          onClick={onReset}
+        >
+          <RotateCcw />
+          Reset
+        </Button>
+      </div>
 
       <TrafficGeneratorDialog
         open={dialogTarget !== null}
