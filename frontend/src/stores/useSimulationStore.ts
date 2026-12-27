@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import { toast } from 'sonner';
+import { LocalAdaptiveRP } from '@netsim/core/routing/LocalAdaptiveRP/LocalAdaptiveRP';
+import type { RoutingTable } from '@netsim/core/routing/RoutingPolicy';
 import { ROUTING_POLICY } from '@netsim/core/routing/routing.constants';
 import { makeRoutingPolicy } from '@netsim/core/routing/makeRoutingPolicy';
 import { makeProtocolStack } from '@netsim/core/protocol/makeProtocolStack';
@@ -12,6 +14,7 @@ import {
   DEFAULT_RETRANSMISSION_TIMEOUT,
   DEFAULT_RUN_UNTIL,
 } from '@netsim/core/simulation/simulation.constants';
+import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 import { getRandomSeed } from '@netsim/core/random/getRandomSeed';
 import { DropReporter } from '@netsim/core/reporting/impls/DropReporter/DropReporter';
 import { TraceReporter } from '@netsim/core/reporting/impls/TraceReporter/TraceReporter';
@@ -19,7 +22,10 @@ import { TrafficReporter } from '@netsim/core/reporting/impls/TrafficReporter/Tr
 import { useTopologyStore } from '@netsim/frontend/stores/useTopologyStore';
 import { useTraceStore } from '@netsim/frontend/stores/useTraceStore';
 import { useTrafficStore } from '@netsim/frontend/stores/useTrafficStore';
-import { pick } from '@netsim/core/util/functional';
+import {
+  constantly,
+  pick,
+} from '@netsim/core/util/functional';
 
 interface SimulationSession {
   simulation: Simulation;
@@ -28,6 +34,7 @@ interface SimulationSession {
     drops: DropReporter;
     trace: TraceReporter;
   };
+  hopTables: Map<StatefulNode, RoutingTable>;
   hasRun: boolean;
 }
 
@@ -104,10 +111,13 @@ export const useSimulationStore = create<SimulationStore>()((set, get) => ({
       observers: Object.values(reporters),
     });
 
+    const hopTables = new LocalAdaptiveRP({ metric: constantly(1) }).computeTables(simulation.network);
+
     set({
       session: {
         simulation,
         reporters,
+        hopTables,
         hasRun: false,
       },
     });

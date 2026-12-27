@@ -53,7 +53,7 @@ Transmission modes:
 Routing (local adaptive, as defined in lecture 12, slide 23: the node chooses routes on its own, without information from other nodes; route tables are loaded centrally in advance; a packet goes along the shortest path, taking the shortest output queue into account):
 [x]: nodes never exchange routing info at runtime; forwarding uses only the node's own table and its own output queues
 [x]: packets carry IPv4's fields only (source, destination, identification, TTL, total length, protocol); per-packet path cost and hop count are derived from the event trace
-[]: route tables computed centrally before the run from the topology: per node, destination -> per outgoing line shortest-path cost (Dijkstra, by weight) and hop count (BFS, by hops) when leaving via that line (gives both Task 2 tables: by weight and by hops)
+[x]: route tables computed centrally before the run from the topology: per node, destination -> per outgoing line shortest-path cost (Dijkstra, by weight) and hop count (BFS, by hops) when leaving via that line (gives both Task 2 tables: by weight and by hops)
 []: table destinations = workstations (Task 2 tables are routes to workstations)
 [x]: forwarding: pick the outgoing line minimizing table_cost_via_line + a*queue_len (a configurable, in cost units per queued packet; a = 0 => fixed shortest path)
 [x]: loop protection: TTL + don't send back on the incoming line
@@ -103,7 +103,7 @@ Visualization:
 [x]: Ability to setup, run the simulation and see the result
 [x]: mouse editing: add, delete, select, drag nodes and links
 [x]: hover/select info: route table, link weight, buffer load
-[]: route tables view for every node (by weight and by hops)
+[x]: route tables view for every node (by weight and by hops)
 []: step-by-step forwarding (watch each node's line choice: table cost + queue term, per packet)
 []: step-by-step view of the reference Dijkstra run
 
