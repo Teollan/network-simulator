@@ -6,14 +6,14 @@ Model:
 []: model/scenario types defined once, shared by core, UI and JSON validation
 [x]: Types of nodes: router, workstation
 [x]: workstations attached to every k-th router, k in {2, 3, 4}; workstations are the message endpoints
-[]: workstation-router links have their own params (ground type, weight, bandwidth, p_bit)
+[x]: workstation-router links have their own params (ground type, weight, bandwidth, p_bit)
 [x]: Types of connections: ground, satellite (satellite = higher latency + error probability, used between regional networks)
 []: routers are located at 2D plane coordinates (used for layout and "most distant workstations")
 [x]: nodes can be connected into regional networks
 [x]: routing algo is the same for all networks
 [x]: connections between nodes have a weight, that has to be configured during model creation
-[]: weight = routing cost only (input for Dijkstra etc.); timing comes from separate per-link params (bandwidth, propagation delay)
-[]: weight must be monotonic with latency for a reference packet size: smaller weight => smaller latency (generator must keep this, e.g. satellite links get weights from the high end of the set)
+[x]: weight = abstract cost of a link, higher = worse: it is the routing cost (input for Dijkstra etc.) and means a slower and longer link: lower bandwidth and higher propagation delay
+[x]: weight must be monotonic with latency for a reference packet size, among links of the same type (ground/satellite): smaller weight => smaller latency
 [x]: per-link attributes: type (ground/satellite), duplex | half-duplex, weight, p_bit (per-bit error probability)
 [x]: weight generation policy: constant from set
 [x]: messages can be of varying length
@@ -31,7 +31,7 @@ Topology generator:
 Time & traffic model (all params configurable in UI + scenario config, with defaults; values saved in the simulation record):
 [x]: per-hop delay: t_hop = (header + payload)/bandwidth + propagation + queueing + processing
 [x]: half-duplex links: one direction at a time, other side waits in queue
-[x]: bandwidth derived from weight (e.g. bandwidth = K/weight) to keep weight monotonic with latency; propagation per link type (ground ~ms, satellite ~250 ms)
+[x]: bandwidth and propagation derived from weight to keep weight monotonic with latency: bandwidth = K/weight; length = 100 km (ground) or 1000 km (satellite) per unit of weight, propagation = length / signal speed (200 km/ms in optical fiber, 300 km/ms over satellite)
 [x]: packet formats (bytes), IP mode: IPv4 + TCP/UDP headers, TCP ACK
 []: packet formats (bytes), X.25 mode: data packet header, RR/RNR, Call Request/Accepted (addresses, facilities), LAPB frame overhead
 []: payload size sweep 64 B .. 4 KB (powers of two in X.25 mode)
@@ -88,7 +88,7 @@ Validation:
 Model & scenario files:
 []: model (topology + params) stored as JSON; UI loads/saves it (round-trip)
 [x]: scenario (topology spec + seed + traffic + sim params) stored as JSON
-[]: Ability to define and run simulation scenarios
+[x]: Ability to define and run simulation scenarios
 []: Ability to record and save logs (simulation record, see Simulation)
 
 Tooling:
@@ -102,7 +102,7 @@ Visualization:
 []: Connection heatmap: green-to-red gradient by link utilisation / queue fill
 [x]: Ability to setup, run the simulation and see the result
 [x]: mouse editing: add, delete, select, drag nodes and links
-[]: hover/select info: route table, link weight, buffer load
+[x]: hover/select info: route table, link weight, buffer load
 []: route tables view for every node (by weight and by hops)
 []: step-by-step forwarding (watch each node's line choice: table cost + queue term, per packet)
 []: step-by-step view of the reference Dijkstra run
