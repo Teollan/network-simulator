@@ -62,11 +62,21 @@ const makeSimulation = ({ ttl = TTL, stack = STACK.UDP_IPV4, network, routing, t
       stack,
       mtu: MTU,
       ttl,
-      routing,
     }),
+    routing,
     traffic,
     observers,
   })
+);
+
+const tableOf = (node: StatefulNode) => node.stack.network.getRoutingTable();
+
+const costVia = (source: StatefulNode, transit: StatefulNode, destination: StatefulNode) => (
+  tableOf(source).get(destination)!.get(transit)!
+);
+
+const shortestCost = (source: StatefulNode, destination: StatefulNode) => (
+  source === destination ? 0 : Math.min(...tableOf(source).get(destination)!.values())
 );
 
 // Diamond: A reaches D via B (3 + 3 = 6) or via C (5 + 5 = 10)
@@ -150,6 +160,7 @@ const makeDiamond = ({
   ) => (
     policy.route({
       host: thisNode,
+      table: tableOf(thisNode),
       previous: source,
       destination,
       topology: simulation.network,
@@ -158,7 +169,6 @@ const makeDiamond = ({
   );
 
   return {
-    policy,
     route,
     A: node('A'),
     B: node('B'),
@@ -184,20 +194,31 @@ const fillQueue = (from: StatefulNode, to: StatefulNode, frames: number) => {
 
 describe('LocalAdaptiveRP: routing tables', () => {
   it('should hold the shortest-path distance between every pair of nodes', () => {
-    const { policy, A, B, C, D } = makeDiamond();
+    const { A, B, C, D } = makeDiamond();
 
-    expect(policy.lookupShortestDistance(A, A)).toBe(0);
-    expect(policy.lookupShortestDistance(A, B)).toBe(3);
-    expect(policy.lookupShortestDistance(A, C)).toBe(5);
-    expect(policy.lookupShortestDistance(A, D)).toBe(6);
-    expect(policy.lookupShortestDistance(C, B)).toBe(8);
+    expect(shortestCost(A, A)).toBe(0);
+    expect(shortestCost(A, B)).toBe(3);
+    expect(shortestCost(A, C)).toBe(5);
+    expect(shortestCost(A, D)).toBe(6);
+    expect(shortestCost(C, B)).toBe(8);
   });
 
   it('should give every node a cost for each of its own lines', () => {
-    const { policy, A, B, C, D } = makeDiamond();
+    const { A, B, C, D } = makeDiamond();
 
-    expect(policy.lookupDistance(A, B, D)).toBe(6);
-    expect(policy.lookupDistance(A, C, D)).toBe(10);
+    expect(costVia(A, B, D)).toBe(6);
+    expect(costVia(A, C, D)).toBe(10);
+  });
+
+  it('should give out a node\'s whole table, by destination and line', () => {
+    const { A, B, C, D } = makeDiamond();
+
+    // the diamond is a ring, so the far way round is always a finite cost too
+    expect(tableOf(A)).toEqual(new Map([
+      [B, new Map([[B, 3], [C, 13]])],
+      [C, new Map([[B, 11], [C, 5]])],
+      [D, new Map([[B, 6], [C, 10]])],
+    ]));
   });
 
   // Triangle: the cheapest path A -> B -> C (1 + 1) is longer than the direct line (10)
@@ -238,13 +259,14 @@ describe('LocalAdaptiveRP: routing tables', () => {
 
     const [A, B, C] = simulation.network.getNodes();
 
-    expect(policy.lookupDistance(A, B, C)).toBe(2);
-    expect(policy.lookupDistance(A, C, C)).toBe(10);
+    expect(costVia(A, B, C)).toBe(2);
+    expect(costVia(A, C, C)).toBe(10);
 
-    expect(policy.lookupShortestDistance(A, C)).toBe(2);
+    expect(shortestCost(A, C)).toBe(2);
 
     expect(policy.route({
       host: A,
+      table: tableOf(A),
       previous: null,
       destination: C,
       topology: simulation.network,
@@ -288,13 +310,14 @@ describe('LocalAdaptiveRP: routing tables', () => {
 
     const [A, B, C] = simulation.network.getNodes();
 
-    expect(policy.lookupDistance(A, B, C)).toBe(2);
-    expect(policy.lookupDistance(A, C, C)).toBe(1);
-    expect(policy.lookupShortestDistance(A, C)).toBe(1);
+    expect(costVia(A, B, C)).toBe(2);
+    expect(costVia(A, C, C)).toBe(1);
+    expect(shortestCost(A, C)).toBe(1);
 
     // the weight-10 direct line now wins: it is a single hop
     expect(policy.route({
       host: A,
+      table: tableOf(A),
       previous: null,
       destination: C,
       topology: simulation.network,
@@ -302,12 +325,12 @@ describe('LocalAdaptiveRP: routing tables', () => {
   });
 
   it('should be symmetric', () => {
-    const { policy, A, B, C, D } = makeDiamond();
+    const { A, B, C, D } = makeDiamond();
     const nodes = [A, B, C, D];
 
     for (const x of nodes) {
       for (const y of nodes) {
-        expect(policy.lookupShortestDistance(x, y)).toBe(policy.lookupShortestDistance(y, x));
+        expect(shortestCost(x, y)).toBe(shortestCost(y, x));
       }
     }
   });
@@ -419,6 +442,7 @@ describe('LocalAdaptiveRP: next hop', () => {
 
     expect(policy.route({
       host: B,
+      table: tableOf(B),
       previous: A,
       destination: A,
       topology: simulation.network,
@@ -468,7 +492,6 @@ describe('LocalAdaptiveRP: on the default topology', () => {
     simulation.run();
 
     return {
-      policy,
       trace: recorder.report(),
       messageCount: workstationIds.length,
     };
@@ -503,7 +526,7 @@ describe('LocalAdaptiveRP: on the default topology', () => {
   );
 
   it('should follow a shortest path on an idle network when the factor is 0', () => {
-    const { policy, trace, messageCount } = runIdle();
+    const { trace, messageCount } = runIdle();
     const hopsByPacket = getHopsByPacket(trace);
     const delivered = getDelivered(trace);
 
@@ -515,7 +538,7 @@ describe('LocalAdaptiveRP: on the default topology', () => {
         .reduce((sum, hop) => sum + hop.source.getLinkTo(hop.destination).weight, 0);
 
       // compare costs, not paths: equal-cost paths are both valid
-      expect(cost).toBe(policy.lookupShortestDistance(packet.source, packet.destination));
+      expect(cost).toBe(shortestCost(packet.source, packet.destination));
     }
   });
 

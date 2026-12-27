@@ -49,6 +49,7 @@ const UDP = { id: 'transport::udp' } as unknown as Protocol<Service, IPv4UpperBo
 const TCP = { id: 'transport::tcp' } as unknown as Protocol<Service, IPv4UpperBoundary>;
 const DATA_LINK = { id: 'data_link' } as unknown as Protocol<IPv4LowerBoundary, Service>;
 
+// TODO: move the mocks to a shared file
 function makeRouting(...nextHops: StatefulNode[]): RoutingPolicy {
   return { route: vi.fn(() => nextHops) };
 }
@@ -218,9 +219,12 @@ describe('IPv4', () => {
       }]);
     });
 
-    it('should ask the policy with this host, the incoming neighbour, the destination and the topology', () => {
+    it('should ask the policy with this host, the incoming neighbour, the destination, its own table and the topology', () => {
       const routing = makeRouting(B);
       const ip = makeIPv4(R, routing);
+      const table = new Map([[B, new Map([[B, 1]])]]);
+
+      ip.loadRoutingTable(table);
 
       receive(ip, originate(makeDatagram(1)), A);
 
@@ -228,6 +232,7 @@ describe('IPv4', () => {
         host: R,
         previous: A,
         destination: B,
+        table,
         topology: TOPOLOGY,
       });
     });

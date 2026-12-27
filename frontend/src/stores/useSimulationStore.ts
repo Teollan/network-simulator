@@ -79,9 +79,9 @@ export const useSimulationStore = create<SimulationStore>()((set, get) => ({
         stack: stackId,
         mtu: maxPacketSize,
         ttl: maxHops,
-        routing,
         retransmissionTimeout,
       }),
+      routing,
       traffic: {
         generators: generators.map(pick('config')),
       },

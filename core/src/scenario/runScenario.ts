@@ -50,10 +50,10 @@ export function runScenario(scenario: Scenario): ScenarioResult {
       stack: config.stackId,
       mtu: config.maxPacketSize,
       ttl: config.maxHops,
-      routing,
       retransmissionTimeout: config.retransmissionTimeout,
       lapbT1: config.lapbT1,
     }),
+    routing,
     traffic,
     observers: Object.values(reporters),
   });

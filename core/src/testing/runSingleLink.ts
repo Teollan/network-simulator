@@ -54,8 +54,8 @@ export const runSingleLink = ({ stack, size, bitErrorRate = 0, observers }: RunO
       stack,
       mtu: MTU,
       ttl: 10,
-      routing: directRouting,
     }),
+    routing: directRouting,
     traffic: {
       generators: [{
         kind: 'scripted',

@@ -3,6 +3,7 @@ import type {
   Protocol,
   Service,
 } from '@netsim/core/protocol/Protocol';
+import type { RoutingTable } from '@netsim/core/routing/RoutingPolicy';
 import {
   type PacketDropReason,
   SIMULATION_EVENT,
@@ -172,5 +173,25 @@ export function makeBufferChangeEvent(
       length,
     },
     eta: 0,
+  };
+}
+
+export interface RoutingTableUpdateEventData {
+  host: StatefulNode;
+  table: RoutingTable;
+}
+
+export function makeRoutingTableUpdateEvent(
+  host: StatefulNode,
+  table: RoutingTable,
+  eta = 0,
+): RelativeSimulationEvent<typeof SIMULATION_EVENT.ROUTING_TABLE_UPDATE> {
+  return {
+    kind: SIMULATION_EVENT.ROUTING_TABLE_UPDATE,
+    data: {
+      host,
+      table,
+    },
+    eta,
   };
 }

@@ -11,6 +11,7 @@ import {
   MailCheck,
   PackagePlus,
   RadioTower,
+  Route,
   SignalHigh,
   Send,
   Timer,
@@ -261,6 +262,12 @@ export const describeEvent = (event: SimulationEvent): EventDescription => {
         title: `buffer ${protocol.host.label} → ${peer.label} now holds ${length}`,
       };
     }
+
+    case SIMULATION_EVENT.ROUTING_TABLE_UPDATE:
+      return {
+        icon: Route,
+        title: `routing table updated at ${event.data.host.label}`,
+      };
 
     case SIMULATION_EVENT.PHYSICAL_TX_START: {
       const { frame, source, destination } = event.data.transmission;

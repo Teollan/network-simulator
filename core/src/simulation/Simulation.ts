@@ -7,6 +7,10 @@ import {
   type SimulationEventKind,
 } from '@netsim/core/simulation/events/SimulationEvent';
 import { PriorityQueue } from '@netsim/core/util/PriorityQueue/PriorityQueue';
+import type {
+  RoutingPolicy,
+  RoutingTable,
+} from '@netsim/core/routing/RoutingPolicy';
 import { StatefulNetwork } from '@netsim/core/simulation/state/StatefulNetwork';
 import { Serial } from '@netsim/core/util/Serial';
 import type { SimulationEventHandler } from '@netsim/core/simulation/events/handlers/handlers.typedef';
@@ -22,6 +26,7 @@ import { handleResponse } from '@netsim/core/simulation/events/handlers/handleRe
 import { handleConfirm } from '@netsim/core/simulation/events/handlers/handleConfirm';
 import { handleTimer } from '@netsim/core/simulation/events/handlers/handleTimer';
 import { handleTimerCancel } from '@netsim/core/simulation/events/handlers/handleTimerCancel';
+import { handleRoutingTableUpdate } from '@netsim/core/simulation/events/handlers/handleRoutingTableUpdate';
 import { handlePhysicalCorruption } from '@netsim/core/simulation/events/handlers/physical/handlePhysicalCorruption';
 import { handlePhysicalRxEnd } from '@netsim/core/simulation/events/handlers/physical/handlePhysicalRxEnd';
 import { handlePhysicalTxEnd } from '@netsim/core/simulation/events/handlers/physical/handlePhysicalTxEnd';
@@ -31,6 +36,7 @@ export interface SimulationConfig {
   seed: number;
   network: Topology;
   stack: ProtocolStackFactory;
+  routing: RoutingPolicy;
   traffic: TrafficConfig; // TODO: DI it properly
   observers?: SimulationObserver[];
 }
@@ -60,6 +66,7 @@ export class Simulation {
     [SIMULATION_EVENT.TIMER_CANCEL]: [handleTimerCancel],
     [SIMULATION_EVENT.DROP]: [],
     [SIMULATION_EVENT.BUFFER_CHANGE]: [],
+    [SIMULATION_EVENT.ROUTING_TABLE_UPDATE]: [handleRoutingTableUpdate],
 
     [SIMULATION_EVENT.PHYSICAL_TX_START]: [handlePhysicalTxStart],
     [SIMULATION_EVENT.PHYSICAL_TX_END]: [handlePhysicalTxEnd],
@@ -77,9 +84,13 @@ export class Simulation {
 
     this.network = new StatefulNetwork(config.network, (host, topology) => config.stack.make(host, {
       topology,
+      routing: config.routing,
       generators: generators.filter(({ sourceId }) => sourceId === host.id),
     }));
-    config.stack.init?.(this.network);
+
+    for (const [host, table] of config.routing.computeTables?.(this.network) ?? []) {
+      host.stack.network.loadRoutingTable(table);
+    }
 
     this.gremlin = new Gremlin(config.seed);
 
@@ -104,6 +115,10 @@ export class Simulation {
 
   get time() {
     return this.clock;
+  }
+
+  getRoutingTable(nodeId: number): RoutingTable {
+    return this.network.getNode(nodeId).stack.network.getRoutingTable();
   }
 
   run(until = Infinity) {

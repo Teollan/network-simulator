@@ -3,6 +3,7 @@ import { type Link } from '@netsim/core/network/Link';
 import type {
   RoutingOptions,
   RoutingPolicy,
+  RoutingTable,
 } from '@netsim/core/routing/RoutingPolicy';
 import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 import { PriorityQueue } from '@netsim/core/util/PriorityQueue/PriorityQueue';
@@ -20,12 +21,6 @@ export interface LocalAdaptiveRPConfig {
 
 export type LinkMetric = (link: Link) => number;
 
-export interface LocalAdaptiveNodeState {
-  routes: Map<StatefulNode, Map<StatefulNode, number>>;
-}
-
-type State = LocalAdaptiveNodeState;
-
 interface DijkstraRecord {
   distance: number;
   node: StatefulNode | null;
@@ -35,8 +30,6 @@ export class LocalAdaptiveRP implements RoutingPolicy {
   private readonly congestionAvoidanceFactor: number;
   private readonly metric: LinkMetric;
 
-  private statesByNode = new Map<StatefulNode, State>();
-
   constructor({
     congestionAvoidanceFactor = DEFAULT_CONGESTION_AVOIDANCE_FACTOR,
     metric = DEFAULT_METRIC,
@@ -45,27 +38,24 @@ export class LocalAdaptiveRP implements RoutingPolicy {
     this.metric = metric;
   }
 
-  init(topology: StatefulNetwork) {
-    const nodes = topology.getNodes();
+  computeTables(network: StatefulNetwork): Map<StatefulNode, RoutingTable> {
+    const nodes = network.getNodes();
 
     const distancesByNode = new Map(nodes.map((node) =>
-      [node, this.computeDistances(node, topology)],
+      [node, this.computeDistances(node, network)],
     ));
 
-    for (const node of nodes) {
-      this.statesByNode.set(
-        node,
-        this.computeState(node, nodes, distancesByNode),
-      );
-    }
+    return new Map(nodes.map((node) =>
+      [node, this.computeTable(node, nodes, distancesByNode)],
+    ));
   }
 
-  private computeState(
+  private computeTable(
     source: StatefulNode,
     nodes: StatefulNode[],
     distancesByNode: Map<StatefulNode, Map<StatefulNode, number>>,
-  ): State {
-    const routes = new Map<StatefulNode, Map<StatefulNode, number>>();
+  ): RoutingTable {
+    const table = new Map<StatefulNode, Map<StatefulNode, number>>();
 
     for (const destination of nodes) {
       if (destination === source) {
@@ -83,10 +73,10 @@ export class LocalAdaptiveRP implements RoutingPolicy {
           return [transit, sourceToTransit + transitToDestination];
         }));
 
-      routes.set(destination, distancesByTransit);
+      table.set(destination, distancesByTransit);
     }
 
-    return { routes };
+    return table;
   }
 
   private computeDistances(source: StatefulNode, topology: StatefulNetwork): Map<StatefulNode, number> {
@@ -133,7 +123,7 @@ export class LocalAdaptiveRP implements RoutingPolicy {
   }
 
   route(options: RoutingOptions) {
-    const { previous, destination, host } = options;
+    const { previous, destination, host, table } = options;
 
     const excluded = new Set(options.exclude);
     const isAllowed = (node: StatefulNode) => !excluded.has(node) && (node === destination || !isWorkstation(node));
@@ -149,7 +139,7 @@ export class LocalAdaptiveRP implements RoutingPolicy {
     const [nextHop] = candidates
       .map((candidate): [StatefulNode, number] => [
         candidate,
-        this.computeCost(host, candidate, destination),
+        this.computeCost(table, host, candidate, destination),
       ])
       .sort(([, a], [, b]) => a - b)
       .at(0)!;
@@ -158,37 +148,15 @@ export class LocalAdaptiveRP implements RoutingPolicy {
   }
 
   private computeCost(
+    table: RoutingTable,
     source: StatefulNode,
     transit: StatefulNode,
     destination: StatefulNode,
   ) {
-    const distance = this.lookupDistance(source, transit, destination);
+    const distance = table.get(destination)?.get(transit) ?? Infinity;
     const delay = this.estimateDelay(source, transit);
 
     return distance + delay;
-  }
-
-  lookupDistance(
-    source: StatefulNode,
-    transit: StatefulNode,
-    destination: StatefulNode,
-  ): number {
-    const state = this.statesByNode.get(source)!;
-    const distancesByTransit = state.routes.get(destination)!;
-    const distance = distancesByTransit.get(transit)!;
-
-    return distance;
-  }
-
-  lookupShortestDistance(source: StatefulNode, destination: StatefulNode): number {
-    if (source === destination) {
-      return 0;
-    }
-
-    const state = this.statesByNode.get(source)!;
-    const distancesByTransit = state.routes.get(destination)!;
-
-    return Math.min(...distancesByTransit.values());
   }
 
   private estimateDelay(source: StatefulNode, destination: StatefulNode) {

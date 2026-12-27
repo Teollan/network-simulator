@@ -9,8 +9,10 @@ import { SimulationPhysicalProtocol } from '@netsim/core/protocol/physical/impl/
 import {
   type AnyProtocol,
   linkProtocolStack,
+  type ProtocolStackContext,
   type ProtocolStackFactory,
   type QueueingProtocol,
+  type RoutingProtocol,
 } from '@netsim/core/protocol/ProtocolStack';
 import {
   STACK,
@@ -23,20 +25,17 @@ import {
   TRANSPORT_PROTOCOL,
   type TransportProtocolKind,
 } from '@netsim/core/protocol/transport/TransportData';
-import type { RoutingPolicy } from '@netsim/core/routing/RoutingPolicy';
 import {
   DEFAULT_LAPB_T1,
   DEFAULT_RETRANSMISSION_TIMEOUT,
   DEFAULT_TCP_WINDOW,
 } from '@netsim/core/simulation/simulation.constants';
-import type { StatefulNetwork } from '@netsim/core/simulation/state/StatefulNetwork';
 import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 
 export interface ProtocolStackConfig {
   stack: StackKind; // the same on every node: a run compares one stack against another
   mtu: number; // bytes, the largest packet a link carries
   ttl: number; // hops, IPv4 only
-  routing: RoutingPolicy;
   retransmissionTimeout?: number; // ms, TCP only
   lapbT1?: number; // ms, LAPB only
 }
@@ -79,7 +78,6 @@ export const makeProtocolStack = ({
   stack,
   mtu,
   ttl,
-  routing,
   retransmissionTimeout = DEFAULT_RETRANSMISSION_TIMEOUT,
   lapbT1 = DEFAULT_LAPB_T1,
 }: ProtocolStackConfig): ProtocolStackFactory => {
@@ -100,7 +98,7 @@ export const makeProtocolStack = ({
     }
   };
 
-  const makeNetwork = (host: StatefulNode, topology: StatefulNetwork): AnyProtocol => {
+  const makeNetworkLayer = (host: StatefulNode, { topology, routing }: ProtocolStackContext): RoutingProtocol => {
     switch (network) {
       case NETWORK.IPV4:
         return new IPv4(host, {
@@ -116,7 +114,7 @@ export const makeProtocolStack = ({
     }
   };
 
-  const makeDataLink = (host: StatefulNode): QueueingProtocol => {
+  const makeDataLinkLayer = (host: StatefulNode): QueueingProtocol => {
     switch (network) {
       case NETWORK.IPV4:
         return new Ethernet2(host);
@@ -126,16 +124,15 @@ export const makeProtocolStack = ({
   };
 
   return {
-    make: (host, { topology, generators }) => linkProtocolStack({
+    make: (host, context) => linkProtocolStack({
       application: new SimulationApplicationProtocol(host, {
-        generators,
-        topology,
+        generators: context.generators,
+        topology: context.topology,
       }),
       transport: makeTransport(host),
-      network: makeNetwork(host, topology),
-      dataLink: makeDataLink(host),
+      network: makeNetworkLayer(host, context),
+      dataLink: makeDataLinkLayer(host),
       physical: new SimulationPhysicalProtocol(host),
     }),
-    init: (topology) => routing.init?.(topology),
   };
 };

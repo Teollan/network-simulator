@@ -2,6 +2,10 @@ import type {
   Protocol,
   Service,
 } from '@netsim/core/protocol/Protocol';
+import type {
+  RoutingPolicy,
+  RoutingTable,
+} from '@netsim/core/routing/RoutingPolicy';
 import type { StatefulNetwork } from '@netsim/core/simulation/state/StatefulNetwork';
 import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 import type { TrafficGenerator } from '@netsim/core/traffic/generator/TrafficGenerator';
@@ -15,10 +19,15 @@ export interface QueueingProtocol extends AnyProtocol {
   getQueueLength(peer: StatefulNode): number;
 }
 
+export interface RoutingProtocol extends AnyProtocol {
+  loadRoutingTable(table: RoutingTable): void;
+  getRoutingTable(): RoutingTable;
+}
+
 export interface ProtocolStack {
   application: AnyProtocol;
   transport: AnyProtocol;
-  network: AnyProtocol;
+  network: RoutingProtocol;
   dataLink: QueueingProtocol;
   physical: AnyProtocol;
 }
@@ -44,10 +53,10 @@ export function linkProtocolStack(stack: ProtocolStack): ProtocolStack {
 
 export interface ProtocolStackContext {
   topology: StatefulNetwork;
+  routing: RoutingPolicy;
   generators: TrafficGenerator[];
 }
 
 export interface ProtocolStackFactory {
   make(host: StatefulNode, context: ProtocolStackContext): ProtocolStack;
-  init?(topology: StatefulNetwork): void;
 }

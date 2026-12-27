@@ -9,7 +9,10 @@ import type {
   Protocol,
   Service,
 } from '@netsim/core/protocol/Protocol';
-import type { RoutingPolicy } from '@netsim/core/routing/RoutingPolicy';
+import type {
+  RoutingPolicy,
+  RoutingTable,
+} from '@netsim/core/routing/RoutingPolicy';
 import {
   PACKET_DROP_REASON,
   type RelativeSimulationEvent,
@@ -43,6 +46,8 @@ export class IPv4 implements Protocol<IPv4UpperBoundary, IPv4LowerBoundary> {
   private readonly ttl: number;
   private readonly routing: RoutingPolicy;
   private readonly topology: StatefulNetwork;
+
+  private routingTable: RoutingTable = new Map();
 
   constructor(host: StatefulNode, config: IPv4Config) {
     this.host = host;
@@ -91,12 +96,21 @@ export class IPv4 implements Protocol<IPv4UpperBoundary, IPv4LowerBoundary> {
     }, context.previous);
   }
 
+  loadRoutingTable(table: RoutingTable) {
+    this.routingTable = table;
+  }
+
+  getRoutingTable(): RoutingTable {
+    return this.routingTable;
+  }
+
   private route(packet: IPv4Packet, previous: StatefulNode | null): RelativeSimulationEvent[] {
     const nextHops = this.routing.route({
       topology: this.topology,
       host: this.host,
       previous,
       destination: packet.destination,
+      table: this.routingTable,
     });
 
     if (nextHops.length === 0) {

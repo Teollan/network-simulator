@@ -31,6 +31,7 @@ import { IPV4_HEADER_LENGTH } from '@netsim/core/protocol/network/impl/IPv4/IPv4
 import type { IPv4Packet } from '@netsim/core/protocol/network/impl/IPv4/IPv4.packet';
 import type { Transmission as LineTransmission } from '@netsim/core/protocol/physical/impl/SimulationPhysicalProtocol/SimulationPhysicalProtocol.transmission';
 import { UDP_HEADER_LENGTH } from '@netsim/core/protocol/transport/impl/UDP/UDP.constants';
+import { LocalAdaptiveRP } from '@netsim/core/routing/LocalAdaptiveRP/LocalAdaptiveRP';
 import type { RoutingPolicy } from '@netsim/core/routing/RoutingPolicy';
 import type { SimulationConfig } from '@netsim/core/simulation/Simulation';
 import {
@@ -44,6 +45,7 @@ import {
   ROUTING_DELAY,
   TURNAROUND_DELAY,
 } from '@netsim/core/simulation/simulation.constants';
+import { makeRoutingTableUpdateEvent } from '@netsim/core/simulation/events/SimulationEvent.helpers';
 import type { TrafficGeneratorConfig } from '@netsim/core/traffic/generator/generator.typedefs';
 
 const MTU = 128; // bytes
@@ -85,8 +87,8 @@ const makeSimulation = ({ seed = SEED, ttl = TTL, stack = STACK.UDP_IPV4, networ
       stack,
       mtu: MTU,
       ttl,
-      routing,
     }),
+    routing,
     traffic,
   })
 );
@@ -941,5 +943,158 @@ describe('Simulation: TCP', () => {
       expect(retransmissionTimers(simulation.trace).length).toBeGreaterThan(0);
       expect(simulation.pendingEventCount).toBe(0);
     });
+  });
+});
+
+describe('Simulation: routing tables', () => {
+  // A - B - C, with the lines costing 2 and 3
+  const makeChain = (stack: StackKind, routing: RoutingPolicy) => {
+    const network = new Topology();
+    const region = network.createRegion({ label: 'R' });
+
+    const [a, b, c] = network.createManyNodes(['A', 'B', 'C'].map((label) => ({
+      label,
+      regionId: region.id,
+      type: NODE_TYPE.ROUTER,
+    })));
+
+    network.createManyLinks([
+      {
+        sourceId: a.id,
+        targetId: b.id,
+        weight: 2,
+      },
+      {
+        sourceId: b.id,
+        targetId: c.id,
+        weight: 3,
+      },
+    ]);
+
+    const { simulation } = makeSimulation({
+      stack,
+      network,
+      routing,
+      traffic: { generators: [] },
+    });
+
+    return {
+      simulation,
+      a,
+      b,
+      c,
+    };
+  };
+
+  it.each([STACK.UDP_IPV4, STACK.UDP_X25])('should give out a node\'s table before the run over %s', (stack) => {
+    const { simulation, a, b, c } = makeChain(stack, new LocalAdaptiveRP());
+
+    const [A, B, C] = [a, b, c].map(({ id }) => simulation.network.getNode(id));
+
+    expect(simulation.getRoutingTable(b.id)).toEqual(new Map([
+      [A, new Map([[A, 2], [C, 8]])],
+      [C, new Map([[A, 7], [C, 3]])],
+    ]));
+
+    expect(simulation.getRoutingTable(a.id)).toEqual(new Map([
+      [B, new Map([[B, 2]])],
+      [C, new Map([[B, 5]])],
+    ]));
+  });
+
+  it('should give out an empty table if the routing policy loads none', () => {
+    const { simulation, a } = makeChain(STACK.UDP_IPV4, directRouting);
+
+    expect(simulation.getRoutingTable(a.id)).toEqual(new Map());
+  });
+
+  it('should refuse a node that does not exist', () => {
+    const { simulation } = makeChain(STACK.UDP_IPV4, new LocalAdaptiveRP());
+
+    expect(() => simulation.getRoutingTable(-1)).toThrow();
+  });
+
+  it('should replace one node\'s table when an update event says so, and not earlier', () => {
+    const { simulation, a, b } = makeChain(STACK.UDP_IPV4, new LocalAdaptiveRP());
+
+    const [A, B] = [a, b].map(({ id }) => simulation.network.getNode(id));
+    const [oldA, oldB] = [a, b].map(({ id }) => simulation.getRoutingTable(id));
+    const newA = new Map([[B, new Map([[B, 42]])]]);
+
+    simulation.schedule(makeRoutingTableUpdateEvent(A, newA, 10));
+
+    simulation.run(9);
+    expect(simulation.getRoutingTable(a.id)).toBe(oldA);
+
+    simulation.run(10);
+    expect(simulation.getRoutingTable(a.id)).toBe(newA);
+    expect(simulation.getRoutingTable(b.id)).toBe(oldB);
+  });
+
+  // Triangle: A reaches C straight (1) or through B (2 + 2), until its table says otherwise
+  it.each([STACK.UDP_IPV4, STACK.UDP_X25])('should route by the new table after an update over %s', (stack) => {
+    const network = new Topology();
+    const region = network.createRegion({ label: 'R' });
+
+    const [a, b, c] = network.createManyNodes([NODE_TYPE.WORKSTATION, NODE_TYPE.ROUTER, NODE_TYPE.WORKSTATION].map((type, idx) => ({
+      label: 'ABC'[idx],
+      regionId: region.id,
+      type,
+    })));
+
+    network.createManyLinks([
+      {
+        sourceId: a.id,
+        targetId: c.id,
+        weight: 1,
+        bitErrorRate: 0,
+      },
+      {
+        sourceId: a.id,
+        targetId: b.id,
+        weight: 2,
+        bitErrorRate: 0,
+      },
+      {
+        sourceId: b.id,
+        targetId: c.id,
+        weight: 2,
+        bitErrorRate: 0,
+      },
+    ]);
+
+    const firstHopOf = (update: boolean) => {
+      const { simulation, run } = makeSimulation({
+        stack,
+        network,
+        routing: new LocalAdaptiveRP(),
+        traffic: {
+          generators: [{
+            kind: 'scripted',
+            sourceId: a.id,
+            transmissions: [{
+              time: 100,
+              destinationId: c.id,
+              size: MESSAGE_SIZE,
+            }],
+          }],
+        },
+      });
+
+      const [A, B, C] = [a, b, c].map(({ id }) => simulation.network.getNode(id));
+
+      if (update) {
+        simulation.schedule(makeRoutingTableUpdateEvent(A, new Map([[C, new Map([[C, 100], [B, 4]])]]), 50));
+      }
+
+      const { trace } = run();
+
+      const transmission = trace.find((event) => event.kind === SIMULATION_EVENT.PHYSICAL_TX_START)!;
+
+      return (transmission.data as { transmission: LineTransmission }).transmission.destination.label;
+    };
+
+    expect(firstHopOf(false)).toBe('C');
+    expect(firstHopOf(true)).toBe('B');
   });
 });

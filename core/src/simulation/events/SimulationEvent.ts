@@ -6,6 +6,7 @@ import type {
   IndicationEventData,
   RequestEventData,
   ResponseEventData,
+  RoutingTableUpdateEventData,
   TimerEventData,
 } from '@netsim/core/simulation/events/SimulationEvent.helpers';
 
@@ -18,6 +19,7 @@ export const SIMULATION_EVENT = {
   TIMER_CANCEL: 'sim::timer_cancel',
   DROP: 'sim::drop',
   BUFFER_CHANGE: 'sim::buffer_change',
+  ROUTING_TABLE_UPDATE: 'sim::routing_table_update',
 
   PHYSICAL_TX_START: 'physical::tx_start',
   PHYSICAL_TX_END: 'physical::tx_end',
@@ -47,6 +49,7 @@ export type SimulationEventData<K extends SimulationEventKind> = {
   [SIMULATION_EVENT.TIMER_CANCEL]: TimerEventData;
   [SIMULATION_EVENT.DROP]: DropEventData;
   [SIMULATION_EVENT.BUFFER_CHANGE]: BufferChangeEventData;
+  [SIMULATION_EVENT.ROUTING_TABLE_UPDATE]: RoutingTableUpdateEventData;
 
   [SIMULATION_EVENT.PHYSICAL_TX_START]: {
     transmission: Transmission;

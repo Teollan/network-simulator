@@ -279,12 +279,16 @@ describe('X.25 packet layer', () => {
     it('should route the Call Request towards the destination', () => {
       const routing = makeRouting(R);
       const a = makeX25(A, routing);
+      const table = new Map([[B, new Map([[R, 1]])]]);
+
+      a.loadRoutingTable(table);
 
       send(a, makeDatagram(A, B, 1));
 
       expect(routing.route).toHaveBeenCalledWith(expect.objectContaining({
         host: A,
         destination: B,
+        table,
       }));
     });
 

@@ -15,7 +15,10 @@ import type {
   Protocol,
   Service,
 } from '@netsim/core/protocol/Protocol';
-import type { RoutingPolicy } from '@netsim/core/routing/RoutingPolicy';
+import type {
+  RoutingPolicy,
+  RoutingTable,
+} from '@netsim/core/routing/RoutingPolicy';
 import {
   PACKET_DROP_REASON,
   type RelativeSimulationEvent,
@@ -49,6 +52,7 @@ export class X25 implements Protocol<X25UpperBoundary, X25LowerBoundary> {
   private readonly routing: RoutingPolicy;
   private readonly topology: StatefulNetwork;
 
+  private routingTable: RoutingTable = new Map();
   private channels = new Map<string, X25Channel>(); // by peerId + LCI
   private circuits = new Map<X25Channel, X25Channel>();
   private calls = new Map<number, X25Channel>(); // by destinationId
@@ -105,6 +109,14 @@ export class X25 implements Protocol<X25UpperBoundary, X25LowerBoundary> {
     });
   }
 
+  loadRoutingTable(table: RoutingTable) {
+    this.routingTable = table;
+  }
+
+  getRoutingTable(): RoutingTable {
+    return this.routingTable;
+  }
+
   routeCallRequest(ingress: X25Channel, packet: X25Packet, length: number): RelativeSimulationEvent[] {
     const destination = this.topology.getNode(packet.address!.called);
     const transit = packet.facilities!.transit;
@@ -113,6 +125,7 @@ export class X25 implements Protocol<X25UpperBoundary, X25LowerBoundary> {
       host: this.host,
       previous: ingress.peer,
       destination,
+      table: this.routingTable,
       topology: this.topology,
       exclude: transit.map((id) => this.topology.getNode(id)),
     }).at(0);
@@ -152,6 +165,7 @@ export class X25 implements Protocol<X25UpperBoundary, X25LowerBoundary> {
       host: this.host,
       previous: null,
       destination,
+      table: this.routingTable,
       topology: this.topology,
     }).at(0); // No multicast
 
