@@ -4,7 +4,7 @@ import type {
   XYPosition,
 } from '@xyflow/react';
 import { getNodeCenter } from '@netsim/frontend/components/editor/canvas/node/getNodeCenter';
-import { NODE_TYPE } from '@netsim/frontend/components/editor/canvas/node/node.constants';
+import { FLOW_NODE } from '@netsim/frontend/components/editor/canvas/node/node.constants';
 
 export interface Segment {
   start: XYPosition;
@@ -18,10 +18,10 @@ const getOutlineDistance = (node: InternalNode<Node>, direction: XYPosition): nu
 
   switch (node.type) {
     // a diamond is |x| + |y| = radius, with radius being the center-to-corner distance
-    case NODE_TYPE.WORKSTATION:
+    case FLOW_NODE.WORKSTATION:
       return radius / (Math.abs(direction.x) + Math.abs(direction.y));
 
-    case NODE_TYPE.ROUTER:
+    case FLOW_NODE.ROUTER:
     default:
       return radius;
   }

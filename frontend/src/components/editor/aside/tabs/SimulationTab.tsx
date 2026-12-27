@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Zap } from 'lucide-react';
+import { Power } from 'lucide-react';
 import {
   Controller,
   useForm,
@@ -42,7 +42,7 @@ export const SimulationTab = () => {
   const {
     simulationConfig,
     setSimulationConfig,
-    runSimulation,
+    initSimulation,
   } = useSimulationStore();
 
   const { layout: networkLayout } = useTopologyStore();
@@ -60,7 +60,7 @@ export const SimulationTab = () => {
 
   const onSubmit = (config: SimulationConfig) => {
     setSimulationConfig(config);
-    runSimulation();
+    initSimulation();
   };
 
   return (
@@ -266,8 +266,8 @@ export const SimulationTab = () => {
           type="submit"
           disabled={!networkLayout}
         >
-          <Zap />
-          Run
+          <Power />
+          Init
         </Button>
       </form>
     </AsideSection>

@@ -1,6 +1,7 @@
 import {
   Pause,
   Play,
+  Power,
   RefreshCw,
   SkipBack,
   SkipForward,
@@ -29,7 +30,11 @@ export const Toolbar = () => {
     isGenerating,
   } = useTopologyStore();
 
-  const { runSimulation } = useSimulationStore();
+  const {
+    session,
+    initSimulation,
+    runSimulation,
+  } = useSimulationStore();
 
   const {
     timeline,
@@ -58,9 +63,19 @@ export const Toolbar = () => {
       </Button>
 
       <Button
+        variant="outline"
+        size="sm"
+        onClick={initSimulation}
+        disabled={!layout}
+      >
+        <Power />
+        Init
+      </Button>
+
+      <Button
         size="sm"
         onClick={runSimulation}
-        disabled={!layout}
+        disabled={!session || session.hasRun}
       >
         <Zap />
         Run

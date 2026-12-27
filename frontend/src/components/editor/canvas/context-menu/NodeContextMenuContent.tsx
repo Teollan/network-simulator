@@ -1,5 +1,6 @@
 import { DeleteNodeDialog } from '@netsim/frontend/components/editor/canvas/delete/DeleteNodeDialog';
 import { EditNodeDialog } from '@netsim/frontend/components/editor/canvas/edit/EditNodeDialog';
+import { NODE_SIZE } from '@netsim/frontend/components/editor/canvas/node/node.constants';
 import {
   ContextMenuContent,
   ContextMenuItem,
@@ -7,11 +8,18 @@ import {
 } from '@netsim/frontend/components/ui/ContextMenu';
 import { showDialog } from '@netsim/frontend/lib/dialog';
 import {
+  getRoutingTableNodeId,
+  makeRoutingTableNode,
+} from '@netsim/frontend/modules/graph/model/makeRoutingTableNode';
+import {
   INTERACTION,
   useCanvasStore,
 } from '@netsim/frontend/stores/useCanvasStore';
 import { useTopologyStore } from '@netsim/frontend/stores/useTopologyStore';
+import { useReactFlow } from '@xyflow/react';
 import { useCallback } from 'react';
+
+const ROUTING_TABLE_GAP = 16; // px
 
 interface Props {
   nodeId: number;
@@ -23,7 +31,14 @@ export const NodeContextMenuContent = ({ nodeId }: Props) => {
     editNode,
     deleteNode,
   } = useTopologyStore();
+
   const { startInteraction } = useCanvasStore();
+
+  const {
+    getNode,
+    addNodes,
+    updateNode,
+  } = useReactFlow();
 
   const edit = useCallback(() => {
     if (!layout) {
@@ -42,6 +57,27 @@ export const NodeContextMenuContent = ({ nodeId }: Props) => {
       nodeId,
     });
   }, [startInteraction, nodeId]);
+
+  const showRoutingTable = useCallback(() => {
+    const node = getNode(nodeId.toString());
+
+    if (!node) {
+      return;
+    }
+
+    const position = {
+      x: node.position.x + NODE_SIZE + ROUTING_TABLE_GAP,
+      y: node.position.y,
+    };
+
+    const tableId = getRoutingTableNodeId(nodeId);
+
+    if (getNode(tableId)) {
+      updateNode(tableId, { position });
+    } else {
+      addNodes(makeRoutingTableNode(nodeId, position));
+    }
+  }, [nodeId, getNode, addNodes, updateNode]);
 
   const remove = useCallback(() => {
     if (!layout) {
@@ -65,6 +101,10 @@ export const NodeContextMenuContent = ({ nodeId }: Props) => {
 
       <ContextMenuItem onClick={connect}>
         Connect
+      </ContextMenuItem>
+
+      <ContextMenuItem onClick={showRoutingTable}>
+        Show Routing Table
       </ContextMenuItem>
 
       <ContextMenuSeparator />

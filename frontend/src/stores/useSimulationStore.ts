@@ -21,11 +21,24 @@ import { useTraceStore } from '@netsim/frontend/stores/useTraceStore';
 import { useTrafficStore } from '@netsim/frontend/stores/useTrafficStore';
 import { pick } from '@netsim/core/util/functional';
 
+interface SimulationSession {
+  simulation: Simulation;
+  reporters: {
+    traffic: TrafficReporter;
+    drops: DropReporter;
+    trace: TraceReporter;
+  };
+  hasRun: boolean;
+}
+
 interface SimulationStore {
   simulationConfig: SimulationConfig;
+  session: SimulationSession | null;
 
   setSimulationConfig: (config: Partial<SimulationConfig>) => void;
+  initSimulation: () => void;
   runSimulation: () => void;
+  resetSimulation: () => void;
 }
 
 export const useSimulationStore = create<SimulationStore>()((set, get) => ({
@@ -37,15 +50,17 @@ export const useSimulationStore = create<SimulationStore>()((set, get) => ({
     maxHops: DEFAULT_MAX_HOPS,
     retransmissionTimeout: DEFAULT_RETRANSMISSION_TIMEOUT,
   },
+  session: null,
 
   setSimulationConfig: (config) => set(({ simulationConfig }) => ({
     simulationConfig: {
       ...simulationConfig,
       ...config,
     },
+    session: null,
   })),
 
-  runSimulation: () => {
+  initSimulation: () => {
     const { layout } = useTopologyStore.getState();
 
     if (!layout) {
@@ -53,15 +68,16 @@ export const useSimulationStore = create<SimulationStore>()((set, get) => ({
     }
 
     const { topology } = layout;
+
     const {
       seed = getRandomSeed(),
       stackId,
       routingPolicyId,
-      runUntil,
       maxPacketSize,
       maxHops,
       retransmissionTimeout,
     } = get().simulationConfig;
+
     const { generators } = useTrafficStore.getState();
 
     const routing = makeRoutingPolicy({ kind: routingPolicyId });
@@ -88,8 +104,36 @@ export const useSimulationStore = create<SimulationStore>()((set, get) => ({
       observers: Object.values(reporters),
     });
 
+    set({
+      session: {
+        simulation,
+        reporters,
+        hasRun: false,
+      },
+    });
+
+    useTraceStore.getState().clearEvents();
+  },
+
+  runSimulation: () => {
+    const { session, simulationConfig } = get();
+
+    if (!session || session.hasRun) {
+      return;
+    }
+
+    const { simulation, reporters } = session;
+    const { seed } = simulation;
+
+    set({
+      session: {
+        ...session,
+        hasRun: true,
+      },
+    });
+
     try {
-      simulation.run(runUntil);
+      simulation.run(simulationConfig.runUntil);
     } catch (error) {
       console.error(error);
 
@@ -118,4 +162,18 @@ export const useSimulationStore = create<SimulationStore>()((set, get) => ({
       toast.success(`Simulation finished at t = ${time}`, { description });
     }
   },
+
+  resetSimulation: () => set({ session: null }),
 }));
+
+useTopologyStore.subscribe((state, previousState) => {
+  if (state.layout !== previousState.layout) {
+    useSimulationStore.getState().resetSimulation();
+  }
+});
+
+useTrafficStore.subscribe((state, previousState) => {
+  if (state.generators !== previousState.generators) {
+    useSimulationStore.getState().resetSimulation();
+  }
+});

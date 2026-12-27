@@ -24,9 +24,9 @@ import { toast } from 'sonner';
 import type { Topology } from '@netsim/core/network/Topology';
 import { networkNodeToFlowNode } from '@netsim/frontend/modules/graph/model/networkNodeToFlowNode';
 import { linkToEdge } from '@netsim/frontend/modules/graph/model/linkToEdge';
+import { isRoutingTableNode } from '@netsim/frontend/modules/graph/model/makeRoutingTableNode';
 import { EDGE } from '@netsim/frontend/components/editor/canvas/edge/edge.constants';
 import { useTopologyStore } from '@netsim/frontend/stores/useTopologyStore';
-import { NODE_TYPES } from '@netsim/frontend/components/editor/canvas/node/node.constants';
 import { PacketsSync } from '@netsim/frontend/components/editor/canvas/PacketsSync';
 import type { EdgeData } from '@netsim/frontend/components/editor/canvas/edge/edge.types';
 import {
@@ -38,10 +38,20 @@ import { CanvasContextMenu } from '@netsim/frontend/components/editor/canvas/con
 import { ConnectingHint } from '@netsim/frontend/components/editor/canvas/ConnectingHint';
 import { HalfDuplexEdge } from '@netsim/frontend/components/editor/canvas/edge/HalfDuplexEdge';
 import { FullDuplexEdge } from '@netsim/frontend/components/editor/canvas/edge/FullDuplexEdge';
+import { FLOW_NODE } from '@netsim/frontend/components/editor/canvas/node/node.constants';
+import { RouterNode } from '@netsim/frontend/components/editor/canvas/node/RouterNode';
+import { WorkstationNode } from '@netsim/frontend/components/editor/canvas/node/WorkstationNode';
+import { RoutingTableNode } from '@netsim/frontend/components/editor/canvas/node/RoutingTableNode';
 
 const EDGE_TYPES = {
   [EDGE.HALF_DUPLEX]: HalfDuplexEdge,
   [EDGE.FULL_DUPLEX]: FullDuplexEdge,
+};
+
+const NODE_TYPES = {
+  [FLOW_NODE.ROUTER]: RouterNode,
+  [FLOW_NODE.WORKSTATION]: WorkstationNode,
+  [FLOW_NODE.ROUTING_TABLE]: RoutingTableNode,
 };
 
 const CanvasFlow = () => {
@@ -69,7 +79,7 @@ const CanvasFlow = () => {
   ), [setEdges]);
 
   const onNodeClick = useCallback((_: MouseEvent, node: Node) => {
-    if (!connecting || !layout) {
+    if (!connecting || !layout || isRoutingTableNode(node)) {
       return;
     }
 
@@ -106,6 +116,10 @@ const CanvasFlow = () => {
   }, [resetTarget, cancelConnecting]);
 
   const onNodeDragStop: OnNodeDrag = useCallback((_, node) => {
+    if (isRoutingTableNode(node)) {
+      return;
+    }
+
     // TODO: change this to a store action instead of mutating the layout directly`
     layout?.positions.set(Number(node.id), node.position);
   }, [layout]);
@@ -149,18 +163,29 @@ const CanvasFlow = () => {
 
     const { topology, positions } = layout;
 
-    setNodes(topology.getNodes().map((node) => {
+    const isNewTopology = fittedTopology.current !== topology;
+
+    const networkNodes = topology.getNodes().map((node) => {
       const position = positions.get(node.id) ?? {
         x: 0,
         y: 0,
       };
 
       return networkNodeToFlowNode(node, position);
-    }));
+    });
+
+    setNodes((nodes) => [
+      ...networkNodes,
+      ...nodes.filter((node) => (
+        !isNewTopology
+        && isRoutingTableNode(node)
+        && networkNodes.some(({ id }) => id === node.data.nodeId.toString())
+      )),
+    ]);
 
     setEdges(topology.getLinks().map((link) => linkToEdge(link, topology)));
 
-    if (fittedTopology.current !== topology) {
+    if (isNewTopology) {
       fittedTopology.current = topology;
 
       fitView();
