@@ -18,18 +18,21 @@ export const DEFAULT_RETRANSMISSION_TIMEOUT = 3_000; // ms
 export const DEFAULT_TCP_WINDOW = 4; // segments
 
 // LAPB's T1 has to outlast a frame's transmission, the round trip and the answer (§2.4.9.1): a 128 B frame takes up
-// to ~26 ms on the slowest line, and a satellite hop takes 250 ms each way, so 1 s leaves room on any line
+// to ~26 ms on the slowest line, and the longest satellite hop ~83 ms each way, so 1 s leaves room on any line
 export const DEFAULT_LAPB_T1 = 1_000; // ms
 
 // Time for both ends of a half-duplex line to switch between transmit and receive
 export const TURNAROUND_DELAY = 1; // ms
 
-// bandwidth = BANDWIDTH_FACTOR / weight, so the weight pool {3 .. 25}
-// maps to 333 .. 40 kbit/s: a 128 B packet takes ~3 .. 26 ms to transmit,
-// the same order as ground propagation plus processing, so packet size matters
+// bandwidth = BANDWIDTH_FACTOR / weight
 export const BANDWIDTH_FACTOR = 1000; // bits per ms
 
-export const PROPAGATION_DELAY_BY_MEDIUM = {
-  [LINK_MEDIUM.GROUND]: 1, // ms, ~200 km of cable
-  [LINK_MEDIUM.SATELLITE]: 250, // ms, up to a geostationary satellite and back down
+export const LENGTH_PER_WEIGHT_BY_MEDIUM = {
+  [LINK_MEDIUM.GROUND]: 100, // km of optical fiber
+  [LINK_MEDIUM.SATELLITE]: 1000, // km, the whole way up to the satellite and back down
+};
+
+export const SIGNAL_SPEED_BY_MEDIUM = {
+  [LINK_MEDIUM.GROUND]: 200, // km per ms, 0.67c in optical fiber
+  [LINK_MEDIUM.SATELLITE]: 300, // km per ms, 1c in vacuum
 };

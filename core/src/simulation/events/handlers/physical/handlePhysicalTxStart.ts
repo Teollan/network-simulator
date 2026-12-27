@@ -3,10 +3,8 @@ import {
   type SimulationEvent,
 } from '@netsim/core/simulation/events/SimulationEvent';
 import type { Simulation } from '@netsim/core/simulation/Simulation';
-import {
-  BANDWIDTH_FACTOR,
-  PROPAGATION_DELAY_BY_MEDIUM,
-} from '@netsim/core/simulation/simulation.constants';
+import { BANDWIDTH_FACTOR } from '@netsim/core/simulation/simulation.constants';
+import { getPropagationDelay } from '@netsim/core/simulation/simulation.helpers';
 
 export function handlePhysicalTxStart(
   event: SimulationEvent<typeof SIMULATION_EVENT.PHYSICAL_TX_START>,
@@ -28,6 +26,6 @@ export function handlePhysicalTxStart(
   simulation.schedule({
     kind: SIMULATION_EVENT.PHYSICAL_RX_START,
     data: { transmission },
-    eta: PROPAGATION_DELAY_BY_MEDIUM[link.medium],
+    eta: getPropagationDelay(link),
   });
 }

@@ -5,7 +5,7 @@ import {
 } from '@netsim/core/simulation/events/SimulationEvent';
 import { makeConfirmEvent } from '@netsim/core/simulation/events/SimulationEvent.helpers';
 import type { Simulation } from '@netsim/core/simulation/Simulation';
-import { PROPAGATION_DELAY_BY_MEDIUM } from '@netsim/core/simulation/simulation.constants';
+import { getPropagationDelay } from '@netsim/core/simulation/simulation.helpers';
 
 export function handlePhysicalTxEnd(
   event: SimulationEvent<typeof SIMULATION_EVENT.PHYSICAL_TX_END>,
@@ -28,13 +28,13 @@ export function handlePhysicalTxEnd(
     simulation.schedule({
       kind: SIMULATION_EVENT.PHYSICAL_CORRUPTION,
       data: { transmission },
-      eta: simulation.gremlin.pickWaitTime(PROPAGATION_DELAY_BY_MEDIUM[link.medium]),
+      eta: simulation.gremlin.pickWaitTime(getPropagationDelay(link)),
     });
   }
 
   simulation.schedule({
     kind: SIMULATION_EVENT.PHYSICAL_RX_END,
     data: { transmission },
-    eta: PROPAGATION_DELAY_BY_MEDIUM[link.medium],
+    eta: getPropagationDelay(link),
   });
 }

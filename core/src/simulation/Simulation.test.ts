@@ -41,10 +41,10 @@ import {
 } from '@netsim/core/simulation/events/SimulationEvent';
 import {
   BANDWIDTH_FACTOR,
-  PROPAGATION_DELAY_BY_MEDIUM,
   ROUTING_DELAY,
   TURNAROUND_DELAY,
 } from '@netsim/core/simulation/simulation.constants';
+import { getPropagationDelay } from '@netsim/core/simulation/simulation.helpers';
 import { makeRoutingTableUpdateEvent } from '@netsim/core/simulation/events/SimulationEvent.helpers';
 import type { TrafficGeneratorConfig } from '@netsim/core/traffic/generator/generator.typedefs';
 
@@ -680,6 +680,11 @@ describe('Simulation: link timing', () => {
   // every test message is one packet of the same size, sent in one Ethernet II frame
   const TRANSMISSION_TIME = (getEthernet2FrameLength(PACKET_SIZE) * 8 * WEIGHT) / BANDWIDTH_FACTOR;
 
+  const propagationDelayOver = (medium: LinkMedium) => getPropagationDelay({
+    weight: WEIGHT,
+    medium,
+  });
+
   interface LinkOptions {
     type?: LinkType;
     medium?: LinkMedium;
@@ -774,7 +779,7 @@ describe('Simulation: link timing', () => {
       expect(timings).toHaveLength(MESSAGES_PER_SIDE);
 
       for (const { txEnd, rxEnd } of timings) {
-        expect(rxEnd - txEnd).toBeCloseTo(PROPAGATION_DELAY_BY_MEDIUM[medium]);
+        expect(rxEnd - txEnd).toBeCloseTo(propagationDelayOver(medium));
       }
     });
 
@@ -795,7 +800,7 @@ describe('Simulation: link timing', () => {
       const [sent] = sentMessages(run.trace);
       const [firstDelivery] = deliveredPackets(run);
 
-      const hopTime = ROUTING_DELAY + TRANSMISSION_TIME + PROPAGATION_DELAY_BY_MEDIUM[medium];
+      const hopTime = ROUTING_DELAY + TRANSMISSION_TIME + propagationDelayOver(medium);
 
       expect(firstDelivery.time - sent.time).toBeCloseTo(hopTime);
     });
@@ -810,7 +815,7 @@ describe('Simulation: link timing', () => {
 
       const deliveryTime = ROUTING_DELAY
         + MESSAGES_PER_SIDE * TRANSMISSION_TIME
-        + PROPAGATION_DELAY_BY_MEDIUM[medium];
+        + propagationDelayOver(medium);
 
       expect(received.time - sent.time).toBeCloseTo(deliveryTime);
     });

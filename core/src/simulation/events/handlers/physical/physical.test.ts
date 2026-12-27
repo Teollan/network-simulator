@@ -26,16 +26,14 @@ import {
   type SimulationEvent,
 } from '@netsim/core/simulation/events/SimulationEvent';
 import type { Simulation } from '@netsim/core/simulation/Simulation';
-import {
-  BANDWIDTH_FACTOR,
-  PROPAGATION_DELAY_BY_MEDIUM,
-} from '@netsim/core/simulation/simulation.constants';
+import { BANDWIDTH_FACTOR } from '@netsim/core/simulation/simulation.constants';
+import { getPropagationDelay } from '@netsim/core/simulation/simulation.helpers';
 import { makeStatefulLink } from '@netsim/core/simulation/state/StatefulLink';
 import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 
 // Spec for the medium, the PHYSICAL_* handlers between the physical protocols at both ends of a line:
 // - putting a frame on the line takes its bits over the link's bandwidth (BANDWIDTH_FACTOR / weight),
-//   crossing it takes the medium's propagation delay
+//   crossing it takes the propagation delay of a line that long (the weight again) over its medium
 // - the gremlin decides, once the last bit is on the line, whether the frame gets hit on the way
 // - the frame reaches the physical protocol at the far end once its last bit is in, corrupted or not
 // - the sending physical protocol hears the line is free once the frame is off it: at the end of the transmission
@@ -44,6 +42,11 @@ import type { StatefulNode } from '@netsim/core/simulation/state/StatefulNode';
 const WEIGHT = 4;
 const FRAME_LENGTH = 100; // bytes
 const TRANSMISSION_TIME = (FRAME_LENGTH * 8) / (BANDWIDTH_FACTOR / WEIGHT);
+
+const propagationDelayOver = (medium: LinkMedium) => getPropagationDelay({
+  weight: WEIGHT,
+  medium,
+});
 
 // The physical protocols only receive events, the medium never calls into them
 const SENDER = { id: 'physical:A' } as unknown as Protocol<Service, SimulationPhysicalLowerBoundary>;
@@ -141,7 +144,7 @@ describe('the medium (PHYSICAL_* handlers)', () => {
 
       handlePhysicalTxStart(eventOf(SIMULATION_EVENT.PHYSICAL_TX_START, { transmission }), simulation);
 
-      expect(etaOf(scheduled, SIMULATION_EVENT.PHYSICAL_RX_START)).toBe(PROPAGATION_DELAY_BY_MEDIUM[medium]);
+      expect(etaOf(scheduled, SIMULATION_EVENT.PHYSICAL_RX_START)).toBe(propagationDelayOver(medium));
     });
   });
 
@@ -151,7 +154,7 @@ describe('the medium (PHYSICAL_* handlers)', () => {
 
       handlePhysicalTxEnd(eventOf(SIMULATION_EVENT.PHYSICAL_TX_END, { transmission }), simulation);
 
-      expect(etaOf(scheduled, SIMULATION_EVENT.PHYSICAL_RX_END)).toBe(PROPAGATION_DELAY_BY_MEDIUM[medium]);
+      expect(etaOf(scheduled, SIMULATION_EVENT.PHYSICAL_RX_END)).toBe(propagationDelayOver(medium));
     });
 
     it('should tell the sender the line is free once the last bit is on a full-duplex line', () => {
@@ -194,7 +197,7 @@ describe('the medium (PHYSICAL_* handlers)', () => {
       handlePhysicalTxEnd(eventOf(SIMULATION_EVENT.PHYSICAL_TX_END, { transmission }), simulation);
 
       expect(etaOf(scheduled, SIMULATION_EVENT.PHYSICAL_CORRUPTION))
-        .toBe(PROPAGATION_DELAY_BY_MEDIUM[LINK_MEDIUM.GROUND] / 2);
+        .toBe(propagationDelayOver(LINK_MEDIUM.GROUND) / 2);
     });
 
     it('should leave a frame the gremlin spares alone', () => {
