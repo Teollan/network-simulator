@@ -41,9 +41,10 @@ Time & traffic model (all params configurable in UI + scenario config, with defa
 [x]: processing delay per node (constant)
 
 Transmission modes:
-[x]: virtual circuit: setup (request/confirm) -> data over fixed path; a virtual call is set up on first use and never cleared
+[x]: virtual circuit: setup (request/confirm) -> data over fixed path; a virtual call is set up on first use and never cleared once it is open
 [x]: VC state: per-node circuit table (incoming line, LCN) -> (outgoing line, LCN); logical channel numbers are local to each line and rewritten at every hop; entries created on call setup
 [x]: VC setup request is routed by the local adaptive rule (see Routing); the path it takes is then fixed for the circuit
+[]: (required, blocks "conservation" in Validation) VC call clearing: a call that can't be set up (no route, loop, buffer overflow) is cleared back along its path with Clear Request/Confirmation, freeing the circuit entries; each node on the way back tries its next best neighbor first; if none is left, the caller drops the data it held for the call, counted as lost
 [x]: datagram: each packet routed independently, may arrive out of order
 [x]: message fragmentation into packets of configurable size (packet size independent of message size)
 [x]: reassembly at destination (incl. out-of-order arrival in datagram mode)
@@ -53,7 +54,7 @@ Routing (local adaptive, as defined in lecture 12, slide 23: the node chooses ro
 [x]: nodes never exchange routing info at runtime; forwarding uses only the node's own table and its own output queues
 [x]: packets carry IPv4's fields only (source, destination, identification, TTL, total length, protocol); per-packet path cost and hop count are derived from the event trace
 [x]: route tables computed centrally before the run from the topology: per node, destination -> per outgoing line shortest-path cost (Dijkstra, by weight) and hop count (BFS, by hops) when leaving via that line (gives both Task 2 tables: by weight and by hops)
-[]: table destinations = workstations (Task 2 tables are routes to workstations)
+[x]: table destinations include every workstation (Task 2 tables are routes to workstations)
 [x]: forwarding: pick the outgoing line minimizing table_cost_via_line + a*queue_len (a configurable, in cost units per queued packet; a = 0 => fixed shortest path)
 [x]: loop protection: TTL + don't send back on the incoming line
 []: metric: route oscillation (the lecture's "автоколивання"): packets that revisit a node, and how often a node's chosen line for a destination flips
@@ -81,7 +82,7 @@ Metrics:
 Validation:
 [x]: single link: measured delay == t_hop formula
 []: single link under Poisson load: waiting time matches M/M/1 theory
-[]: conservation: sent == delivered + lost + in flight
+[]: conservation: sent == delivered + lost + in flight, in both modes (blocked by "VC call clearing" in Transmission modes)
 [x]: with a = 0 on an idle network, every packet follows the Dijkstra shortest path from its table
 
 Model & scenario files:
