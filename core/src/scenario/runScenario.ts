@@ -6,6 +6,10 @@ import {
   type DropReport,
 } from '@netsim/core/reporting/impls/DropReporter/DropReporter';
 import {
+  FarthestPairReporter,
+  type FarthestPairReport,
+} from '@netsim/core/reporting/impls/FarthestPairReporter/FarthestPairReporter';
+import {
   MessageReporter,
   type MessageRecord,
 } from '@netsim/core/reporting/impls/MessageReporter/MessageReporter';
@@ -19,13 +23,14 @@ import { Simulation } from '@netsim/core/simulation/Simulation';
 
 export interface ScenarioResult {
   run: {
-    endedAt: number; // ms of simulated time
+    endedAt: number; // ms
     events: number;
-    pendingEvents: number; // > 0 if runUntil cut the run short
+    pendingEvents: number;
   };
   traffic: TrafficReport;
   messages: MessageRecord[];
   drops: DropReport;
+  farthest: FarthestPairReport | null;
 }
 
 export function buildScenarioNetwork({ seed, topology }: Scenario): Topology {
@@ -41,6 +46,7 @@ export function runScenario(scenario: Scenario): ScenarioResult {
     traffic: new TrafficReporter(),
     messages: new MessageReporter(),
     drops: new DropReporter(),
+    farthest: new FarthestPairReporter(),
   };
 
   const simulation = new Simulation({
@@ -69,5 +75,6 @@ export function runScenario(scenario: Scenario): ScenarioResult {
     traffic: reporters.traffic.report(),
     messages: reporters.messages.report(),
     drops: reporters.drops.report(),
+    farthest: reporters.farthest.report(),
   };
 }

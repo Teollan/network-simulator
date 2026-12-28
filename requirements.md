@@ -8,7 +8,6 @@ Model:
 [x]: workstations attached to every k-th router, k in {2, 3, 4}; workstations are the message endpoints
 [x]: workstation-router links have their own params (ground type, weight, bandwidth, p_bit)
 [x]: Types of connections: ground, satellite (satellite = higher latency + error probability, used between regional networks)
-[]: routers are located at 2D plane coordinates (used for layout and "most distant workstations")
 [x]: nodes can be connected into regional networks
 [x]: routing algo is the same for all networks
 [x]: connections between nodes have a weight, that has to be configured during model creation
@@ -75,7 +74,7 @@ Simulation:
 Metrics:
 [x]: control vs data packets: counts and bytes (per run)
 [x]: delivery time per message
-[]: delay between the most geographically distant workstations
+[x]: delay between the most distant workstations: the pair with the highest shortest-route cost (Dijkstra, by weight)
 [x]: lost / retransmitted packets, failed messages
 []: link utilisation and queue lengths over time (also feeds heatmap)
 

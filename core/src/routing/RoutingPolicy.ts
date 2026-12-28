@@ -13,6 +13,6 @@ export interface RoutingOptions {
 export type RoutingTable = ReadonlyMap<StatefulNode, ReadonlyMap<StatefulNode, number>>;
 
 export interface RoutingPolicy {
-  computeTables?(network: StatefulNetwork): Map<StatefulNode, RoutingTable>; // loaded before the run
+  computeTables?(network: StatefulNetwork): Map<StatefulNode, RoutingTable>;
   route(options: RoutingOptions): StatefulNode[];
 }

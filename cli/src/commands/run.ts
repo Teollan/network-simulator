@@ -9,7 +9,7 @@ import {
   type WriteOptions,
 } from '@netsim/cli/io';
 
-export const REPORT_NAMES = ['traffic', 'messages', 'drops'] as const;
+export const REPORT_NAMES = ['traffic', 'messages', 'drops', 'farthest'] as const;
 
 type ReportName = typeof REPORT_NAMES[number];
 

@@ -31,3 +31,11 @@ export const count = <T>(predicate: (item: T) => boolean, iterable: Iterable<T>)
 export const not = <T>(predicate: (item: T) => boolean) => {
   return (item: T) => !predicate(item);
 };
+
+export const odd = (value: number): boolean => {
+  return value % 2 === 1;
+};
+
+export const even = (value: number): boolean => {
+  return value % 2 === 0;
+};

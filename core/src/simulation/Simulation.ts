@@ -99,6 +99,10 @@ export class Simulation {
         this.schedule(...protocol.onStart?.() ?? []);
       }
     }
+
+    for (const observer of this.observers) {
+      observer.onInit?.(this);
+    }
   }
 
   get pendingEvents(): readonly SimulationEvent[] {

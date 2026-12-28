@@ -86,6 +86,19 @@ describe('runScenario', () => {
     expect(traffic.originated.data.packets).toBeGreaterThanOrEqual(messages.length);
   });
 
+  it('should report the delay between the farthest workstations', () => {
+    const { farthest, messages } = runScenario(makeScenario({ runUntil: 5_000 }));
+
+    const [a, b] = farthest!.workstations;
+    const between = messages.filter(({ source, destination }) => (
+      [source, destination].toSorted().join() === [a, b].toSorted().join()
+    ));
+
+    expect(farthest!.cost).toBeGreaterThan(0);
+    expect(farthest!.sent).toBe(between.length);
+    expect(farthest!.delivered).toBe(between.filter(({ deliveredAt }) => deliveredAt !== null).length);
+  });
+
   it('should run with the stack the scenario picks', () => {
     const scenario = makeScenario({ stackId: STACK.UDP_IPV4 });
 
