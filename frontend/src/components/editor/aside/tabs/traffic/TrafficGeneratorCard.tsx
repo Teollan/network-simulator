@@ -14,25 +14,25 @@ import {
   AccordionTrigger,
 } from '@netsim/frontend/components/ui/Accordion';
 import { Button } from '@netsim/frontend/components/ui/Button';
-import type { TrafficGeneratorEntry } from '@netsim/frontend/stores/useTrafficStore';
+import type { TrafficGeneratorConfig } from '@netsim/core/traffic/generator/generator.typedefs';
 
 interface TrafficGeneratorCardProps {
-  entry: TrafficGeneratorEntry;
+  config: TrafficGeneratorConfig;
   labelOf: NodeLabelFn;
   onEdit: () => void;
   onDelete: () => void;
 }
 
 export const TrafficGeneratorCard = ({
-  entry,
+  config,
   labelOf,
   onEdit,
   onDelete,
 }: TrafficGeneratorCardProps) => {
-  const summary = summarizeTrafficGenerator(entry.config);
+  const summary = summarizeTrafficGenerator(config);
 
   return (
-    <AccordionItem value={`${entry.id}`}>
+    <AccordionItem value={`${config.id}`}>
       <AccordionHeader>
         <AccordionTrigger>
           <span className="truncate">
@@ -64,7 +64,7 @@ export const TrafficGeneratorCard = ({
 
       <AccordionContent>
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-          {describeTrafficGenerator(entry.config, labelOf).map(({
+          {describeTrafficGenerator(config, labelOf).map(({
             term,
             description,
           }, idx) => (

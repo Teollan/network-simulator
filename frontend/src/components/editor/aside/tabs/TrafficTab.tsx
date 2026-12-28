@@ -10,6 +10,7 @@ import { AsideSection } from '@netsim/frontend/components/editor/aside/AsideSect
 import { TrafficGeneratorCard } from '@netsim/frontend/components/editor/aside/tabs/traffic/TrafficGeneratorCard';
 import { TrafficGeneratorDialog } from '@netsim/frontend/components/editor/aside/tabs/traffic/TrafficGeneratorDialog';
 import {
+  getNextGeneratorId,
   makeDefaultFormValues,
   toFormValues,
 } from '@netsim/frontend/components/editor/aside/tabs/traffic/trafficGeneratorForm';
@@ -18,12 +19,9 @@ import { Button } from '@netsim/frontend/components/ui/Button';
 import { NODE_TYPE } from '@netsim/core/network/node/Node.constants';
 import type { TrafficGeneratorConfig } from '@netsim/core/traffic/generator/generator.typedefs';
 import { useTopologyStore } from '@netsim/frontend/stores/topology/useTopologyStore';
-import {
-  useTrafficStore,
-  type TrafficGeneratorEntry,
-} from '@netsim/frontend/stores/useTrafficStore';
+import { useTrafficStore } from '@netsim/frontend/stores/useTrafficStore';
 
-type DialogTarget = TrafficGeneratorEntry | 'new' | null;
+type DialogTarget = TrafficGeneratorConfig | 'new' | null;
 
 export const TrafficTab = () => {
   const { layout } = useTopologyStore();
@@ -37,7 +35,7 @@ export const TrafficTab = () => {
   } = useTrafficStore();
 
   const [dialogTarget, setDialogTarget] = useState<DialogTarget>(null);
-  const [lastTarget, setLastTarget] = useState<TrafficGeneratorEntry | 'new'>('new');
+  const [lastTarget, setLastTarget] = useState<TrafficGeneratorConfig | 'new'>('new');
 
   const workstations = layout?.topology.getNodes({ type: NODE_TYPE.WORKSTATION }) ?? [];
   const labelById = new Map(workstations.map(({
@@ -49,11 +47,11 @@ export const TrafficTab = () => {
   const groups = workstations
     .map((workstation) => ({
       workstation,
-      entries: generators.filter(({ config }) => config.sourceId === workstation.id),
+      configs: generators.filter(({ sourceId }) => sourceId === workstation.id),
     }))
-    .filter(({ entries }) => entries.length > 0);
+    .filter(({ configs }) => configs.length > 0);
 
-  const openDialog = (target: TrafficGeneratorEntry | 'new') => {
+  const openDialog = (target: TrafficGeneratorConfig | 'new') => {
     setLastTarget(target);
     setDialogTarget(target);
   };
@@ -62,7 +60,7 @@ export const TrafficTab = () => {
     if (lastTarget === 'new') {
       addGenerator(config);
     } else {
-      updateGenerator(lastTarget.id, config);
+      updateGenerator(config);
     }
 
     setDialogTarget(null);
@@ -89,7 +87,7 @@ export const TrafficTab = () => {
 
       {groups.map(({
         workstation,
-        entries,
+        configs,
       }) => (
         <section
           key={workstation.id}
@@ -103,13 +101,13 @@ export const TrafficTab = () => {
             type="multiple"
             className="flex flex-col gap-2"
           >
-            {entries.map((entry) => (
+            {configs.map((config) => (
               <TrafficGeneratorCard
-                key={entry.id}
-                entry={entry}
+                key={config.id}
+                config={config}
                 labelOf={labelOf}
-                onEdit={() => openDialog(entry)}
-                onDelete={() => removeGenerator(entry.id)}
+                onEdit={() => openDialog(config)}
+                onDelete={() => removeGenerator(config.id)}
               />
             ))}
           </Accordion>
@@ -145,8 +143,11 @@ export const TrafficTab = () => {
         workstations={workstations}
         defaultValues={
           lastTarget === 'new'
-            ? makeDefaultFormValues(workstations.at(0)?.id ?? Number.NaN)
-            : toFormValues(lastTarget.config)
+            ? makeDefaultFormValues({
+              id: getNextGeneratorId(generators),
+              sourceId: workstations.at(0)?.id ?? Number.NaN,
+            })
+            : toFormValues(lastTarget)
         }
         onOpenChange={(open) => !open && setDialogTarget(null)}
         onSubmit={onSubmit}

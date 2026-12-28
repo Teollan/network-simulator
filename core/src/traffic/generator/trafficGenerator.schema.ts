@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { TrafficGeneratorConfig } from '@netsim/core/traffic/generator/generator.typedefs';
 
+const generatorIdSchema = z.int('Must be a whole number').nonnegative('Must not be negative');
 const nodeIdSchema = z.int('Pick a workstation');
 const messageSizeSchema = z.int('Must be a whole number').positive('Must be at least 1');
 
@@ -41,6 +42,7 @@ const transmissionSchema = z.object({
 export const trafficGeneratorSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('periodic'),
+    id: generatorIdSchema,
     sourceId: nodeIdSchema,
     period: z.number('Must be a number').positive('Must be positive'),
     phase: z.number('Must be a number').nonnegative('Must not be negative'),
@@ -49,6 +51,7 @@ export const trafficGeneratorSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('poisson'),
+    id: generatorIdSchema,
     sourceId: nodeIdSchema,
     rate: z.number('Must be a number').positive('Must be positive'),
     destination: destinationSchema,
@@ -56,6 +59,7 @@ export const trafficGeneratorSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('scripted'),
+    id: generatorIdSchema,
     sourceId: nodeIdSchema,
     transmissions: z.array(transmissionSchema)
       .min(1, 'Add at least one message')

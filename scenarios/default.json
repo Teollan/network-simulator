@@ -129,6 +129,7 @@
     "generators": [
       {
         "kind": "poisson",
+        "id": 28,
         "sourceId": 28,
         "rate": 0.002,
         "destination": {
@@ -141,6 +142,7 @@
       },
       {
         "kind": "poisson",
+        "id": 29,
         "sourceId": 29,
         "rate": 0.002,
         "destination": {
@@ -153,6 +155,7 @@
       },
       {
         "kind": "poisson",
+        "id": 30,
         "sourceId": 30,
         "rate": 0.002,
         "destination": {
@@ -165,6 +168,7 @@
       },
       {
         "kind": "poisson",
+        "id": 31,
         "sourceId": 31,
         "rate": 0.002,
         "destination": {
@@ -177,6 +181,7 @@
       },
       {
         "kind": "poisson",
+        "id": 32,
         "sourceId": 32,
         "rate": 0.002,
         "destination": {
@@ -189,6 +194,7 @@
       },
       {
         "kind": "poisson",
+        "id": 33,
         "sourceId": 33,
         "rate": 0.002,
         "destination": {
@@ -201,6 +207,7 @@
       },
       {
         "kind": "poisson",
+        "id": 34,
         "sourceId": 34,
         "rate": 0.002,
         "destination": {
@@ -213,6 +220,7 @@
       },
       {
         "kind": "poisson",
+        "id": 35,
         "sourceId": 35,
         "rate": 0.002,
         "destination": {
@@ -225,6 +233,7 @@
       },
       {
         "kind": "poisson",
+        "id": 36,
         "sourceId": 36,
         "rate": 0.002,
         "destination": {

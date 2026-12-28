@@ -22,11 +22,9 @@ import { TrafficReporter } from '@netsim/core/reporting/impls/TrafficReporter/Tr
 import { useTopologyStore } from '@netsim/frontend/stores/topology/useTopologyStore';
 import { useTraceStore } from '@netsim/frontend/stores/useTraceStore';
 import { useTrafficStore } from '@netsim/frontend/stores/useTrafficStore';
-import {
-  constantly,
-  pick,
-} from '@netsim/core/util/functional';
+import { constantly } from '@netsim/core/util/functional';
 import { layoutToTopology } from '@netsim/frontend/stores/topology/layoutToTopology';
+import { skipDisabledTraffic } from '@netsim/frontend/stores/topology/skipDisabledTraffic';
 
 interface SimulationSession {
   simulation: Simulation;
@@ -107,7 +105,7 @@ export const useSimulationStore = create<SimulationStore>()((set, get) => ({
       }),
       routing,
       traffic: {
-        generators: generators.map(pick('config')),
+        generators: skipDisabledTraffic(generators, layout),
       },
       observers: Object.values(reporters),
     });

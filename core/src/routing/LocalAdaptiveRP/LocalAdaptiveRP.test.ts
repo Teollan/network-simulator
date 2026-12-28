@@ -476,6 +476,7 @@ describe('LocalAdaptiveRP: on the default topology', () => {
 
     const generators: TrafficGeneratorConfig[] = workstationIds.map((sourceId, idx) => ({
       kind: 'scripted',
+      id: sourceId,
       sourceId,
       transmissions: [{
         time: idx * IDLE_GAP,
@@ -569,6 +570,7 @@ describe('LocalAdaptiveRP: on the default topology', () => {
 
     const generators: TrafficGeneratorConfig[] = getWorkstationIds(network).map((sourceId) => ({
       kind: 'poisson',
+      id: sourceId,
       sourceId,
       rate: 0.002 * 8,
       destination: { kind: 'uniform' },

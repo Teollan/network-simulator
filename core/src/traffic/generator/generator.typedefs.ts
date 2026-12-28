@@ -21,6 +21,7 @@ export type TrafficGeneratorConfig = TrafficGeneratorConfigBase & (
 export type TrafficGeneratorKind = TrafficGeneratorConfig['kind'];
 
 interface TrafficGeneratorConfigBase {
+  id: number;
   sourceId: number;
 }
 

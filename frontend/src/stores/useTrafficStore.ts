@@ -3,26 +3,18 @@ import type { Topology } from '@netsim/core/network/Topology';
 import { NODE_TYPE } from '@netsim/core/network/node/Node.constants';
 import type { TrafficGeneratorConfig } from '@netsim/core/traffic/generator/generator.typedefs';
 import { makeDefaultTraffic } from '@netsim/core/traffic/makeDefaultTraffic';
-import { Serial } from '@netsim/core/util/Serial';
 import { pick } from '@netsim/core/util/functional';
 
-export interface TrafficGeneratorEntry {
-  id: number;
-  config: TrafficGeneratorConfig;
-}
-
 interface TrafficStore {
-  generators: TrafficGeneratorEntry[];
+  generators: TrafficGeneratorConfig[];
   isDefault: boolean;
 
   addGenerator: (config: TrafficGeneratorConfig) => void;
-  updateGenerator: (id: number, config: TrafficGeneratorConfig) => void;
+  updateGenerator: (config: TrafficGeneratorConfig) => void;
   removeGenerator: (id: number) => void;
   resetGenerators: (network: Topology) => void;
   syncGenerators: (network: Topology) => void;
 }
-
-const entriesSerial = new Serial();
 
 const referencedNodeIds = (config: TrafficGeneratorConfig): number[] => {
   switch (config.kind) {
@@ -40,38 +32,24 @@ export const useTrafficStore = create<TrafficStore>()((set, get) => ({
   isDefault: true,
 
   addGenerator: (config) => set(({ generators }) => ({
-    generators: [
-      ...generators,
-      {
-        id: entriesSerial.next(),
-        config,
-      },
-    ],
+    generators: [...generators, config],
     isDefault: false,
   })),
 
-  updateGenerator: (id, config) => set(({ generators }) => ({
-    generators: generators.map((entry) => (
-      entry.id === id
-        ? {
-          id,
-          config,
-        }
-        : entry
+  updateGenerator: (config) => set(({ generators }) => ({
+    generators: generators.map((generator) => (
+      generator.id === config.id ? config : generator
     )),
     isDefault: false,
   })),
 
   removeGenerator: (id) => set(({ generators }) => ({
-    generators: generators.filter((entry) => entry.id !== id),
+    generators: generators.filter((generator) => generator.id !== id),
     isDefault: false,
   })),
 
   resetGenerators: (network) => set({
-    generators: makeDefaultTraffic(network).map((config) => ({
-      id: entriesSerial.next(),
-      config,
-    })),
+    generators: makeDefaultTraffic(network),
     isDefault: true,
   }),
 
@@ -91,7 +69,7 @@ export const useTrafficStore = create<TrafficStore>()((set, get) => ({
     );
 
     set({
-      generators: generators.filter(({ config }) => (
+      generators: generators.filter((config) => (
         referencedNodeIds(config).every((id) => workstationIds.has(id))
       )),
     });

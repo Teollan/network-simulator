@@ -15,6 +15,7 @@ export const makeDefaultTraffic = (network: Topology): TrafficGeneratorConfig[] 
 
   return workstations.map(({ id }) => ({
     kind: 'poisson',
+    id,
     sourceId: id,
     rate: DEFAULT_MESSAGE_RATE,
     destination: { kind: 'uniform' },

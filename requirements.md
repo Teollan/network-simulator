@@ -65,7 +65,7 @@ Simulation:
 [x]: simulate routing with local adaptive routing (static shortest-path tables + output queue length, see Routing section)
 [x]: traffic: random traffic generator: arrival process (e.g. Poisson with rate lambda), message size distribution, src/dst selection (e.g. uniform over workstation pairs)
 [x]: traffic: manual "send N bytes from workstation A to B" (UI + scenario events)
-[]: enable/disable selected nodes and links (PDF §2.2)
+[x]: enable/disable selected nodes and links (PDF §2.2)
 [x]: produces a simulation record that can be deterministically replayed/rerun
 []: record = config + seed + event trace (packet hops, queue changes); same trace feeds UI playback and Python plots
 [x]: trace verbosity: full (UI, playback) | metrics only (CLI sweeps, large runs)

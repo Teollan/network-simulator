@@ -63,6 +63,7 @@ const SEED = 1;
 // MESSAGES_PER_SIDE messages at t = 0, from source to destination
 const messages = (sourceId: number, destinationId: number): TrafficGeneratorConfig => ({
   kind: 'scripted',
+  id: sourceId,
   sourceId,
   transmissions: Array.from({ length: MESSAGES_PER_SIDE }, () => ({
     time: 0,
@@ -529,6 +530,7 @@ describe('Simulation: periodic traffic', () => {
       traffic: {
         generators: [{
           kind: 'periodic',
+          id: 1,
           sourceId: a.id,
           period: PERIOD,
           phase: 0,
@@ -625,6 +627,7 @@ describe('Simulation: poisson traffic', () => {
       traffic: {
         generators: [{
           kind: 'poisson',
+          id: 1,
           sourceId: a.id,
           rate: RATE,
           destination: { kind: 'uniform' },
@@ -904,6 +907,7 @@ describe('Simulation: TCP', () => {
       traffic: {
         generators: [{
           kind: 'scripted',
+          id: 1,
           sourceId: a.id,
           transmissions: [{
             time: 0,
@@ -1080,6 +1084,7 @@ describe('Simulation: routing tables', () => {
         traffic: {
           generators: [{
             kind: 'scripted',
+            id: 1,
             sourceId: a.id,
             transmissions: [{
               time: 100,

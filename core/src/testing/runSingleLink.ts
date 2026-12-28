@@ -62,6 +62,7 @@ export const runSingleLink = ({ stack, size, bitErrorRate = 0, observers }: RunO
     traffic: {
       generators: [{
         kind: 'scripted',
+        id: 1,
         sourceId: a.id,
         transmissions: [{
           time: 0,

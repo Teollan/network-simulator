@@ -10,11 +10,13 @@ import { ROUTING_POLICY } from '@netsim/core/routing/routing.constants';
 import {
   buildScenarioNetwork,
   runScenario,
+  type ScenarioResult,
 } from '@netsim/core/scenario/runScenario';
 import {
   scenarioSchema,
   type Scenario,
 } from '@netsim/core/scenario/scenario.schema';
+import { pick } from '@netsim/core/util/functional';
 
 // The variant's network with Poisson traffic from every workstation, cut short so the tests stay fast
 const makeScenario = (overrides: Partial<Scenario['simulation']> = {}): Scenario => {
@@ -41,6 +43,7 @@ const makeScenario = (overrides: Partial<Scenario['simulation']> = {}): Scenario
     traffic: {
       generators: workstations.map((node) => ({
         kind: 'poisson',
+        id: node.id,
         sourceId: node.id,
         rate: 0.002,
         destination: { kind: 'uniform' },
@@ -64,6 +67,15 @@ describe('scenarioSchema', () => {
     delete withoutSeed.seed;
 
     expect(scenarioSchema.safeParse(withoutSeed).success).toBe(false);
+  });
+
+  it('should reject two generators with the same id', () => {
+    const scenario = makeScenario();
+    const [first] = scenario.traffic.generators;
+
+    scenario.traffic.generators.push(first);
+
+    expect(scenarioSchema.safeParse(scenario).success).toBe(false);
   });
 });
 
@@ -97,6 +109,32 @@ describe('runScenario', () => {
     expect(farthest!.cost).toBeGreaterThan(0);
     expect(farthest!.sent).toBe(between.length);
     expect(farthest!.delivered).toBe(between.filter(({ deliveredAt }) => deliveredAt !== null).length);
+  });
+
+  it('should send the same messages from the other generators when one is removed', () => {
+    const scenario = makeScenario();
+    const [removed, ...others] = scenario.traffic.generators;
+
+    const sentBy = ({ messages }: ScenarioResult, sourceIds: number[]) => {
+      const labels = buildScenarioNetwork(scenario)
+        .getNodes()
+        .filter(({ id }) => sourceIds.includes(id))
+        .map(({ label }) => label);
+
+      return messages
+        .filter(({ source }) => labels.includes(source))
+        .map(({ source, destination, sentAt }) => [source, destination, sentAt]);
+    };
+
+    const all = runScenario(scenario);
+    const withoutFirst = runScenario({
+      ...scenario,
+      traffic: { generators: others },
+    });
+
+    expect(sentBy(all, [removed.sourceId]).length).toBeGreaterThan(0);
+    expect(sentBy(withoutFirst, [removed.sourceId])).toEqual([]);
+    expect(sentBy(withoutFirst, others.map(pick('sourceId')))).toEqual(sentBy(all, others.map(pick('sourceId'))));
   });
 
   it('should run with the stack the scenario picks', () => {

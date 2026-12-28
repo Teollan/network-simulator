@@ -22,23 +22,23 @@ export function makeTrafficGenerator(
   seed: number,
   topology: TopologyDTO,
 ) {
-  return (config: TrafficGeneratorConfig, idx: number): TrafficGenerator => {
+  return (config: TrafficGeneratorConfig): TrafficGenerator => {
     switch (config.kind) {
       case 'periodic':
         return new PeriodicTrafficGenerator({
           sourceId: config.sourceId,
           period: config.period,
           phase: config.phase,
-          sizeGeneratorFn: makeSizeGenerator(config.size, idx, seed),
-          destinationGeneratorFn: makeDestinationGenerator(config.destination, config.sourceId, idx, seed, topology),
+          sizeGeneratorFn: makeSizeGenerator(config.size, config.id, seed),
+          destinationGeneratorFn: makeDestinationGenerator(config.destination, config.sourceId, config.id, seed, topology),
         });
       case 'poisson':
         return new PoissonTrafficGenerator({
           sourceId: config.sourceId,
           lambda: config.rate,
-          random: new Random(`${seed}/traffic/generator::${idx}`),
-          sizeGeneratorFn: makeSizeGenerator(config.size, idx, seed),
-          destinationGeneratorFn: makeDestinationGenerator(config.destination, config.sourceId, idx, seed, topology),
+          random: new Random(`${seed}/traffic/generator::${config.id}`),
+          sizeGeneratorFn: makeSizeGenerator(config.size, config.id, seed),
+          destinationGeneratorFn: makeDestinationGenerator(config.destination, config.sourceId, config.id, seed, topology),
         });
       case 'scripted':
         return new ScriptedTrafficGenerator({
@@ -50,7 +50,7 @@ export function makeTrafficGenerator(
 
 }
 
-const makeSizeGenerator = (config: SizeConfig, idx: number, seed: number): Generator<number> => {
+const makeSizeGenerator = (config: SizeConfig, generatorId: number, seed: number): Generator<number> => {
   switch (config.kind) {
     case 'constant':
       return makeConstantGenerator(config.size);
@@ -58,7 +58,7 @@ const makeSizeGenerator = (config: SizeConfig, idx: number, seed: number): Gener
       return makeIntegerGenerator(
         config.min,
         config.max,
-        new Random(`${seed}/traffic/generator::${idx}/size`),
+        new Random(`${seed}/traffic/generator::${generatorId}/size`),
       );
   }
 };
@@ -66,7 +66,7 @@ const makeSizeGenerator = (config: SizeConfig, idx: number, seed: number): Gener
 const makeDestinationGenerator = (
   config: DestinationConfig,
   sourceId: number,
-  idx: number,
+  generatorId: number,
   seed: number,
   topology: TopologyDTO,
 ): Generator<number> => {
@@ -83,7 +83,7 @@ const makeDestinationGenerator = (
           .filter(isWorkstation)
           .map(pick('id'))
           .filter((id) => id !== sourceId),
-        new Random(`${seed}/traffic/generator::${idx}/destination`),
+        new Random(`${seed}/traffic/generator::${generatorId}/destination`),
       );
   }
 };

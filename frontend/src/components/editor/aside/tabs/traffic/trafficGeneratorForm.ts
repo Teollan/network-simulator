@@ -7,9 +7,11 @@ import {
   DEFAULT_MESSAGE_RATE,
   DEFAULT_MESSAGE_SIZE,
 } from '@netsim/core/traffic/traffic.constants';
+import { pick } from '@netsim/core/util/functional';
 
 export interface TrafficGeneratorFormValues {
   kind: TrafficGeneratorKind;
+  id: number;
   sourceId: number;
 
   period: number;
@@ -36,8 +38,16 @@ export const TRAFFIC_GENERATOR_KIND_LABEL: Record<TrafficGeneratorKind, string> 
   scripted: 'Scripted',
 };
 
-export const makeDefaultFormValues = (sourceId: number): TrafficGeneratorFormValues => ({
+export const getNextGeneratorId = (generators: TrafficGeneratorConfig[]): number => (
+  Math.max(0, ...generators.map(pick('id'))) + 1
+);
+
+export const makeDefaultFormValues = ({
+  id,
+  sourceId,
+}: Pick<TrafficGeneratorFormValues, 'id' | 'sourceId'>): TrafficGeneratorFormValues => ({
   kind: 'poisson',
+  id,
   sourceId,
 
   period: 500,
@@ -59,7 +69,7 @@ export const makeDefaultFormValues = (sourceId: number): TrafficGeneratorFormVal
 });
 
 export const toFormValues = (config: TrafficGeneratorConfig): TrafficGeneratorFormValues => {
-  const defaults = makeDefaultFormValues(config.sourceId);
+  const defaults = makeDefaultFormValues(config);
 
   if (config.kind === 'scripted') {
     return {
