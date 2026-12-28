@@ -40,6 +40,7 @@ export function buildScenarioNetwork({ seed, topology }: Scenario): Topology {
 export function runScenario(scenario: Scenario): ScenarioResult {
   const { seed, traffic, simulation: config } = scenario;
 
+  const network = buildScenarioNetwork(scenario);
   const routing = makeRoutingPolicy({ kind: config.routingPolicyId });
 
   const reporters = {
@@ -51,7 +52,10 @@ export function runScenario(scenario: Scenario): ScenarioResult {
 
   const simulation = new Simulation({
     seed,
-    network: buildScenarioNetwork(scenario),
+    topology: {
+      nodes: network.getNodes(),
+      links: network.getLinks(),
+    },
     stack: makeProtocolStack({
       stack: config.stackId,
       mtu: config.maxPacketSize,

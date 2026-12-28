@@ -1,4 +1,3 @@
-import type { Topology } from '@netsim/core/network/Topology';
 import { isWorkstation } from '@netsim/core/network/node/Node.helpers';
 import type {
   DestinationConfig,
@@ -17,10 +16,11 @@ import {
   type Generator,
 } from '@netsim/core/util/generator';
 import { Random } from 'random';
+import type { TopologyDTO } from '@netsim/core/network/TopologyDTO';
 
 export function makeTrafficGenerator(
   seed: number,
-  network: Topology,
+  topology: TopologyDTO,
 ) {
   return (config: TrafficGeneratorConfig, idx: number): TrafficGenerator => {
     switch (config.kind) {
@@ -30,7 +30,7 @@ export function makeTrafficGenerator(
           period: config.period,
           phase: config.phase,
           sizeGeneratorFn: makeSizeGenerator(config.size, idx, seed),
-          destinationGeneratorFn: makeDestinationGenerator(config.destination, config.sourceId, idx, seed, network),
+          destinationGeneratorFn: makeDestinationGenerator(config.destination, config.sourceId, idx, seed, topology),
         });
       case 'poisson':
         return new PoissonTrafficGenerator({
@@ -38,7 +38,7 @@ export function makeTrafficGenerator(
           lambda: config.rate,
           random: new Random(`${seed}/traffic/generator::${idx}`),
           sizeGeneratorFn: makeSizeGenerator(config.size, idx, seed),
-          destinationGeneratorFn: makeDestinationGenerator(config.destination, config.sourceId, idx, seed, network),
+          destinationGeneratorFn: makeDestinationGenerator(config.destination, config.sourceId, idx, seed, topology),
         });
       case 'scripted':
         return new ScriptedTrafficGenerator({
@@ -68,18 +68,18 @@ const makeDestinationGenerator = (
   sourceId: number,
   idx: number,
   seed: number,
-  network: Topology,
+  topology: TopologyDTO,
 ): Generator<number> => {
   switch (config.kind) {
     case 'constant':
-      if (!network.getNodes().some(({ id }) => id === config.destinationId)) {
+      if (!topology.nodes.some(({ id }) => id === config.destinationId)) {
         throw Error(`Node with id [${config.destinationId}] does not exist!`);
       }
 
       return makeConstantGenerator(config.destinationId);
     case 'uniform':
       return makePoolGenerator(
-        network.getNodes()
+        topology.nodes
           .filter(isWorkstation)
           .map(pick('id'))
           .filter((id) => id !== sourceId),

@@ -49,7 +49,10 @@ export const runSingleLink = ({ stack, size, bitErrorRate = 0, observers }: RunO
 
   const simulation = new Simulation({
     seed: SEED,
-    network,
+    topology: {
+      nodes: network.getNodes(),
+      links: network.getLinks(),
+    },
     stack: makeProtocolStack({
       stack,
       mtu: MTU,

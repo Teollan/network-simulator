@@ -15,7 +15,7 @@ import {
   INTERACTION,
   useCanvasStore,
 } from '@netsim/frontend/stores/useCanvasStore';
-import { useTopologyStore } from '@netsim/frontend/stores/useTopologyStore';
+import { useTopologyStore } from '@netsim/frontend/stores/topology/useTopologyStore';
 import { useReactFlow } from '@xyflow/react';
 import { useCallback } from 'react';
 
@@ -30,6 +30,7 @@ export const NodeContextMenuContent = ({ nodeId }: Props) => {
     layout,
     editNode,
     deleteNode,
+    setNodeEnable,
   } = useTopologyStore();
 
   const { startInteraction } = useCanvasStore();
@@ -79,6 +80,12 @@ export const NodeContextMenuContent = ({ nodeId }: Props) => {
     }
   }, [nodeId, getNode, addNodes, updateNode]);
 
+  const isDisabled = layout?.disabledNodes.has(nodeId) ?? false;
+
+  const toggleEnabled = useCallback(() => {
+    setNodeEnable(nodeId, isDisabled);
+  }, [setNodeEnable, nodeId, isDisabled]);
+
   const remove = useCallback(() => {
     if (!layout) {
       return;
@@ -105,6 +112,10 @@ export const NodeContextMenuContent = ({ nodeId }: Props) => {
 
       <ContextMenuItem onClick={showRoutingTable}>
         Show Routing Table
+      </ContextMenuItem>
+
+      <ContextMenuItem onClick={toggleEnabled}>
+        {isDisabled ? 'Enable' : 'Disable'}
       </ContextMenuItem>
 
       <ContextMenuSeparator />

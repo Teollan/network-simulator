@@ -5,7 +5,7 @@ import {
   useCanvasStore,
   useInteraction,
 } from '@netsim/frontend/stores/useCanvasStore';
-import { useTopologyStore } from '@netsim/frontend/stores/useTopologyStore';
+import { useTopologyStore } from '@netsim/frontend/stores/topology/useTopologyStore';
 
 export const ConnectingHint = () => {
   const { layout } = useTopologyStore();

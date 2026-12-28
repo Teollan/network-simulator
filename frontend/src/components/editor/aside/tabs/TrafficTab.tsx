@@ -17,7 +17,7 @@ import { Accordion } from '@netsim/frontend/components/ui/Accordion';
 import { Button } from '@netsim/frontend/components/ui/Button';
 import { NODE_TYPE } from '@netsim/core/network/node/Node.constants';
 import type { TrafficGeneratorConfig } from '@netsim/core/traffic/generator/generator.typedefs';
-import { useTopologyStore } from '@netsim/frontend/stores/useTopologyStore';
+import { useTopologyStore } from '@netsim/frontend/stores/topology/useTopologyStore';
 import {
   useTrafficStore,
   type TrafficGeneratorEntry,

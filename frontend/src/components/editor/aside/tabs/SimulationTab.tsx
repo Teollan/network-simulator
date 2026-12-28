@@ -31,7 +31,7 @@ import {
   simulationConfigSchema,
   type SimulationConfig,
 } from '@netsim/core/simulation/simulationConfig.schema';
-import { useTopologyStore } from '@netsim/frontend/stores/useTopologyStore';
+import { useTopologyStore } from '@netsim/frontend/stores/topology/useTopologyStore';
 import { useSimulationStore } from '@netsim/frontend/stores/useSimulationStore';
 import { DEFAULT_RETRANSMISSION_TIMEOUT } from '@netsim/core/simulation/simulation.constants';
 

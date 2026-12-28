@@ -26,7 +26,7 @@ import {
   type TopologyBuilderAction,
 } from '@netsim/core/network/builder/TopologySpec';
 import { NODE_TYPE } from '@netsim/core/network/node/Node.constants';
-import { useTopologyStore } from '@netsim/frontend/stores/useTopologyStore';
+import { useTopologyStore } from '@netsim/frontend/stores/topology/useTopologyStore';
 
 const networkFormSchema = z.object({
   seed: z.int('Must be a whole number').nonnegative('Must not be negative').optional(),

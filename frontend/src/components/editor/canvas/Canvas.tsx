@@ -26,7 +26,7 @@ import { networkNodeToFlowNode } from '@netsim/frontend/modules/graph/model/netw
 import { linkToEdge } from '@netsim/frontend/modules/graph/model/linkToEdge';
 import { isRoutingTableNode } from '@netsim/frontend/modules/graph/model/makeRoutingTableNode';
 import { EDGE } from '@netsim/frontend/components/editor/canvas/edge/edge.constants';
-import { useTopologyStore } from '@netsim/frontend/stores/useTopologyStore';
+import { useTopologyStore } from '@netsim/frontend/stores/topology/useTopologyStore';
 import { PacketsSync } from '@netsim/frontend/components/editor/canvas/PacketsSync';
 import type { EdgeData } from '@netsim/frontend/components/editor/canvas/edge/edge.types';
 import {
@@ -57,6 +57,7 @@ const NODE_TYPES = {
 const CanvasFlow = () => {
   const {
     layout,
+    generateTopology,
     isGenerating,
     addLink,
   } = useTopologyStore();
@@ -161,18 +162,11 @@ const CanvasFlow = () => {
       return;
     }
 
-    const { topology, positions } = layout;
+    const { topology } = layout;
 
     const isNewTopology = fittedTopology.current !== topology;
 
-    const networkNodes = topology.getNodes().map((node) => {
-      const position = positions.get(node.id) ?? {
-        x: 0,
-        y: 0,
-      };
-
-      return networkNodeToFlowNode(node, position);
-    });
+    const networkNodes = topology.getNodes().map((node) => networkNodeToFlowNode(node, layout));
 
     setNodes((nodes) => [
       ...networkNodes,
@@ -183,7 +177,7 @@ const CanvasFlow = () => {
       )),
     ]);
 
-    setEdges(topology.getLinks().map((link) => linkToEdge(link, topology)));
+    setEdges(topology.getLinks().map((link) => linkToEdge(link, layout)));
 
     if (isNewTopology) {
       fittedTopology.current = topology;
@@ -191,6 +185,12 @@ const CanvasFlow = () => {
       fitView();
     }
   }, [layout, setNodes, setEdges, fitView]);
+
+  useEffect(() => {
+    if (!layout) {
+      generateTopology();
+    }
+  }, [layout, generateTopology]);
 
   return (
     <div className="relative size-full">

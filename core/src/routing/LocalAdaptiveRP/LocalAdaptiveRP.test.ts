@@ -45,19 +45,23 @@ const TTL = 10; // hops
 // the largest message that still fits into a single UDP datagram
 const MAX_MESSAGE_SIZE = MTU - IPV4_HEADER_LENGTH - UDP_HEADER_LENGTH;
 
-type TestSimulationConfig = Pick<SimulationConfig, 'network'> & {
+interface TestSimulationConfig {
+  network: Topology;
   stack?: StackKind;
   routing: RoutingPolicy;
   ttl?: number;
   traffic?: SimulationConfig['traffic'];
   observers?: SimulationConfig['observers'];
-};
+}
 
 // a UDP over IPv4 stack over the given routing, with no traffic unless asked
 const makeSimulation = ({ ttl = TTL, stack = STACK.UDP_IPV4, network, routing, traffic = { generators: [] }, observers }: TestSimulationConfig) => (
   new Simulation({
     seed: SEED,
-    network,
+    topology: {
+      nodes: network.getNodes(),
+      links: network.getLinks(),
+    },
     stack: makeProtocolStack({
       stack,
       mtu: MTU,

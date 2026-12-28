@@ -4,7 +4,6 @@ import { Topology } from '@netsim/core/network/Topology';
 import { DEFAULT_TOPOLOGY_SPEC } from '@netsim/core/network/network.constants';
 import {
   layoutNetwork,
-  type LayoutPositions,
 } from '@netsim/frontend/modules/layout/layoutNetwork';
 import { useTraceStore } from '@netsim/frontend/stores/useTraceStore';
 import { useTrafficStore } from '@netsim/frontend/stores/useTrafficStore';
@@ -23,12 +22,7 @@ import type {
   CreateNodeFields,
   UpdateNodeFields,
 } from '@netsim/core/network/node/Node.typedefs';
-
-interface Layout {
-  topology: Topology;
-  positions: LayoutPositions;
-  seed: number;
-}
+import type { Layout } from '@netsim/frontend/stores/topology/topology-store.typedefs';
 
 interface TopologyStore {
   spec: TopologySpec;
@@ -46,10 +40,12 @@ interface TopologyStore {
   addNode: (node: CreateNodeFields, at: Vector) => void;
   editNode: (node: UpdateNodeFields) => void;
   deleteNode: (id: number) => void;
+  setNodeEnable: (id: number, enabled: boolean) => void;
 
   addLink: (link: CreateLinkFields) => void;
   editLink: (link: UpdateLinkFields) => void;
   deleteLink: (id: number) => void;
+  setLinkEnable: (id: number, enabled: boolean) => void;
 }
 
 export const useTopologyStore = create<TopologyStore>()((set, get) => ({
@@ -132,6 +128,8 @@ export const useTopologyStore = create<TopologyStore>()((set, get) => ({
         layout: {
           topology: network,
           positions,
+          disabledNodes: new Set(),
+          disabledLinks: new Set(),
           seed,
         },
         isGenerating: false,
@@ -163,6 +161,8 @@ export const useTopologyStore = create<TopologyStore>()((set, get) => ({
         layout: {
           topology,
           positions,
+          disabledNodes: new Set(),
+          disabledLinks: new Set(),
           seed: getRandomSeed(),
         },
       });
@@ -216,6 +216,27 @@ export const useTopologyStore = create<TopologyStore>()((set, get) => ({
     useTrafficStore.getState().syncGenerators(layout.topology);
   },
 
+  setNodeEnable: (nodeId, enabled) => {
+    const { layout } = get();
+
+    if (!layout) {
+      throw new Error('Cannot disable node without a topology');
+    }
+
+    if (enabled) {
+      layout.disabledNodes.delete(nodeId);
+    } else {
+      layout.disabledNodes.add(nodeId);
+    }
+
+    set({
+      layout: {
+        ...layout,
+        disabledNodes: new Set(layout.disabledNodes),
+      },
+    });
+  },
+
   addLink: (link) => {
     const { layout } = get();
 
@@ -257,6 +278,25 @@ export const useTopologyStore = create<TopologyStore>()((set, get) => ({
       layout: { ...layout },
     });
   },
-}));
 
-void useTopologyStore.getState().generateTopology();
+  setLinkEnable: (id, enabled) => {
+    const { layout } = get();
+
+    if (!layout) {
+      throw new Error('Cannot disable link without a topology');
+    }
+
+    if (enabled) {
+      layout.disabledLinks.delete(id);
+    } else {
+      layout.disabledLinks.add(id);
+    }
+
+    set({
+      layout: {
+        ...layout,
+        disabledLinks: new Set(layout.disabledLinks),
+      },
+    });
+  },
+}));

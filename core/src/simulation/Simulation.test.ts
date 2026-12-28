@@ -71,7 +71,8 @@ const messages = (sourceId: number, destinationId: number): TrafficGeneratorConf
   })),
 });
 
-type TestSimulationConfig = Pick<SimulationConfig, 'network' | 'traffic'> & {
+type TestSimulationConfig = Pick<SimulationConfig, 'traffic'> & {
+  network: Topology;
   stack?: StackKind;
   routing: RoutingPolicy;
   seed?: number;
@@ -82,7 +83,10 @@ type TestSimulationConfig = Pick<SimulationConfig, 'network' | 'traffic'> & {
 const makeSimulation = ({ seed = SEED, ttl = TTL, stack = STACK.UDP_IPV4, network, routing, traffic }: TestSimulationConfig) => (
   makeRecordedSimulation({
     seed,
-    network,
+    topology: {
+      nodes: network.getNodes(),
+      links: network.getLinks(),
+    },
     stack: makeProtocolStack({
       stack,
       mtu: MTU,

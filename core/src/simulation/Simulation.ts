@@ -1,4 +1,3 @@
-import type { Topology } from '@netsim/core/network/Topology';
 import {
   byTimeAndSerial,
   SIMULATION_EVENT,
@@ -31,10 +30,11 @@ import { handlePhysicalCorruption } from '@netsim/core/simulation/events/handler
 import { handlePhysicalRxEnd } from '@netsim/core/simulation/events/handlers/physical/handlePhysicalRxEnd';
 import { handlePhysicalTxEnd } from '@netsim/core/simulation/events/handlers/physical/handlePhysicalTxEnd';
 import { handlePhysicalTxStart } from '@netsim/core/simulation/events/handlers/physical/handlePhysicalTxStart';
+import type { TopologyDTO } from '@netsim/core/network/TopologyDTO';
 
 export interface SimulationConfig {
   seed: number;
-  network: Topology;
+  topology: TopologyDTO;
   stack: ProtocolStackFactory;
   routing: RoutingPolicy;
   traffic: TrafficConfig; // TODO: DI it properly
@@ -80,9 +80,9 @@ export class Simulation {
     this.random = new Random(config.seed);
     this.observers = config.observers ?? [];
 
-    const generators = config.traffic.generators.map(makeTrafficGenerator(config.seed, config.network));
+    const generators = config.traffic.generators.map(makeTrafficGenerator(config.seed, config.topology));
 
-    this.network = new StatefulNetwork(config.network, (host, topology) => config.stack.make(host, {
+    this.network = new StatefulNetwork(config.topology, (host, topology) => config.stack.make(host, {
       topology,
       routing: config.routing,
       generators: generators.filter(({ sourceId }) => sourceId === host.id),

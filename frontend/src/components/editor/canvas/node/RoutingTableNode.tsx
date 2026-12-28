@@ -19,6 +19,7 @@ import {
   TabsTrigger,
 } from '@netsim/frontend/components/ui/Tabs';
 import type { RoutingTableFlowNode } from '@netsim/frontend/modules/graph/model/makeRoutingTableNode';
+import { useTopologyStore } from '@netsim/frontend/stores/topology/useTopologyStore';
 import { useSimulationStore } from '@netsim/frontend/stores/useSimulationStore';
 
 const METRIC = {
@@ -33,8 +34,17 @@ const suppressContextMenu = (event: MouseEvent) => {
   event.stopPropagation();
 };
 
+const getPlaceholder = (isDisabled: boolean, isInitialized: boolean) => {
+  if (isDisabled) {
+    return 'This node is disabled';
+  }
+
+  return isInitialized ? 'No routes' : 'Not loaded yet: init the simulation first';
+};
+
 export const RoutingTableNode = memo(({ id, data, selected }: NodeProps<RoutingTableFlowNode>) => {
   const { session } = useSimulationStore();
+  const { layout } = useTopologyStore();
   const { deleteElements } = useReactFlow();
   const [metric, setMetric] = useState<Metric>(METRIC.WEIGHT);
 
@@ -46,12 +56,14 @@ export const RoutingTableNode = memo(({ id, data, selected }: NodeProps<RoutingT
 
   const { label } = source.data;
 
-  const host = session?.simulation.network.getNode(data.nodeId);
+  const isDisabled = layout?.disabledNodes.has(data.nodeId) ?? false;
+
+  const host = isDisabled ? undefined : session?.simulation.network.getNode(data.nodeId);
   const transits = host?.getAdjacentNodes() ?? [];
 
   const table = metric === METRIC.HOPS
     ? host && session?.hopTables.get(host)
-    : session?.simulation.getRoutingTable(data.nodeId);
+    : host && session?.simulation.getRoutingTable(data.nodeId);
 
   return (
     <Tabs
@@ -157,7 +169,7 @@ export const RoutingTableNode = memo(({ id, data, selected }: NodeProps<RoutingT
           </div>
         ) : (
           <p className="px-3 py-2 text-muted-foreground">
-            {session ? 'No routes' : 'Not loaded yet: init the simulation first'}
+            {getPlaceholder(isDisabled, session !== null)}
           </p>
         )}
       </TabsContent>

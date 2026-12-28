@@ -6,7 +6,7 @@ import {
   ContextMenuSeparator,
 } from '@netsim/frontend/components/ui/ContextMenu';
 import { showDialog } from '@netsim/frontend/lib/dialog';
-import { useTopologyStore } from '@netsim/frontend/stores/useTopologyStore';
+import { useTopologyStore } from '@netsim/frontend/stores/topology/useTopologyStore';
 import { useCallback } from 'react';
 
 interface Props {
@@ -18,6 +18,7 @@ export const EdgeContextMenuContent = ({ linkId }: Props) => {
     layout,
     editLink,
     deleteLink,
+    setLinkEnable,
   } = useTopologyStore();
 
   const resolveLink = useCallback(() => {
@@ -48,6 +49,12 @@ export const EdgeContextMenuContent = ({ linkId }: Props) => {
     });
   }, [resolveLink, editLink]);
 
+  const isDisabled = layout?.disabledLinks.has(linkId) ?? false;
+
+  const toggleEnabled = useCallback(() => {
+    setLinkEnable(linkId, isDisabled);
+  }, [setLinkEnable, linkId, isDisabled]);
+
   const remove = useCallback(() => {
     const resolved = resolveLink();
 
@@ -66,6 +73,10 @@ export const EdgeContextMenuContent = ({ linkId }: Props) => {
     <ContextMenuContent>
       <ContextMenuItem onClick={edit}>
         Edit
+      </ContextMenuItem>
+
+      <ContextMenuItem onClick={toggleEnabled}>
+        {isDisabled ? 'Enable' : 'Disable'}
       </ContextMenuItem>
 
       <ContextMenuSeparator />

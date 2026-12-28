@@ -19,7 +19,7 @@ import {
   SelectValue,
 } from '@netsim/frontend/components/ui/Select';
 import { Separator } from '@netsim/frontend/components/ui/Separator';
-import { useTopologyStore } from '@netsim/frontend/stores/useTopologyStore';
+import { useTopologyStore } from '@netsim/frontend/stores/topology/useTopologyStore';
 import { usePlaybackStore } from '@netsim/frontend/stores/usePlaybackStore';
 import { useSimulationStore } from '@netsim/frontend/stores/useSimulationStore';
 

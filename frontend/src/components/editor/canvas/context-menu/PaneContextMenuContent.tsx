@@ -10,7 +10,7 @@ import {
 } from '@netsim/frontend/components/ui/ContextMenu';
 import type { Vector } from '@netsim/frontend/lib/vector';
 import { useCanvasStore } from '@netsim/frontend/stores/useCanvasStore';
-import { useTopologyStore } from '@netsim/frontend/stores/useTopologyStore';
+import { useTopologyStore } from '@netsim/frontend/stores/topology/useTopologyStore';
 import { useCallback } from 'react';
 
 interface Props {

@@ -1,16 +1,14 @@
 import Elk from 'elkjs/lib/elk.bundled.js';
 import type { ElkNode } from 'elkjs';
-import type { XYPosition } from '@xyflow/react';
 import { networkLinkToElkEdge } from '@netsim/frontend/modules/layout/networkLinkToElkEdge';
 import { networkNodeToElkNode } from '@netsim/frontend/modules/layout/networkNodeToElkNode';
 import { ELK_LAYOUT_OPTIONS } from '@netsim/frontend/modules/layout/layout.constants';
 import type { Topology } from '@netsim/core/network/Topology';
+import type { Vector } from '@netsim/frontend/lib/vector';
 
 const elk = new Elk();
 
-export type LayoutPositions = Map<number, XYPosition>;
-
-export const layoutNetwork = async (topology: Topology): Promise<LayoutPositions> => {
+export const layoutNetwork = async (topology: Topology): Promise<Map<number, Vector>> => {
   const graph: ElkNode = {
     id: 'root',
     layoutOptions: ELK_LAYOUT_OPTIONS.STRESS,
