@@ -26,6 +26,7 @@ import {
   type TopologyBuilderAction,
 } from '@netsim/core/network/builder/TopologySpec';
 import { NODE_TYPE } from '@netsim/core/network/node/Node.constants';
+import type { Layout } from '@netsim/frontend/stores/topology/topology-store.typedefs';
 import { useTopologyStore } from '@netsim/frontend/stores/topology/useTopologyStore';
 
 const networkFormSchema = z.object({
@@ -34,12 +35,23 @@ const networkFormSchema = z.object({
 
 type NetworkForm = z.infer<typeof networkFormSchema>;
 
-// INFO: null while closed; a position when editing, 'new' when adding
 type DialogTarget = number | 'new' | null;
 
 const regionLabelsOf = (actions: TopologyBuilderAction[]): string[] => actions.flatMap((action) => (
   action.kind === ACTION.CREATE_REGION ? [action.options.label] : []
 ));
+
+const summarize = (layout: Layout | null) => {
+  const nodes = layout?.topology.getNodes() ?? [];
+  const linkCount = layout?.topology.getLinks().length ?? 0;
+
+  return {
+    routerCount: nodes.filter(({ type }) => type === NODE_TYPE.ROUTER).length,
+    workstationCount: nodes.filter(({ type }) => type === NODE_TYPE.WORKSTATION).length,
+    linkCount,
+    actualDegree: nodes.length ? (2 * linkCount) / nodes.length : 0,
+  };
+};
 
 export const TopologyTab = () => {
   const {
@@ -93,11 +105,12 @@ export const TopologyTab = () => {
     void generateTopology();
   };
 
-  const nodes = layout?.topology.getNodes() ?? [];
-  const routerCount = nodes.filter(({ type }) => type === NODE_TYPE.ROUTER).length;
-  const workstationCount = nodes.filter(({ type }) => type === NODE_TYPE.WORKSTATION).length;
-  const linkCount = layout?.topology.getLinks().length ?? 0;
-  const actualDegree = nodes.length ? (2 * linkCount) / nodes.length : 0;
+  const {
+    routerCount,
+    workstationCount,
+    linkCount,
+    actualDegree,
+  } = summarize(layout);
 
   return (
     <AsideSection
